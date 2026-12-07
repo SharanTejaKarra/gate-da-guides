@@ -4,7 +4,7 @@ One folder per subject. Open the subject's `index.html` in Chrome; everything ru
 
 | Subject | Status |
 |---|---|
-| [DBMS & Warehousing](dbms/) | Ready: 12 chapters, 443 questions with worked answers |
+| [DBMS & Warehousing](dbms/) | Ready: 12 chapters, 463 questions with worked answers |
 | [Linear algebra](linear-algebra/) | Coming soon |
 
 Progress marks (got it / missed / revisit) are saved in your browser only.

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ER model: practice · DBMS & Warehousing</title>
-<link rel="stylesheet" href="../assets/style.css?v=4">
-<script src="../assets/chapters.js?v=4"></script>
+<link rel="stylesheet" href="../assets/style.css?v=5">
+<script src="../assets/chapters.js?v=5"></script>
 </head>
 <body data-ch="ch10" data-root="../">
 <header class="topbar">
@@ -405,6 +405,28 @@ E_P (A, B, C, P)             PK (A,B,C,P)     4   (A,B,C) FK → E</pre>
       </details>
     </div>
 
+    <div class="q" id="ch10-q38" data-title="GATE DA 2026: ER to tables: minimum number of 3NF tables">
+      <div class="meta"><span class="t">NAT</span><span>GATE DA 2026 (Q61)</span><span>2 marks</span></div>
+      <p>Consider an ER model with the entities <code>E1(A₁₁, A₁₂, A₁₃)</code> and <code>E2(A₂₁, A₂₂, A₂₃)</code>, where A₁₁, A₁₂, A₁₃ are the attributes of E1, and A₂₁, A₂₂, A₂₃ are the attributes of E2. Let A₂₂ be a multi-valued attribute. A₁₁ and A₂₁ are the primary keys of E1 and E2, respectively.</p>
+      <p>Let R12 be a many-to-many relationship between E1 and E2. Participation of both E1 and E2 in R12 is total.</p>
+      <p>The minimum number of relations required to convert the ER model into relational model (assuming there is no other functional dependency) where each relation is in third normal form (3NF) is __________. (Answer in <strong>integer</strong>)</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 4</p>
+        <p>Diagram: <code>E1 ══ R12 (M:N) ══ E2</code>, with A₂₂ drawn as a double oval on E2. Run the counting recipe:</p>
+        <pre>+1  E1(A11, A12, A13)
++1  E2(A21, A23)                 A22 leaves E2's table
++1  E2_A22(A21, A22)             PK (A21, A22), FK A21 → E2
++1  R12(A11, A21)                PK (A11, A21), FKs to E1 and E2
+ 0  no 1:1 with both sides total, so nothing merges
+──
+ 4</pre>
+        <p>3NF: E1 and E2 have only FDs from their keys (A11 → A12 A13, A21 → A23). E2_A22 and R12 are all-key with no non-trivial FD. So all four are in 3NF (in fact BCNF).</p>
+        <p><strong>Total participation does not merge an M:N relationship.</strong> Total on both sides lets two entity tables become one only for a 1:1 relationship. Here one E1 has many E2 partners, so a merged E1 + R12 (+ E2) table has key (A11, A21). Then A11 → A12 A13 is a partial dependency, so the table is not even in 2NF, and each E1 row repeats once per partner. So 2 (one merged E1 + R12 + E2 table plus the A₂₂ table) and 3 (R12 folded into E1 or E2) are both wrong. Total participation only says that every E1 and every E2 appears in R12 at least once: a constraint on R12's rows, not a reason to drop the table.</p>
+        <p>The multivalued attribute is the other half of the count: cells are atomic, so A₂₂ always needs its own table keyed on (A21, A22). Folding it into R12 as an all-key (A11, A21, A22) would store every partner × every value, and the partners of an E2 with no A₂₂ value could not be recorded at all.</p>
+        <p>See <a class="xref" href="ch10.html#min-tables">minimum tables</a>, <a class="xref" href="ch10.html#map-entities">multivalued attributes</a> and <a class="xref" href="ch10.html#map-rel">where an M:N relationship goes</a>.</p>
+      </details>
+    </div>
+
     <!-- 22 -->
     <div class="q" id="ch10-q22" data-title="Ternary enroll with an arrow to faculty">
       <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=238">M7 L3 p.238</a></div>
@@ -650,6 +672,6 @@ Works_on(<u>eid</u>, <u>pid</u>)                     FKs to Employee and Project
   </main>
   <aside class="margin"></aside>
 </div>
-<script src="../assets/site.js?v=4"></script>
+<script src="../assets/site.js?v=5"></script>
 </body>
 </html>

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Decomposition · Practice · DBMS & Warehousing</title>
-<link rel="stylesheet" href="../assets/style.css?v=4">
-<script src="../assets/chapters.js?v=4"></script>
+<link rel="stylesheet" href="../assets/style.css?v=5">
+<script src="../assets/chapters.js?v=5"></script>
 </head>
 <body data-ch="ch04" data-root="../">
 <header class="topbar">
@@ -257,6 +257,23 @@
       <details><summary>Worked answer</summary>
         <p class="ans">Answer: B, C</p>
         <p>Use R(A,B,C), F = {AB → C, C → B}, D = {AC, BC}. A: false, otherwise D would be preserving. B: true, C → B is enforced on BC alone. C: true, AB → C needs AC ⋈ BC. D: false, C → B needed no join.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch04-q39" data-title="GATE DA 2025: non-dependency-preserving decomposition">
+      <div class="meta"><span class="t">MCQ</span><span>GATE DA 2025 (Q16)</span><span>1 mark</span></div>
+      <p>If a relational decomposition is not dependency-preserving, which one of the following relational operators will be executed more frequently in order to maintain the dependencies?</p>
+      <ol class="opts"><li>Selection</li><li>Projection</li><li>Join</li><li>Set union</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>Not dependency-preserving means some FD of F does not follow from the FDs that can be checked inside single fragments. To check it on an insert or update, the fragments holding its attributes must be put back together first, and that is a join. In R(A,B,C), F = {AB → C, C → B}, D = {AC, BC}, AB → C is checked only on AC ⋈ BC.</p>
+        <ul>
+          <li>A ✗: selection works within one relation; it cannot bring A, B and C together.</li>
+          <li>B ✗: projection is what produced the fragments; it removes attributes rather than reuniting them.</li>
+          <li>C ✓.</li>
+          <li>D ✗: union needs union-compatible relations; the fragments have different schemas.</li>
+        </ul>
+        <p>See <a class="xref" href="ch04.html#dp-why">what it buys: checking FDs without joins</a>.</p>
       </details>
     </div>
 
@@ -515,6 +532,6 @@
   </main>
   <aside class="margin"></aside>
 </div>
-<script src="../assets/site.js?v=4"></script>
+<script src="../assets/site.js?v=5"></script>
 </body>
 </html>

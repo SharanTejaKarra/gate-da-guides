@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Normal forms: practice · DBMS &amp; Warehousing</title>
-<link rel="stylesheet" href="../assets/style.css?v=4">
-<script src="../assets/chapters.js?v=4"></script>
+<link rel="stylesheet" href="../assets/style.css?v=5">
+<script src="../assets/chapters.js?v=5"></script>
 </head>
 <body data-ch="ch03" data-root="../">
 <header class="topbar">
@@ -220,6 +220,29 @@
             So R is in <strong>3NF</strong>. It is not in BCNF, because of D → C.</li>
         </ul>
         <p><a class="xref" href="ch03.html#2nf-test">Testing 2NF</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q38" data-title="GATE DA 2025: candidate keys and BCNF of R(ABCDEFG)">
+      <div class="meta"><span class="t">MSQ</span><span>GATE DA 2025 (Q57)</span><span>2 marks</span></div>
+      <p>Consider a database relation R with attributes ABCDEFG, and having the following functional dependencies:</p>
+      <p>A → BCEF &nbsp;&nbsp; E → DG &nbsp;&nbsp; BC → A</p>
+      <p>Which of the following statements is/are correct?</p>
+      <ol class="opts"><li>A is the only candidate key of R</li><li>A, BC are the candidate keys of R</li><li>A, BC, E are the candidate keys of R</li><li>Relation R is not in Boyce-Codd Normal Form (BCNF)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, D</p>
+        <ul>
+          <li><strong>Keys.</strong> Every attribute is on some right side, so there is no core; start from the left sides.
+            <pre>A⁺  : A → BCEF, E → DG     = ABCDEFG   key
+BC⁺ : BC → A, then as A⁺   = ABCDEFG   key (B⁺ = B, C⁺ = C)
+E⁺  : E → DG               = DEG       not a key</pre>
+            A key must reach A, and only A itself or BC (through BC → A) does; B and C in turn come only from A. So every superkey contains A or BC, and the candidate keys are exactly <strong>A and BC</strong>.</li>
+          <li>A ✗: misses BC. Every key must be checked, not just the obvious single attribute.</li>
+          <li>B ✓.</li>
+          <li>C ✗: E⁺ = DEG.</li>
+          <li>D ✓: E → DG is non-trivial and E is not a superkey, so R is not in BCNF. (D and G are non-prime too, so R is not in 3NF either; no part of A or BC determines a non-prime attribute, so the highest form is 2NF.)</li>
+        </ul>
+        <p><a class="xref" href="ch02.html#find-ck">Finding all candidate keys</a> · <a class="xref" href="ch03.html#bcnf">BCNF</a> · <a class="xref" href="ch03.html#procedure">the fast procedure</a></p>
       </details>
     </div>
 
@@ -653,6 +676,6 @@
   </main>
   <aside class="margin"></aside>
 </div>
-<script src="../assets/site.js?v=4"></script>
+<script src="../assets/site.js?v=5"></script>
 </body>
 </html>

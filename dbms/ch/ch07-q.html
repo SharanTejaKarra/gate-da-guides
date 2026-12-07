@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SQL · Practice · DBMS & Warehousing</title>
-<link rel="stylesheet" href="../assets/style.css?v=4">
-<script src="../assets/chapters.js?v=4"></script>
+<link rel="stylesheet" href="../assets/style.css?v=5">
+<script src="../assets/chapters.js?v=5"></script>
 </head>
 <body data-ch="ch07" data-root="../">
 <header class="topbar">
@@ -127,6 +127,42 @@ WHERE  R.bid = B.bid AND color = 'Red' AND color &lt;&gt; 'Green'</pre>
         <p>(a) The name intersection contains Horatio, but no Horatio reserved both colours (64 only red, 74 only green): a false positive. On sids: {22,31,64} ∩ {22,31,74} = {22, 31} → Dustin, Lubber.</p>
         <p>(b) The name difference is empty, yet Horatio 64 reserved red and not green: a false negative. On sids: {64} → Horatio.</p>
         <p>Fix: do the set operation on sid, then <code>SELECT S.sname FROM Sailors S WHERE S.sid IN (…)</code>. <a class="xref" href="ch07.html#non-key">The non-key trap</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q32" data-title="GATE DA 2024: SQL on Raider and Team (count)">
+      <div class="meta"><span class="t">NAT</span><span>GATE DA 2024 (Q31)</span><span>1 mark</span></div>
+      <p>Consider the following two tables named Raider and Team in a relational database maintained by a Kabaddi league. The attribute ID in table Team references the primary key of the Raider table, ID.</p>
+      <div class="tables">
+        <table class="rel"><caption>Raider</caption>
+          <tr><th>ID</th><th>Name</th><th>Raids</th><th>RaidPoints</th></tr>
+          <tr><td>1</td><td>Arjun</td><td>200</td><td>250</td></tr>
+          <tr><td>2</td><td>Ankush</td><td>190</td><td>219</td></tr>
+          <tr><td>3</td><td>Sunil</td><td>150</td><td>200</td></tr>
+          <tr><td>4</td><td>Reza</td><td>150</td><td>190</td></tr>
+          <tr><td>5</td><td>Pratham</td><td>175</td><td>220</td></tr>
+          <tr><td>6</td><td>Gopal</td><td>193</td><td>215</td></tr>
+        </table>
+        <table class="rel"><caption>Team</caption>
+          <tr><th>City</th><th>ID</th><th>BidPoints</th></tr>
+          <tr><td>Jaipur</td><td>2</td><td>200</td></tr>
+          <tr><td>Patna</td><td>3</td><td>195</td></tr>
+          <tr><td>Hyderabad</td><td>5</td><td>175</td></tr>
+          <tr><td>Jaipur</td><td>1</td><td>250</td></tr>
+          <tr><td>Patna</td><td>4</td><td>200</td></tr>
+          <tr><td>Jaipur</td><td>6</td><td>200</td></tr>
+        </table>
+      </div>
+      <p>The SQL query described below is executed on this database:</p>
+<pre>SELECT *
+FROM Raider, Team
+WHERE Raider.ID=Team.ID AND City="Jaipur" AND
+RaidPoints &gt; 200;</pre>
+      <p>The number of rows returned by this query is ______.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 3</p>
+        <p>FROM makes the 36-row product; WHERE keeps one combined row at a time. <code>Raider.ID = Team.ID</code> pairs each Team row with its own raider (ID is Raider's key, so exactly one partner), leaving 6 rows. <code>City = "Jaipur"</code> keeps Team rows for IDs 2, 1, 6. Their RaidPoints are 219, 250, 215, all &gt; 200, so all three survive: (Ankush, Jaipur), (Arjun, Jaipur), (Gopal, Jaipur). <strong>3</strong> rows (each with seven columns, ID twice, which does not change the count).</p>
+        <p>Two slips to avoid. Dropping the join condition counts product rows instead: every Jaipur row would then pair with each of the four raiders above 200, giving 3 × 4 = 12. And the double quotes around Jaipur are not standard SQL (double quotes name a column; strings take single quotes); GATE means the string 'Jaipur', so read it that way. <a class="xref" href="ch07.html#writing-joins">Writing join queries</a> · <a class="xref" href="ch07.html#aliases">Names and quotes</a></p>
       </details>
     </div>
 
@@ -431,6 +467,33 @@ WHERE  S.rating &gt; ANY (SELECT S2.rating FROM Sailors S2
       </details>
     </div>
 
+    <div class="q" id="ch07-q33" data-title="GATE DA 2025: SQL on Loan (count)">
+      <div class="meta"><span class="t">NAT</span><span>GATE DA 2025 (Q33)</span><span>1 mark</span></div>
+      <p>On a relation named <strong>Loan</strong> of a bank:</p>
+      <table class="rel"><caption>Loan</caption>
+        <tr><th>loan_number</th><th>branch_name</th><th>amount</th></tr>
+        <tr><td>L11</td><td>Banjara Hills</td><td>90000</td></tr>
+        <tr><td>L14</td><td>Kondapur</td><td>50000</td></tr>
+        <tr><td>L15</td><td>SR Nagar</td><td>40000</td></tr>
+        <tr><td>L22</td><td>SR Nagar</td><td>25000</td></tr>
+        <tr><td>L23</td><td>Balanagar</td><td>80000</td></tr>
+        <tr><td>L25</td><td>Kondapur</td><td>70000</td></tr>
+        <tr><td>L19</td><td>SR Nagar</td><td>65000</td></tr>
+      </table>
+      <p>the following SQL query is executed.</p>
+<pre>SELECT L1.loan_number
+FROM Loan L1
+WHERE L1.amount &gt; (SELECT MAX (L2.amount)
+                   FROM Loan L2
+                   WHERE L2.branch_name = 'SR Nagar');</pre>
+      <p>The number of rows returned by the query is ______. (Answer in integer)</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 3</p>
+        <p>The subquery does not mention L1, so it is evaluated once and returns one value (a scalar subquery). SR Nagar amounts are 40000, 25000, 65000, so MAX = <strong>65000</strong>. The outer query keeps loans with amount strictly above 65000: L11 (90000), L23 (80000), L25 (70000). <strong>3</strong>.</p>
+        <p>L19 itself (65000) fails, since 65000 &gt; 65000 is false. The query means "loans larger than every SR Nagar loan", the same as <code>&gt; ALL (SELECT amount … 'SR Nagar')</code> here; the two would differ only if SR Nagar had no loans (MAX of nothing is NULL and returns no rows; ALL over nothing is true and returns every loan). Reading MAX as MIN (above 25000) would give 6. <a class="xref" href="ch07.html#scalar">Scalar subqueries</a> · <a class="xref" href="ch07.html#any-all">ANY and ALL</a></p>
+      </details>
+    </div>
+
     <div class="q" id="ch07-q22" data-title="Scores: Runs <= ALL on the same day">
       <div class="meta"><span class="t">MCQ</span><span>GO Classes (clicker)</span><a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=209">M4 L8-9 p.209</a></div>
       <table class="rel"><caption>Scores</caption>
@@ -533,6 +596,39 @@ GROUP BY S.sid;</pre>
       </details>
     </div>
 
+    <div class="q" id="ch07-q34" data-title="GATE DA 2026: SQL on Account (count)">
+      <div class="meta"><span class="t">NAT</span><span>GATE DA 2026 (Q60)</span><span>2 marks</span></div>
+      <p>Let Account be a relation as shown.</p>
+      <table class="rel"><caption>Account</caption>
+        <tr><th>AccNo</th><th>Balance</th></tr>
+        <tr><td>A1</td><td>5000</td></tr>
+        <tr><td>A2</td><td>5000</td></tr>
+        <tr><td>A3</td><td>10000</td></tr>
+        <tr><td>A4</td><td>15000</td></tr>
+        <tr><td>A5</td><td>18000</td></tr>
+      </table>
+      <p>Consider the given SQL query.</p>
+<pre>SELECT AccNo FROM Account AS A
+WHERE (SELECT COUNT(*) FROM Account AS B
+WHERE A.Balance &lt; B.Balance) &gt;= (SELECT COUNT(*)
+FROM Account AS C WHERE A.Balance &gt; C.Balance)</pre>
+      <p>The number of rows returned by the SQL query is ______. (Answer in <strong>integer</strong>)</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 3</p>
+        <p>Both subqueries mention A, so both are correlated: for each outer row they produce two numbers, g = how many balances are strictly greater than A's and s = how many are strictly smaller. The row is kept iff g ≥ s, i.e. the account sits at or below the middle.</p>
+        <table class="rel">
+          <tr><th>A</th><th>Balance</th><th>g (B greater)</th><th>s (C smaller)</th><th>g ≥ s?</th></tr>
+          <tr><td>A1</td><td>5000</td><td>3</td><td>0</td><td>yes</td></tr>
+          <tr><td>A2</td><td>5000</td><td>3</td><td>0</td><td>yes</td></tr>
+          <tr><td>A3</td><td>10000</td><td>2</td><td>2</td><td>yes</td></tr>
+          <tr><td>A4</td><td>15000</td><td>1</td><td>3</td><td>no</td></tr>
+          <tr><td>A5</td><td>18000</td><td>0</td><td>4</td><td>no</td></tr>
+        </table>
+        <p>A1, A2, A3: <strong>3</strong> rows. Two details decide the numbers. The tie: A1 and A2 both hold 5000, and 5000 &lt; 5000 and 5000 &gt; 5000 are both false, so neither counts the other (A1's g is 3, not 4). And COUNT over no matching rows is 0, a real number, so A1's s = 0 and A5's g = 0 compare normally.</p>
+        <p>An answer of 0 is impossible on any non-empty table: the account with the smallest balance has s = 0, and g ≥ 0 always holds, so at least that row is returned. Each subquery is just a number per row; compute the (g, s) pair for every row as above rather than judging the query as a whole. <a class="xref" href="ch07.html#correlated">Correlated subqueries</a> · <a class="xref" href="ch07.html#scalar">Scalar subqueries</a> · <a class="xref" href="ch07.html#null-aggregates">COUNT over nothing is 0</a></p>
+      </details>
+    </div>
+
     <div class="q" id="ch07-q27" data-title="Aggregates over empty input; HAVING without GROUP BY">
       <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/04%20-%20SQL/30%20-%20Module%204%20Lecture%207%20-%20Group%20By%20Having%20Order%20By.pdf#page=119">M4 L7 p.119</a></div>
       <p>R(A, B) = (1, 10), (1, 20), (2, NULL). Standard SQL, in which HAVING without GROUP BY treats the whole table as one group. How many rows does each return?</p>
@@ -574,8 +670,8 @@ GROUP BY S.sid;</pre>
       </details>
     </div>
 
-    <div class="q" id="ch07-q29" data-title="GATE DA 2026: team size per employee via a derived table">
-      <div class="meta"><span class="t">MSQ</span><span>GATE DA 2026</span></div>
+    <div class="q" id="ch07-q29" data-title="GATE DA 2026: SQL team size: which query is right">
+      <div class="meta"><span class="t">MSQ</span><span>GATE DA 2026 (Q51)</span><span>2 marks</span></div>
       <p>Employee(EmpID, TeamID): EmpID is the primary key; TeamID (NOT NULL) is the employee's team. We want each employee's team size, TeamSize. For Employee = (1, 8), (2, 8), (3, 8), (4, 7), (5, 7), (6, 9) the desired output is (1, 3), (2, 3), (3, 3), (4, 2), (5, 2), (6, 1). Which queries are correct?</p>
       <ol class="opts">
         <li><pre>SELECT E.EmpID, B.TeamSize
@@ -908,6 +1004,6 @@ GROUP BY acctno;</pre>
   </main>
   <aside class="margin"></aside>
 </div>
-<script src="../assets/site.js?v=4"></script>
+<script src="../assets/site.js?v=5"></script>
 </body>
 </html>

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Practice · Data warehouse modelling · DBMS & Warehousing</title>
-<link rel="stylesheet" href="../assets/style.css?v=4">
-<script src="../assets/chapters.js?v=4"></script>
+<link rel="stylesheet" href="../assets/style.css?v=5">
+<script src="../assets/chapters.js?v=5"></script>
 </head>
 <body data-ch="ch12" data-root="../">
 <header class="topbar">
@@ -20,7 +20,7 @@
   <main>
     <span class="kicker">Chapter 12 · Practice</span>
     <h1>Warehouse modelling: <span class="hl">questions.</span></h1>
-    <p class="lede">The lectures contain one exam question on this topic (the fact-table MCQ). The rest are practice questions built on the lecture's AllElectronics cube and schemas. Together they cover every move that can be asked: Inmon's properties, counting cuboids and cells, schema facts, measure categories, and OLAP operations with numbers.</p>
+    <p class="lede">The lectures contain one exam question on this topic (the fact-table MCQ), and GATE DA 2025–26 adds three: a cuboid count, a GROUP BY CUBE query and an OLAP operation. The rest are practice questions built on the lecture's AllElectronics cube and schemas. Together they cover every move that can be asked: Inmon's properties, counting cuboids and cells, schema facts, measure categories, and OLAP operations with numbers.</p>
     <p>Most questions use the sales cube from the chapter. If you need the numbers, they are in the <a class="xref" href="ch12.html#cube-views">cube figure and Vancouver table</a>.</p>
 
     <section id="main">
@@ -108,6 +108,29 @@
       </details>
     </div>
 
+    <div class="q" id="ch12-q23" data-title="GATE DA 2026: number of cuboids from concept hierarchies">
+      <div class="meta"><span class="t">MCQ</span><span>GATE DA 2026 (Q43)</span><span>2 marks</span></div>
+      <p>Consider the concept hierarchies as shown in the figure.</p>
+<pre>   Year              Country           Item Category
+    │                  │                    │
+   Month             State             Item Type
+    │                  │                    │
+   Day               City              Item</pre>
+      <p>Which of the following options denotes the total number of possible data cuboids from these concept hierarchies?</p>
+      <ol class="opts"><li>4<sup>3</sup></li><li>2<sup>3</sup></li><li>2!</li><li>4!</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <p>There are three dimensions (time, location, item), each a chain of L = 3 levels. A cuboid picks, independently for each dimension, one of its 3 levels or <code>all</code>: 4 choices each.</p>
+        <p style="text-align:center"><span class="sym">∏ (Lᵢ + 1) = (3+1)(3+1)(3+1) = 4³ = 64</span></p>
+        <ul>
+          <li><strong>A ✓</strong> 4 choices per dimension, multiplied because the choices are independent.</li>
+          <li><strong>B ✗</strong> 2³ = 8 is the count with no hierarchies, each dimension simply in or out. It ignores the levels the figure draws.</li>
+          <li><strong>C ✗, D ✗</strong> Factorials count orderings. A cuboid is a choice of one level per dimension, not an arrangement of anything, so no factorial appears.</li>
+        </ul>
+        <p>Each hierarchy has 3 levels; <code>all</code> is the extra choice above Year, Country and Item Category, so don't count it twice (5³ would be that mistake). See <a class="xref" href="ch12.html#cuboid-count">counting cuboids</a>.</p>
+      </details>
+    </div>
+
     <div class="q" id="ch12-q05" data-title="Total cells over all cuboids = ∏(ci+1)">
       <div class="meta"><span class="t">NAT</span><span>Practice</span></div>
       <p>The 3-D sales cube has 4 quarters, 4 item types and 4 cities, with no concept hierarchies. Count the cells in <em>all</em> its cuboids together (base, every lower-dimensional cuboid, and the apex), counting every combination of values as a cell, even if no sale occurred for it.</p>
@@ -123,6 +146,35 @@
           <tr><td colspan="3"><strong>Sum</strong></td><td><strong>125</strong></td></tr>
         </table>
         <p>Shortcut: each dimension contributes one of its 4 values or "all", so the total is (4+1)³ = 125. The base cuboid alone has 4³ = 64. See <a class="xref" href="ch12.html#cuboid-count">counting cuboids and cells</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch12-q24" data-title="GATE DA 2025: GROUP BY CUBE: number of rows">
+      <div class="meta"><span class="t">MCQ</span><span>GATE DA 2025 (Q46)</span><span>2 marks</span></div>
+      <p>Consider a fact table in an OLAP application: <code>Facts(D1, D2, val)</code>, where <code>D1</code> and <code>D2</code> are its dimension attributes and <code>val</code> is a dependent attribute. Suppose attribute <code>D1</code> takes 3 values and <code>D2</code> takes 2 values, and all combinations of these values are present in the table <code>Facts</code>. How many tuples are there in the result of the following query?</p>
+<pre>SELECT D1, D2, sum(val)
+FROM Facts
+GROUP BY CUBE (D1, D2);</pre>
+      <ol class="opts"><li>1</li><li>6</li><li>9</li><li>12</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <p><code>GROUP BY CUBE(D1, D2)</code> computes every cuboid of the 2-D cube in one query: all 2² = 4 groupings, each output row one cell. A dimension that is aggregated away shows NULL (it plays the part of <code>all</code>).</p>
+        <table>
+          <tr><th>Grouping</th><th>Cuboid</th><th>Rows</th></tr>
+          <tr><td>(D1, D2)</td><td>base</td><td>3 × 2 = 6</td></tr>
+          <tr><td>(D1)</td><td>1-D, D2 = NULL</td><td>3</td></tr>
+          <tr><td>(D2)</td><td>1-D, D1 = NULL</td><td>2</td></tr>
+          <tr><td>( )</td><td>apex, both NULL</td><td>1</td></tr>
+          <tr><td colspan="2"><strong>Total</strong></td><td><strong>12</strong></td></tr>
+        </table>
+        <p>Shortcut: each dimension contributes one of its values or <code>all</code>, so (3+1)(2+1) = 12. "All combinations are present" is what makes the base grouping exactly 6 rows; with a missing combination it would have fewer.</p>
+        <ul>
+          <li><strong>A ✗</strong> 1 is the apex alone, the query with no GROUP BY.</li>
+          <li><strong>B ✗</strong> 6 is the base cuboid alone, plain <code>GROUP BY D1, D2</code>.</li>
+          <li><strong>C ✗</strong> 9 = 6 + 2 + 1 leaves out the (D1) grouping. That is a hierarchical subset, (D2, D1), (D2), ( ); CUBE takes all four groupings.</li>
+          <li><strong>D ✓</strong> 6 + 3 + 2 + 1.</li>
+        </ul>
+        <p>See <a class="xref" href="ch12.html#cube-views">a cell is one group of a GROUP BY</a> and <a class="xref" href="ch12.html#cuboid-count">counting cells, ∏(cᵢ + 1)</a>.</p>
       </details>
     </div>
 
@@ -226,6 +278,24 @@
           <li>(iv) selecting on several dimensions is a <strong>dice</strong>. It gives a 2 × 2 × 2 sub-cube that is still 3-D.</li>
         </ul>
         <p>Option D's "pivot" would only rotate the axes, with no cells removed or re-aggregated. See <a class="xref" href="ch12.html#olap-ops">OLAP operations</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch12-q25" data-title="GATE DA 2026: which OLAP operation">
+      <div class="meta"><span class="t">MCQ</span><span>GATE DA 2026 (Q18)</span><span>1 mark</span></div>
+      <p>Consider that the visualization of a 3-dimensional data cube is showing Sales Quantity for each combination of the attributes Product Type, Month and Country.</p>
+      <p>From this, if we want to further visualize the Sales Quantity for each combination of Product Type, Month and State, which of the following OLAP operations should be performed?</p>
+      <ol class="opts"><li>Slicing</li><li>Dicing</li><li>Roll-up</li><li>Drill-down</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <p>Only the location dimension changes, from Country to State. State lies below Country in the hierarchy (City &lt; State &lt; Country), so every Country cell is replaced by finer State cells that add back up to it. Going down a concept hierarchy is a <strong>drill-down</strong>.</p>
+        <ul>
+          <li><strong>A ✗</strong> A slice fixes one dimension to a single value and drops that dimension. Here all three dimensions stay.</li>
+          <li><strong>B ✗</strong> A dice selects a sub-cube by conditions on two or more dimensions. It keeps a subset of the existing cells at the same granularity and makes none finer.</li>
+          <li><strong>C ✗</strong> Roll-up is the reverse move, State → Country, toward coarser cells.</li>
+          <li><strong>D ✓</strong> Country → State descends the location hierarchy.</li>
+        </ul>
+        <p>Test: did the cells get finer (drill-down) or coarser (roll-up), or did some cells just disappear (slice, dice)? See <a class="xref" href="ch12.html#rollup-drilldown">roll-up and drill-down</a>.</p>
       </details>
     </div>
 
@@ -447,6 +517,6 @@ GROUP BY city, type;            -- the row (Vancouver, computer) = 3838</pre>
   </main>
   <aside class="margin"></aside>
 </div>
-<script src="../assets/site.js?v=4"></script>
+<script src="../assets/site.js?v=5"></script>
 </body>
 </html>

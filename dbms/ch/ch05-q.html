@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Relational algebra: practice · DBMS & Warehousing</title>
-<link rel="stylesheet" href="../assets/style.css?v=4">
-<script src="../assets/chapters.js?v=4"></script>
+<link rel="stylesheet" href="../assets/style.css?v=5">
+<script src="../assets/chapters.js?v=5"></script>
 </head>
 <body data-ch="ch05" data-root="../">
 <header class="topbar">
@@ -90,8 +90,8 @@
       </details>
     </div>
 
-    <div class="q" id="ch05-q42" data-title="GATE DA 2024: every Team name is a Defender or Forward (X − Y = ∅)">
-      <div class="meta"><span class="t">MCQ</span><span>GATE DA 2024</span></div>
+    <div class="q" id="ch05-q42" data-title="GATE DA 2024: RA: Defender, Forward, Team — which expression checks a condition">
+      <div class="meta"><span class="t">MCQ</span><span>GATE DA 2024 (Q26)</span><span>1 mark</span></div>
       <p>Defender(name, rating, side, goals), Forward(name, rating, assists, goals), Team(name, club, price). Which relational algebra expression checks that every name occurring in Team appears in either Defender or Forward (φ is the empty set)?</p>
       <ol class="opts"><li>π<sub>name</sub>(Team) − (π<sub>name</sub>(Defender) ∩ π<sub>name</sub>(Forward)) = φ</li><li>(π<sub>name</sub>(Defender) ∩ π<sub>name</sub>(Forward)) − π<sub>name</sub>(Team) = φ</li><li>π<sub>name</sub>(Team) − (π<sub>name</sub>(Defender) ∪ π<sub>name</sub>(Forward)) = φ</li><li>(π<sub>name</sub>(Defender) ∪ π<sub>name</sub>(Forward)) − π<sub>name</sub>(Team) = φ</li></ol>
       <details><summary>Worked answer</summary>
@@ -210,6 +210,30 @@ T2 ← CR ÷ T1</pre>
       <details><summary>Worked answer</summary>
         <p class="ans">Answer: 4</p>
         <p>T1 = {CA, CB, CC}. T2 = students who take every course SA takes. SA ✓ (trivially), SB ✗ (no CA), SC ✓, SD ✓ (the extra CD doesn't matter), SE ✗ (no CC), SF ✓. T2 = {SA, SC, SD, SF}. <a class="xref" href="ch05.html#div-idea">Division</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q48" data-title="GATE DA 2025: RA on Loan and Borrower (count)">
+      <div class="meta"><span class="t">NAT</span><span>GATE DA 2025 (Q62)</span><span>2 marks</span></div>
+      <p>Consider the following tables, <strong>Loan</strong> and <strong>Borrower</strong>, of a bank.</p>
+      <div class="tables">
+        <table class="rel"><caption>Loan</caption><tr><th>loan_num</th><th>branch_name</th><th>amount</th></tr><tr><td>L11</td><td>Banjara Hills</td><td>90000</td></tr><tr><td>L14</td><td>Kondapur</td><td>50000</td></tr><tr><td>L15</td><td>SR Nagar</td><td>40000</td></tr><tr><td>L22</td><td>SR Nagar</td><td>25000</td></tr><tr><td>L23</td><td>Balanagar</td><td>80000</td></tr><tr><td>L25</td><td>Kondapur</td><td>70000</td></tr><tr><td>L19</td><td>SR Nagar</td><td>65000</td></tr></table>
+        <table class="rel"><caption>Borrower</caption><tr><th>customer_name</th><th>loan_num</th></tr><tr><td>Anand</td><td>L11</td></tr><tr><td>Karteek</td><td>L11</td></tr><tr><td>Karteek</td><td>L14</td></tr><tr><td>Ankita</td><td>L15</td></tr><tr><td>Gopal</td><td>L19</td></tr><tr><td>Karteek</td><td>L22</td></tr><tr><td>Karteek</td><td>L23</td></tr><tr><td>Sunil</td><td>L23</td></tr><tr><td>Sunil</td><td>L25</td></tr></table>
+      </div>
+      <p>Query:</p>
+      <pre>π<sub>branch_name, customer_name</sub>(<strong>Loan</strong> ⋈ <strong>Borrower</strong>) ÷ π<sub>branch_name</sub>(<strong>Loan</strong>)</pre>
+      <p>where ⋈ denotes natural join.</p>
+      <p>The number of tuples returned by the above relational algebra query is ______. (Answer in integer)</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 1</p>
+        <p>The join is on loan_num, the only common attribute; every Borrower row finds its loan. Projecting to (branch_name, customer_name) and grouping by customer:</p>
+        <table><tr><th>customer_name</th><th>branches (via loans)</th><th>count</th></tr>
+        <tr><td>Anand</td><td>Banjara Hills (L11)</td><td>1</td></tr>
+        <tr><td>Karteek</td><td>Banjara Hills (L11), Kondapur (L14), SR Nagar (L22), Balanagar (L23)</td><td>4</td></tr>
+        <tr><td>Ankita</td><td>SR Nagar (L15)</td><td>1</td></tr>
+        <tr><td>Gopal</td><td>SR Nagar (L19)</td><td>1</td></tr>
+        <tr><td>Sunil</td><td>Balanagar (L23), Kondapur (L25)</td><td>2</td></tr></table>
+        <p>Divisor: π<sub>branch_name</sub>(Loan) = {Banjara Hills, Kondapur, SR Nagar, Balanagar}, 4 branches (7 loans, but π removes the repeated SR Nagar and Kondapur). The quotient has schema (customer_name) and keeps the customers paired with all 4 branches: only Karteek. Result {Karteek}, 1 tuple. Count distinct branches, not loans: SR Nagar's three loans still count as one branch. <a class="xref" href="ch05.html#div-idea">Division: “pairs with every”</a> · <a class="xref" href="ch05.html#equi-natural">Natural join</a></p>
       </details>
     </div>
 
@@ -333,6 +357,39 @@ T2 ← CR ÷ T1</pre>
       </details>
     </div>
 
+    <div class="q" id="ch05-q49" data-title="GATE DA 2026: RA on X, Y, Z: result of a join expression">
+      <div class="meta"><span class="t">MCQ</span><span>GATE DA 2026 (Q42)</span><span>2 marks</span></div>
+      <p>Consider the given relations X, Y and Z. The relation X has three columns P, Q and R. The relation Y has three columns P, Q and S. The relation Z has two columns P and T.</p>
+      <div class="tables">
+        <table class="rel"><caption>X</caption><tr><th>P</th><th>Q</th><th>R</th></tr><tr><td>P1</td><td>Q1</td><td>R1</td></tr><tr><td>P2</td><td>Q2</td><td>R2</td></tr><tr><td>P3</td><td>Q3</td><td>R2</td></tr></table>
+        <table class="rel"><caption>Y</caption><tr><th>P</th><th>Q</th><th>S</th></tr><tr><td>P1</td><td>Q1</td><td>2</td></tr><tr><td>P1</td><td>Q2</td><td>5</td></tr><tr><td>P2</td><td>Q1</td><td>6</td></tr><tr><td>P3</td><td>Q3</td><td>1</td></tr></table>
+        <table class="rel"><caption>Z</caption><tr><th>P</th><th>T</th></tr><tr><td>P1</td><td>T1</td></tr><tr><td>P3</td><td>T2</td></tr><tr><td>P4</td><td>T3</td></tr><tr><td>P4</td><td>NULL</td></tr></table>
+      </div>
+      <p>Consider the relational algebra expression</p>
+      <pre>Π<sub>PRS</sub>[ (σ<sub>(Q = Q3 ∨ R = R2)</sub>[X ⋈ Y]) ⋈ (σ<sub>(S &gt; 1)</sub>[Y ⋈ Z]) ]</pre>
+      <p>where ⋈ denotes natural join operation.</p>
+      <p>Which of the following options is the correct output for the given expression?</p>
+      <ol class="opts"><li>Two rows (P1, R1, 2) and (P1, R1, 5)</li><li>Three rows (P1, R1, 2), (P1, R1, 5) and (P2, R2, 6)</li><li>One row (P1, R1, 2)</li><li>Zero rows</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <p>Work each side, writing down its schema, then join on every shared name.</p>
+        <ul>
+          <li>X ⋈ Y joins on P and Q. Only (P1,Q1) and (P3,Q3) occur in both: {(P1,Q1,R1,2), (P3,Q3,R2,1)}, schema (P,Q,R,S). X's (P2,Q2) has no partner (Y's P2 row has Q1).</li>
+          <li>σ<sub>Q=Q3 ∨ R=R2</sub>: (P1,Q1,R1,2) has Q1 and R1, so both disjuncts are false and it is removed. Left = {(P3,Q3,R2,1)}.</li>
+          <li>Y ⋈ Z joins on P: {(P1,Q1,2,T1), (P1,Q2,5,T1), (P3,Q3,1,T2)}, schema (P,Q,S,T). P2 has no Z row; both P4 rows (the NULL one included) have no Y row.</li>
+          <li>σ<sub>S&gt;1</sub>: right = {(P1,Q1,2,T1), (P1,Q2,5,T1)}.</li>
+          <li>Final ⋈ joins on P, Q and S (all three shared). The left has only P3, the right only P1: no match. Π<sub>PRS</sub>(∅) = ∅.</li>
+        </ul>
+        <ul>
+          <li>A ✗: (P1,R1,2) would need the left row (P1,Q1,R1,2), which the selection removed. (P1,R1,5) would also need an X row (P1,Q2,…), and X has none.</li>
+          <li>B ✗: adds (P2,R2,6), but Y's (P2,Q1,6) never joins X (Q differs) and P2 has no Z row.</li>
+          <li>C ✗: this is what results if the left selection is skipped: (P1,Q1,R1,2) would then join (P1,Q1,2,T1). But Q = Q3 ∨ R = R2 is false for that row (Q1, R1), so it is gone before the final join.</li>
+          <li>D ✓.</li>
+        </ul>
+        <p><a class="xref" href="ch05.html#equi-natural">Natural join on every shared name</a> · <a class="xref" href="ch05.html#selection">Selection</a> · <a class="xref" href="ch05.html#reading">Reading checklist</a></p>
+      </details>
+    </div>
+
     <div class="q" id="ch05-q21" data-title="GATE 2021: empAge self-join age > age1">
       <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2021</span><a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=203">M2 L6-8 p.203</a></div>
       <p>empAge(empNo, age) records the ages of 500 employees; empNo is the key. What does Π<sub>empNo</sub>(empAge ⋈<sub>age &gt; age1</sub> ρ<sub>empNo1, age1</sub>(empAge)) produce?</p>
@@ -430,6 +487,29 @@ Answer =  π<sub>srollno,sname</sub>(STUDENT ⋈ Good)</pre>
 (b) π<sub>ANAME, INSTITUTION, ACITY, AGE</sub>( AUTHOR ⋈ σ<sub>PNAME='TECHNICAL PUBLISHERS'</sub>(BOOK) )
 (c) π<sub>ANAME</sub>( BOOK ⋈ σ<sub>PCITY='Madras'</sub>(PUBLISHER) )</pre>
         <p>(b) joins on ANAME (the only common attribute of AUTHOR and BOOK); the final π drops BOOK's columns. (c) joins on PNAME. “Any publisher” is a join; no division is needed. <a class="xref" href="ch05.html#chains">Chains of joins</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q47" data-title="GATE DA 2025: RA on Car, Make, Own: what it computes">
+      <div class="meta"><span class="t">MCQ</span><span>GATE DA 2025 (Q17)</span><span>1 mark</span></div>
+      <p>Consider the following three relations:</p>
+      <pre>Car (model, year, serial, color)
+Make (maker, model)
+Own (owner, serial)</pre>
+      <p>A tuple in Car represents a specific car of a given model, made in a given year, with a serial number and a color. A tuple in Make specifies that a maker company makes cars of a certain model. A tuple in Own specifies that an owner owns the car with a given serial number. (owner, serial) together form the key of Own; the answer does not depend on the other relations' keys. (⋈ denotes natural join.)</p>
+      <pre>π<sub>owner</sub>(Own ⋈ (σ<sub>color="red"</sub>(Car ⋈ (σ<sub>maker="ABC"</sub>Make))))</pre>
+      <p>Which one of the following options describes what the above expression computes?</p>
+      <ol class="opts"><li>All owners of a red car, a car made by ABC, or a red car made by ABC</li><li>All owners of more than one car, where at least one car is red and made by ABC</li><li>All owners of a red car made by ABC</li><li>All red cars made by ABC</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>Read inside out. σ<sub>maker="ABC"</sub>Make: the models ABC makes. Car ⋈ that joins on model (the only common attribute): cars of an ABC model. σ<sub>color="red"</sub>: of those, the red ones. Own ⋈ joins on serial: who owns each such car. π<sub>owner</sub>: their names, without duplicates.</p>
+        <ul>
+          <li>A ✗: the two selections are applied one after the other to the same rows, so they are ANDed: a red car of another maker, or a blue ABC car, is filtered out.</li>
+          <li>B ✗: nothing compares two cars of one owner; one red ABC car is enough.</li>
+          <li>C ✓.</li>
+          <li>D ✗: the final π keeps owner, so the output is people, not cars.</li>
+        </ul>
+        <p><a class="xref" href="ch05.html#chains">Following a chain of joins</a> · <a class="xref" href="ch05.html#selection">Selection</a></p>
       </details>
     </div>
 
@@ -633,6 +713,6 @@ Answer =  π<sub>srollno,sname</sub>(STUDENT ⋈ Good)</pre>
   </main>
   <aside class="margin"></aside>
 </div>
-<script src="../assets/site.js?v=4"></script>
+<script src="../assets/site.js?v=5"></script>
 </body>
 </html>

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Practice · Data &amp; data transformation · DBMS &amp; Warehousing</title>
-<link rel="stylesheet" href="../assets/style.css?v=4">
-<script src="../assets/chapters.js?v=4"></script>
+<link rel="stylesheet" href="../assets/style.css?v=5">
+<script src="../assets/chapters.js?v=5"></script>
 </head>
 <body data-ch="ch11" data-root="../">
 <header class="topbar">
@@ -225,6 +225,25 @@ play   y   n   y   y   y   n   n,y y,y n   y   y   n</pre>
           <li>z = (45,000 − 63,000)/24,819.3 = −0.725.</li>
         </ul>
         <p>If the question asked for the sample SD: s = √(3.08 × 10⁹ / 4) = 27,748.9, z = −0.649. <a class="xref" href="ch11.html#z-score">z-score</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q34" data-title="GATE DA 2024: z-score normalization of an income">
+      <div class="meta"><span class="t">MCQ</span><span>GATE DA 2024 (Q27)</span><span>1 mark</span></div>
+      <p>Let the minimum, maximum, mean and standard deviation values for the attribute income of data scientists be ₹46000, ₹170000, ₹96000, and ₹21000, respectively. The z-score normalized income value of ₹106000 is closest to which ONE of the following options?</p>
+      <ol class="opts"><li>0.217</li><li>0.476</li><li>0.623</li><li>2.304</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>z-score needs only the mean and the standard deviation. The minimum and maximum are there for min-max normalization and play no part.</p>
+        <pre>v′ = (v − Ā) / σ = (106000 − 96000) / 21000 = 10000 / 21000 = 0.476</pre>
+        <p>Income 106000 sits 0.476 standard deviations above the mean. Each wrong option comes from dividing by the wrong number:</p>
+        <ul>
+          <li>A ✗. 0.217 = 10000 / 46000: the right numerator over the minimum instead of σ.</li>
+          <li>B ✓. (v − mean) / σ.</li>
+          <li>C ✗. 0.623 = 106000 / 170000: the value over the maximum, which is no normalization.</li>
+          <li>D ✗. 2.304 = 106000 / 46000: the value over the minimum.</li>
+        </ul>
+        <p>Min-max to [0, 1] would give (106000 − 46000)/(170000 − 46000) = 60000/124000 = 0.484, also nearest B. So B is the answer either way, but the method the question names is z-score. <a class="xref" href="ch11.html#z-score">z-score</a> · <a class="xref" href="ch11.html#min-max">min-max</a></p>
       </details>
     </div>
 
@@ -534,6 +553,6 @@ play   y   n   y   y   y   n   n,y y,y n   y   y   n</pre>
   </main>
   <aside class="margin"></aside>
 </div>
-<script src="../assets/site.js?v=4"></script>
+<script src="../assets/site.js?v=5"></script>
 </body>
 </html>

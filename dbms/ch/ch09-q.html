@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Practice: B-trees &amp; B+ trees · DBMS & Warehousing</title>
-<link rel="stylesheet" href="../assets/style.css?v=4">
-<script src="../assets/chapters.js?v=4"></script>
+<link rel="stylesheet" href="../assets/style.css?v=5">
+<script src="../assets/chapters.js?v=5"></script>
 </head>
 <body data-ch="ch09" data-root="../">
 <header class="topbar">
@@ -355,6 +355,26 @@ leaf:     (p − 1)(8 + 4) + 4 ≤ 512 ⇒ 12p ≤ 520 ⇒ p = 43</pre>
       </details>
     </div>
 
+    <div class="q" id="ch09-q43" data-title="GATE DA 2026: B+ tree order from block size">
+      <div class="meta"><span class="t">NAT</span><span>GATE DA 2026 (Q32)</span><span>1 mark</span></div>
+      <p>In a relational database, a B+ Tree Index is to be constructed for a relation on a key field. In a B+ Tree, a Node Pointer points to a sub-tree and a Data Record Pointer points to a block of database records.</p>
+      <p>Let, Node size = 4096 bytes, Node Pointer size = 10 bytes, Search Key Field size = 11 bytes and Data Record Pointer size = 12 bytes.</p>
+      <p>The maximum number of Node Pointers that can be present in a non-leaf node of the B+ Tree is ________. (Answer in <strong>integer</strong>)</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 195</p>
+        <p>A non-leaf node of a B+ tree holds p node pointers and p − 1 keys, and <strong>no data record pointers</strong>: those live only in the leaves. So the 12-byte Data Record Pointer is a distractor, exactly as in <a class="xref" href="#ch09-q15">GATE 2015</a>.</p>
+        <pre>10p + 11(p − 1) ≤ 4096  ⇒  21p ≤ 4107  ⇒  p ≤ 195.57  ⇒  p = 195</pre>
+        <p>Check: 195 pointers and 194 keys use 1950 + 2134 = 4084 ≤ 4096 B. 196 pointers would need 1960 + 2145 = 4105 &gt; 4096, so 195.57 rounds <em>down</em>.</p>
+        <p>The blank counts the pointers in one 4096-byte node, so the answer is in the hundreds: each pointer brings about 21 bytes with it. A single-digit answer is not a fan-out at all (it reads like a level or height count), and the question asks nothing about the tree's height. The wrong values that do come from these sizes:</p>
+        <ul>
+          <li><strong>124</strong>: putting a data record pointer beside every key, 10p + 23(p − 1) ≤ 4096. That is the B-tree node layout, not a B+ non-leaf node.</li>
+          <li><strong>194</strong>: the number of keys, not node pointers.</li>
+          <li><strong>177</strong>: the leaf, 23n + 10 ≤ 4096, which holds key/record-pointer pairs and one next-leaf pointer.</li>
+        </ul>
+        <p><a class="xref" href="ch09.html#bplus-order">B+ order from block size</a></p>
+      </details>
+    </div>
+
     <h3 id="q-bplus-ops" data-short="B+ tree: insertion, search, capacity">B+ tree: insertion, search I/O, capacity</h3>
 
     <div class="q" id="ch09-q17" data-title="B+ tree order 3: insertion order changes height">
@@ -413,6 +433,39 @@ final   [4] / [2 3] [6] / [1 2] [3] [4] [6] [8 10]      4 leaf splits</pre>
           <li>D (5) ✗. It comes only from a hybrid split, left leaf keeps the extra key but the right leaf's first key is copied up (Silberschatz's procedure): 6 then sends 10 up, so 8 joins [3 6] and splits it too. The official key counts only the two mirror conventions.</li>
         </ul>
         <p><a class="xref" href="ch09.html#split-count">Counting splits</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch09-q44" data-title="GATE DA 2026: B+ tree insertion result">
+      <div class="meta"><span class="t">MCQ</span><span>GATE DA 2026 (Q41)</span><span>2 marks</span></div>
+      <p>Consider a B+ Tree where the maximum number of key values in each leaf node is 2 and the maximum number of pointers in each non-leaf node is 3. Let the content of the B+ Tree be as shown in the figure.</p>
+<pre>                    [ 5 | 8 ]
+                 /      |      \
+           [1 5] ───▶ [7 8] ───▶ [9 12] ───▶ NULL
+             ↓          ↓           ↓         (data record pointers)</pre>
+      <p>Which of the following options denotes the key value(s) stored in the root node after inserting a key value 3 in the given B+ Tree?</p>
+      <ol class="opts"><li>5</li><li>8</li><li>3 and 5</li><li>3, 5 and 8</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <p><strong>Read the figure's convention first.</strong> 5 sits in the <em>left</em> leaf under separator 5, and 8 in the middle leaf under separator 8. So this tree is left-biased: a key equal to a separator goes left, and each separator is the largest key of its left child. The page's default (right-biased, equal goes right) would have put 5 in the middle leaf, so the figure overrides it. Keep the figure's routing throughout.</p>
+<pre>insert 3     3 ≤ 5 → leaf [1 5] → 1 3 5     overflow (max 2 keys)
+leaf split   [1 3] | [5], 3 copied up       parent 3 5 8 = 4 pointers &gt; 3
+root split   middle key 5 MOVES up          [3] and [8] below a new root [5]
+
+                       [5]
+                  /           \
+               [3]             [8]
+              /   \           /    \
+          [1 3]   [5]     [7 8]   [9 12]                height 1 → 2</pre>
+        <p>Check: 3 goes ≤ 5, ≤ 3 to [1 3]; 5 goes ≤ 5, &gt; 3 to [5]. Four leaves, three internal keys: #leaves = 1 + #internal keys holds.</p>
+        <p><strong>The same root under the other split.</strong> If 1 3 5 is split the chapter's right-biased way, [1] | [3 5], the separator sent up is 1 (the largest key of the left leaf, the figure's rule). The parent then overflows as 1 5 8, and its middle key, 5, still moves up: root [5], with [1] and [8] below it and leaves [1] [3 5] [7 8] [9 12]. Whichever way the leaf splits, the new separator is below 5. The overflowing root therefore holds three keys with 5 in the middle, and three keys have a unique middle, so the internal split has no bias to choose.</p>
+        <ul>
+          <li>A ✓: the root split moves up exactly one key, the middle one, 5.</li>
+          <li>B ✗: 8 is the largest key of the overflowing node and stays below in [8]; only the middle key rises.</li>
+          <li>C ✗: 3 and 5 never share the root. The overflowing 3 5 8 sends only its middle key up, and 3 and 8 go to separate non-leaf nodes below it.</li>
+          <li>D ✗: three keys means four pointers, one more than a non-leaf node may hold. This is the overflow that forces the root split; stopping at the leaf split gives D.</li>
+        </ul>
+        <p><a class="xref" href="ch09.html#bplus-insert">B+ insertion: copy up at a leaf, move up inside</a> · <a class="xref" href="ch09.html#split-count">bias at a leaf split</a></p>
       </details>
     </div>
 
@@ -817,6 +870,6 @@ delete 10   leaf [5] has 1 key; its only sibling [20 25] is at the minimum:
   </main>
   <aside class="margin"></aside>
 </div>
-<script src="../assets/site.js?v=4"></script>
+<script src="../assets/site.js?v=5"></script>
 </body>
 </html>

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Practice · Relational model, keys &amp; integrity · DBMS & Warehousing</title>
-<link rel="stylesheet" href="../assets/style.css?v=4">
-<script src="../assets/chapters.js?v=4"></script>
+<link rel="stylesheet" href="../assets/style.css?v=5">
+<script src="../assets/chapters.js?v=5"></script>
 </head>
 <body data-ch="ch01" data-root="../">
 <header class="topbar">
@@ -41,7 +41,25 @@
           <li>III. Delete from R (parent): the deleted key may be referenced by some S.d. Can violate.</li>
           <li>IV. Delete from S (child): removing a child never leaves a dangling reference. Never violates.</li>
         </ul>
-        <p>So II and III. (A) names exactly the two that can't; (C) and (D) are wrong for the same reasons. For the "will cause" reading see <a class="xref" href="#ch01-x03">extra question 3</a>. See <a class="xref" href="ch01.html#which-ops">which operations can violate</a>.</p>
+        <p>So II and III. (A) names exactly the two that can't; (C) and (D) are wrong for the same reasons. For the "will cause" reading see <a class="xref" href="#ch01-x03">extra question 3</a>; the same grid asked as "never violates" is <a class="xref" href="#ch01-q16">GATE DA 2026</a>. See <a class="xref" href="ch01.html#which-ops">which operations can violate</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q16" data-title="GATE DA 2026: which operations can violate referential integrity">
+      <div class="meta"><span class="t">MSQ</span><span>GATE DA 2026 (Q26)</span><span>1 mark</span></div>
+      <p>Consider two relations r and s defined on the relational schemas R(A, B) and S(E, C), respectively. A is the primary key of R and E is a foreign key of S referencing A in R.</p>
+      <p>Which of the following operations will <strong>NEVER</strong> violate the foreign key constraint?</p>
+      <ol class="opts"><li>Inserting records into relation r</li><li>Deleting records from relation s</li><li>Deleting records from relation r</li><li>Inserting records into relation s</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B</p>
+        <p>This is <a class="xref" href="#ch01-q01">question 1</a> turned around: there we picked the operations that <em>can</em> violate, here the ones that never can. S holds the foreign key, so s is the child and r the parent. A violation means some s row whose E value has no matching A in r.</p>
+        <ul>
+          <li>A ✓: inserting into the parent r only adds A values; every E that matched before still matches. It may break r's own primary key (a duplicate A), but that is a different constraint, not the foreign key.</li>
+          <li>B ✓: deleting from the child s removes references; it cannot leave one dangling.</li>
+          <li>C ✗: deleting an r row whose A value is used by some s.E leaves that s row pointing at nothing.</li>
+          <li>D ✗: a new s row can carry an E value that is not in r.</li>
+        </ul>
+        <p>See <a class="xref" href="ch01.html#which-ops">which operations can violate</a>.</p>
       </details>
     </div>
 
@@ -233,6 +251,33 @@ superkeys                            = 24 − 10 + 2 = 16</pre>
           <li>F: false. Self-reference is allowed: Advisor → Sid, Super_ssn → Ssn.</li>
         </ul>
         <p>See <a class="xref" href="ch01.html#fk-rules">the rules</a> and <a class="xref" href="ch01.html#fk-self">self-reference</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q15" data-title="GATE DA 2025: Customer/Person: keys, NULLs, foreign key">
+      <div class="meta"><span class="t">MSQ</span><span>GATE DA 2025 (Q56)</span><span>2 marks</span></div>
+      <p>Consider the following two relations, named Customer and Person, in a database:</p>
+      <pre><code>Person (
+    aadhaar CHAR(12) PRIMARY KEY,
+    name VARCHAR(32));
+Customer (
+    name VARCHAR(32),
+    email VARCHAR(32) PRIMARY KEY,
+    phone CHAR(10),
+    aadhaar CHAR(12),
+    FOREIGN KEY (aadhaar) REFERENCES Person(aadhaar));</code></pre>
+      <p>Which of the following statements is/are correct?</p>
+      <ol class="opts"><li>aadhaar is a candidate key in the Customer relation</li><li>phone can be NULL in the Customer relation</li><li>aadhaar is a candidate key in the Person relation</li><li>aadhaar can be NULL in the Person relation</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, C</p>
+        <p>Read only what the DDL declares. Customer has one key constraint (email PRIMARY KEY); Person has one (aadhaar PRIMARY KEY).</p>
+        <ul>
+          <li>A ✗: in Customer, aadhaar is only a foreign key. A foreign key need not be a key of its own table, and nothing declares it UNIQUE, so two Customer rows (two emails) may carry the same aadhaar. It is a key of the table it points to, Person.</li>
+          <li>B ✓: phone has no NOT NULL, no PRIMARY KEY, nothing else, so NULL is allowed.</li>
+          <li>C ✓: a primary key is a candidate key (the one chosen as primary).</li>
+          <li>D ✗: PRIMARY KEY = UNIQUE + NOT NULL, so Person.aadhaar can never be NULL. (Customer.aadhaar, the foreign key, can be NULL; that row is simply not checked.)</li>
+        </ul>
+        <p>See <a class="xref" href="ch01.html#fk-rules">what a foreign key need not be</a>, <a class="xref" href="ch01.html#primary-key">primary key</a>, <a class="xref" href="ch01.html#entity-integrity">entity integrity</a> and <a class="xref" href="ch01.html#null">NULL</a>.</p>
       </details>
     </div>
 
@@ -478,6 +523,6 @@ delete T1 (9,8): P = 9 gone → T2 rows with S = 9: none  stop</pre>
   </main>
   <aside class="margin"></aside>
 </div>
-<script src="../assets/site.js?v=4"></script>
+<script src="../assets/site.js?v=5"></script>
 </body>
 </html>

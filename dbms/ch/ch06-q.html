@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tuple relational calculus · Practice · DBMS & Warehousing</title>
-<link rel="stylesheet" href="../assets/style.css?v=4">
-<script src="../assets/chapters.js?v=4"></script>
+<link rel="stylesheet" href="../assets/style.css?v=5">
+<script src="../assets/chapters.js?v=5"></script>
 </head>
 <body data-ch="ch06" data-root="../">
 <header class="topbar">
@@ -166,6 +166,33 @@
           <li>D: <code>x ∉ r ∨ ¬P(x)</code> is <code>x ∈ r ⇒ ¬P(x)</code>, so D is <code>¬∀x∈r ¬P(x)</code>, the same as C. Equivalent.</li>
         </ul>
         <p>See <a class="xref" href="ch06.html#bounded">∃ goes with ∧, ∀ goes with ⇒</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q32" data-title="GATE DA 2026: TRC on X and Y (count)">
+      <div class="meta"><span class="t">NAT</span><span>GATE DA 2026 (Q59)</span><span>2 marks</span></div>
+      <p>Let there be two relations X and Y as shown. X has three columns P, Q and R. Y has two columns P and S.</p>
+      <div class="tables">
+        <table class="rel"><caption>X</caption><tr><th>P</th><th>Q</th><th>R</th></tr><tr><td>P1</td><td>Q1</td><td>R1</td></tr><tr><td>P2</td><td>Q2</td><td>R2</td></tr><tr><td>P3</td><td>Q3</td><td>R2</td></tr></table>
+        <table class="rel"><caption>Y</caption><tr><th>P</th><th>S</th></tr><tr><td>P1</td><td>10</td></tr><tr><td>P1</td><td>15</td></tr><tr><td>P2</td><td>20</td></tr><tr><td>P3</td><td>1</td></tr></table>
+      </div>
+      <p>Consider that the following tuple relational calculus expression is evaluated.</p>
+      <pre>{ t | t ∈ X ∧ ∃z ∈ X (t[P] = z[P]) ∧ ∃m ∈ Y (m[P] = t[P] ∧ m[S] &gt; 1) }</pre>
+      <p>The number of tuples that will be returned is ______. (Answer in <strong>integer</strong>)</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 2</p>
+        <p><code>t ∈ X</code>: the output is whole X tuples, at most 3. Test the other two conjuncts on each.</p>
+        <ul>
+          <li><code>∃z ∈ X (t[P] = z[P])</code>: z = t itself is a witness, so this is true for every t ∈ X. It filters nothing.</li>
+          <li><code>∃m ∈ Y (m[P] = t[P] ∧ m[S] &gt; 1)</code>, one witness is enough:
+            <ul>
+              <li>(P1,Q1,R1): Y has (P1,10) and (P1,15). True (the two witnesses still give one t).</li>
+              <li>(P2,Q2,R2): (P2,20). True.</li>
+              <li>(P3,Q3,R2): the only P3 row is (P3,1), and 1 &gt; 1 is false. False.</li>
+            </ul>
+          </li>
+        </ul>
+        <p>Result {(P1,Q1,R1), (P2,Q2,R2)}: 2 tuples. Only the ∃m clause can remove a tuple, and it removes only P3. An answer of 1 drops a tuple that qualifies, for example by treating ∃z ∈ X (t[P] = z[P]) as a filter; it is always true. Counting witnesses instead of t's would give 3. In RA this is π<sub>P,Q,R</sub>(X ⋈ σ<sub>S&gt;1</sub>(Y)). See <a class="xref" href="ch06.html#bounded">∃ goes with ∧</a> · <a class="xref" href="ch06.html#anatomy">anatomy of { t | P(t) }</a>.</p>
       </details>
     </div>
 
@@ -582,6 +609,6 @@ Way 2:  { t | ∃x∈Sailors ∃y∈Reserves ( t.sname = x.sname ∧ x.sid = y.s
   </main>
   <aside class="margin"></aside>
 </div>
-<script src="../assets/site.js?v=4"></script>
+<script src="../assets/site.js?v=5"></script>
 </body>
 </html>

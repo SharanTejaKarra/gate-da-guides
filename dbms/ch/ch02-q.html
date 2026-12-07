@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Functional dependencies · Practice · DBMS & Warehousing</title>
-<link rel="stylesheet" href="../assets/style.css?v=4">
-<script src="../assets/chapters.js?v=4"></script>
+<link rel="stylesheet" href="../assets/style.css?v=5">
+<script src="../assets/chapters.js?v=5"></script>
 </head>
 <body data-ch="ch02" data-root="../">
 <header class="topbar">
@@ -226,6 +226,28 @@
       </details>
     </div>
 
+    <div class="q" id="ch02-q46" data-title="GATE DA 2026: candidate keys of R(A,B,C,D,E)">
+      <div class="meta"><span class="t">MCQ</span><span>GATE DA 2026 (Q17)</span><span>1 mark</span></div>
+      <p>Let R(A, B, C, D, E) be a relational schema with functional dependency set F = {A → BC, CD → E, E → A}. Which of the following statements is correct?</p>
+      <ol class="opts"><li>AD, ED and CD are the only candidate keys of R.</li><li>AD and ED are the only candidate keys of R.</li><li>A, E and CD are the only candidate keys of R.</li><li>A and CD are the only candidate keys of R.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <p>D is on no right side, so every key contains D. D⁺ = D, so D alone is not a key; try D plus one more attribute.</p>
+        <pre>(AD)⁺ : A → BC, CD → E          = ABCDE   key
+(ED)⁺ : E → A, A → BC           = ABCDE   key
+(CD)⁺ : CD → E, E → A, A → B    = ABCDE   key
+(BD)⁺ : nothing fires           = BD      not a key</pre>
+        <p>All three pairs are minimal (D⁺ = D, A⁺ = ABC, E⁺ = EABC, C⁺ = C, none is R). Any other superkey contains D and one of A, C, E, so it contains AD, ED or CD and is not minimal. The keys are exactly AD, ED, CD. Swap check: E → A lets E replace A in AD, giving ED; CD → E lets CD replace E, giving CD.</p>
+        <ul>
+          <li>A ✓.</li>
+          <li>B ✗: misses CD.</li>
+          <li>C ✗: A⁺ = ABC and E⁺ = ABCE lack D, so neither A nor E is a key.</li>
+          <li>D ✗: A is not a key, and AD and ED are missing.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch02.html#find-ck">core attributes and the swap step</a></p>
+      </details>
+    </div>
+
     <div class="q" id="ch02-q15" data-title="GATE IT 2005: which FD is NOT implied">
       <div class="meta"><span class="t">MCQ</span><span>GATE IT 2005</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=39">L5D p.39</a></div>
       <p>In a schema with attributes A, B, C, D and E the following FDs are given: A → B, A → C, CD → E, B → D, E → A. Which of the following FDs is <strong>NOT</strong> implied by the above set?</p>
@@ -256,6 +278,27 @@
           <li>(ADE)⁺ = ABCDE ⊇ BC. D follows.</li>
         </ul>
         <p>Uses: <a class="xref" href="ch02.html#inference">a set follows only if every FD follows</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q47" data-title="GATE DA 2024: which FDs can be derived">
+      <div class="meta"><span class="t">MSQ</span><span>GATE DA 2024 (Q46)</span><span>2 marks</span></div>
+      <p>Given the relational schema R = (U, V, W, X, Y, Z) and the set of functional dependencies {U → V, U → W, WX → Y, WX → Z, V → X}, which of the following functional dependencies can be derived from the above set?</p>
+      <ol class="opts"><li>VW → YZ</li><li>WX → YZ</li><li>VW → U</li><li>VW → Y</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, D</p>
+        <p>X → Y follows iff Y ⊆ X⁺. Two closures settle all four options.</p>
+        <pre>(VW)⁺ : VW
+        V → X           VWX
+        WX → Y, WX → Z  VWXYZ     (no FD has U on its right side)
+(WX)⁺ : WX → Y, WX → Z  WXYZ</pre>
+        <ul>
+          <li>A ✓: YZ ⊆ VWXYZ. (Pseudo-transitivity: V → X gives VW → WX, then WX → YZ.)</li>
+          <li>B ✓: YZ ⊆ (WX)⁺; it is just the union rule on WX → Y and WX → Z.</li>
+          <li>C ✗: U ∉ (VW)⁺. U is on no right side, so nothing but a set containing U can determine it.</li>
+          <li>D ✓: Y ⊆ VWXYZ (decomposition of A).</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch02.html#inference">membership test</a>, <a class="xref" href="ch02.html#closure">attribute closure</a>, <a class="xref" href="ch02.html#laws">union and decomposition rules</a></p>
       </details>
     </div>
 
@@ -697,6 +740,6 @@
   </main>
   <aside class="margin"></aside>
 </div>
-<script src="../assets/site.js?v=4"></script>
+<script src="../assets/site.js?v=5"></script>
 </body>
 </html>

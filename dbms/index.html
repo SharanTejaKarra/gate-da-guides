@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DBMS & Warehousing · GATE DA guide</title>
-<link rel="stylesheet" href="assets/style.css?v=4">
-<script src="assets/chapters.js?v=4"></script>
+<link rel="stylesheet" href="assets/style.css?v=5">
+<script src="assets/chapters.js?v=5"></script>
 <style>
   .band{background:var(--yellow);border-bottom:var(--line);font-family:var(--mono);font-size:.78rem;letter-spacing:.06em;padding:.45rem 1.6rem;display:flex;gap:2rem;flex-wrap:wrap}
   .band b{background:var(--ink);color:var(--yellow);padding:0 .4rem}
@@ -46,6 +46,41 @@
   <h2 class="sec-title" style="border:0;padding:0">The course</h2>
   <p class="sec-sub">Twelve chapters, in the order the ideas build on each other. Each has a practice page: a focused main set, then extra practice.</p>
   <div class="modules" id="modules"></div>
+
+
+  <h2 class="sec-title" style="border:0;padding:0" id="gate-da">GATE DA past questions</h2>
+  <p class="sec-sub">Every database and warehousing question from GATE DA 2024–2026, each on the practice page of the chapter it tests, with a worked answer.</p>
+  <div class="grid3">
+    <div class="box"><p><strong>GATE DA 2024</strong></p><ul>
+      <li><a class="xref" href="ch/ch05-q.html#ch05-q42">Q26</a> RA: Defender, Forward, Team — which expression checks a condition</li>
+      <li><a class="xref" href="ch/ch11-q.html#ch11-q34">Q27</a> z-score normalization of an income</li>
+      <li><a class="xref" href="ch/ch07-q.html#ch07-q32">Q31</a> SQL on Raider and Team (count)</li>
+      <li><a class="xref" href="ch/ch02-q.html#ch02-q47">Q46</a> which FDs can be derived</li>
+      <li><a class="xref" href="ch/ch08-q.html#ch08-q29">Q55</a> which indexes speed up a movie query</li>
+    </ul></div>
+    <div class="box"><p><strong>GATE DA 2025</strong></p><ul>
+      <li><a class="xref" href="ch/ch04-q.html#ch04-q39">Q16</a> non-dependency-preserving decomposition</li>
+      <li><a class="xref" href="ch/ch05-q.html#ch05-q47">Q17</a> RA on Car, Make, Own: what it computes</li>
+      <li><a class="xref" href="ch/ch07-q.html#ch07-q33">Q33</a> SQL on Loan (count)</li>
+      <li><a class="xref" href="ch/ch12-q.html#ch12-q24">Q46</a> GROUP BY CUBE: number of rows</li>
+      <li><a class="xref" href="ch/ch01-q.html#ch01-q15">Q56</a> Customer/Person: keys, NULLs, foreign key</li>
+      <li><a class="xref" href="ch/ch03-q.html#ch03-q38">Q57</a> candidate keys and BCNF of R(ABCDEFG)</li>
+      <li><a class="xref" href="ch/ch05-q.html#ch05-q48">Q62</a> RA on Loan and Borrower (count)</li>
+    </ul></div>
+    <div class="box"><p><strong>GATE DA 2026</strong></p><ul>
+      <li><a class="xref" href="ch/ch02-q.html#ch02-q46">Q17</a> candidate keys of R(A,B,C,D,E)</li>
+      <li><a class="xref" href="ch/ch12-q.html#ch12-q25">Q18</a> which OLAP operation</li>
+      <li><a class="xref" href="ch/ch01-q.html#ch01-q16">Q26</a> which operations can violate referential integrity</li>
+      <li><a class="xref" href="ch/ch09-q.html#ch09-q43">Q32</a> B+ tree order from block size</li>
+      <li><a class="xref" href="ch/ch09-q.html#ch09-q44">Q41</a> B+ tree insertion result</li>
+      <li><a class="xref" href="ch/ch05-q.html#ch05-q49">Q42</a> RA on X, Y, Z: result of a join expression</li>
+      <li><a class="xref" href="ch/ch12-q.html#ch12-q23">Q43</a> number of cuboids from concept hierarchies</li>
+      <li><a class="xref" href="ch/ch07-q.html#ch07-q29">Q51</a> SQL team size: which query is right</li>
+      <li><a class="xref" href="ch/ch06-q.html#ch06-q32">Q59</a> TRC on X and Y (count)</li>
+      <li><a class="xref" href="ch/ch07-q.html#ch07-q34">Q60</a> SQL on Account (count)</li>
+      <li><a class="xref" href="ch/ch10-q.html#ch10-q38">Q61</a> ER to tables: minimum number of 3NF tables</li>
+    </ul></div>
+  </div>
 
   <h2 class="sec-title" style="border:0;padding:0" id="threads">Threads</h2>
   <p class="sec-sub">Ideas that are set up in one place and pay off somewhere else. Follow one when a question needs two chapters at once.</p>
@@ -102,6 +137,6 @@
       <div class="prog" data-prog="${c.id}"></div>
     </a>`).join("");
 </script>
-<script src="assets/site.js?v=4"></script>
+<script src="assets/site.js?v=5"></script>
 </body>
 </html>
