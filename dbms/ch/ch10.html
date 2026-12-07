@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ER model · DBMS & Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch10" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <span>10 · ER model</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch10-q.html">Practice →</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 10 · Module 7, Lectures 1–3</span>
+    <h1>The ER model, <span class="hl">and how it becomes tables.</span></h1>
+    <p class="lede">A picture-language for the design stage: entity sets, relationship sets, and the constraints between them. GATE asks you to read a diagram exactly (which arrow means what, what is forced on an instance) and to convert it into the fewest correct tables.</p>
+
+
+    <!-- ===================================================== -->
+    <h2 id="where">Where the ER model sits</h2>
+    <p>Database design runs in three steps. Requirements are gathered from users in plain English. <strong>Conceptual design</strong> turns them into an ER diagram, a high-level, user-readable picture of the data and its constraints. <strong>Logical design</strong> converts that diagram into the schema of an actual DBMS, which in practice means relations. Physical design comes last. The designer is an architect: sketch first, then the plan, then the building. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=4">M7 L1–2 p.4</a></p>
+    <p><strong>No DBMS is built on the ER model.</strong> It has data structures (entity sets, relationship sets) but no agreed language to query them, while Codd's relational model has both a structure (the relation) and languages (relational algebra and calculus). So every ER design must be converted to relations before it can be used, and that conversion is the second half of this chapter. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=29">M7 L1–2 p.29</a> This whole pipeline designs the operational (OLTP) database that runs the day-to-day transactions. A data warehouse is modelled differently, as a fact table surrounded by dimension tables (<a class="xref" href="ch12.html#oltp-olap">OLTP vs OLAP in Chapter 12</a>).</p>
+
+    <table>
+      <tr><th>ER model</th><th>Relational model</th></tr>
+      <tr><td>entity</td><td>tuple / row / record</td></tr>
+      <tr><td>entity set (entity type)</td><td>relation / table</td></tr>
+      <tr><td>extension of an entity set (its current entities)</td><td>relation instance</td></tr>
+      <tr><td>cardinality of an entity set = number of entities</td><td>cardinality of an instance = number of rows</td></tr>
+      <tr><td>superkey, candidate key, primary key</td><td>the same three, defined the same way</td></tr>
+    </table>
+    <p>Each model has things the other lacks, and the conversion exists to bridge exactly these gaps: <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=91">M7 L3 p.91</a></p>
+    <div class="grid2">
+      <div class="box"><span class="tag">ER has, relational doesn't</span>
+        <p>composite attributes, multivalued attributes, derived attributes, and the strong/weak distinction. A relational cell holds exactly one atomic value or NULL (<a class="xref" href="ch01.html#atomic">atomic domains</a>).</p></div>
+      <div class="box"><span class="tag">relational has, ER doesn't</span>
+        <p>foreign keys, functional dependencies, and NOT NULL. In ER, an association lives in a relationship set. Foreign keys appear only after conversion.</p></div>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="entities">Entities and attributes</h2>
+    <p>An <strong>entity</strong> is a distinguishable thing: this student, that course. An <strong>entity set</strong> is a collection of similar entities, where "similar" means having the same set of attributes. An entity set is drawn as a rectangle. Each <strong>attribute</strong> is an oval with a name and a <strong>domain</strong> (its set of allowed values, e.g. rating ∈ {1,…,10}). <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=50">M7 L1–2 p.50</a></p>
+    <p>In ER an entity is an object that <em>has</em> attribute values (each attribute maps the entity to a value in its domain). In the relational model the row of values <em>is</em> the tuple. This is why ER can tolerate things that a flat row cannot.</p>
+
+    <h3 id="attr-types">Three independent ways to classify an attribute</h3>
+    <ul>
+      <li><strong>Simple vs composite.</strong> A composite attribute has subparts that can be used whole or one at a time: <code>name</code> = {first, middle, last}; <code>address</code> = {street, city, state, pincode}. Composites can nest (<code>street</code> = {number, name, apartment}). Whether something is composite is a modelling decision: if the design stores "monu kumar singh" as one indivisible value, <code>name</code> is simple. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=81">M7 L1–2 p.81</a></li>
+      <li><strong>Single-valued vs multivalued.</strong> A multivalued attribute holds <em>zero or more</em> values per entity (phone numbers, hobbies). Bounds can be set (at most 2 phones).</li>
+      <li><strong>Stored (base) vs derived.</strong> A derived attribute is computed when needed, never stored: <code>age</code> from <code>date_of_birth</code> and today's date, or <code>students_advised</code> by counting.</li>
+    </ul>
+    <p>The first two combine freely: <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=90">M7 L1–2 p.90</a></p>
+    <table>
+      <tr><th></th><th>single-valued</th><th>multivalued</th></tr>
+      <tr><th>simple</th><td>age, password</td><td>phone_no, hobbies</td></tr>
+      <tr><th>composite</th><td>name</td><td>address (a person with several addresses); a multivalued composite is called a <em>complex</em> attribute</td></tr>
+    </table>
+    <p><strong>NULL</strong> means either "not applicable" (no middle name) or "unknown". Unknown splits into <em>missing</em> (the value exists, we don't have it) and <em>not known</em> (we don't know whether it exists). A null instructor name is read as missing, since every instructor has a name. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=22">M7 L3 p.22</a></p>
+
+    <figure>
+      <svg viewBox="0 0 700 290" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" font-size="13">
+        <g stroke="#141414" stroke-width="2" fill="none">
+          <line x1="160" y1="122" x2="280" y2="165"/>
+          <line x1="255" y1="98" x2="315" y2="150"/>
+          <line x1="185" y1="44" x2="232" y2="66"/>
+          <line x1="320" y1="44" x2="270" y2="66"/>
+          <line x1="455" y1="104" x2="385" y2="150"/>
+          <line x1="535" y1="162" x2="400" y2="170"/>
+          <line x1="515" y1="232" x2="400" y2="186"/>
+        </g>
+        <rect x="280" y="150" width="120" height="44" fill="#FBE04B" stroke="#141414" stroke-width="2"/>
+        <text x="340" y="177" text-anchor="middle" font-weight="700">customer</text>
+        <!-- key -->
+        <ellipse cx="110" cy="122" rx="55" ry="19" fill="#fff" stroke="#141414" stroke-width="2"/>
+        <text x="110" y="127" text-anchor="middle">cust_id</text>
+        <line x1="86" y1="130" x2="134" y2="130" stroke="#141414" stroke-width="1.5"/>
+        <!-- composite -->
+        <ellipse cx="250" cy="82" rx="45" ry="19" fill="#C3F07A" stroke="#141414" stroke-width="2"/>
+        <text x="250" y="87" text-anchor="middle">name</text>
+        <ellipse cx="150" cy="30" rx="58" ry="18" fill="#fff" stroke="#141414" stroke-width="2"/>
+        <text x="150" y="35" text-anchor="middle">first_name</text>
+        <ellipse cx="350" cy="30" rx="58" ry="18" fill="#fff" stroke="#141414" stroke-width="2"/>
+        <text x="350" y="35" text-anchor="middle">last_name</text>
+        <!-- multivalued -->
+        <ellipse cx="500" cy="88" rx="74" ry="23" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+        <ellipse cx="500" cy="88" rx="67" ry="17" fill="none" stroke="#141414" stroke-width="2"/>
+        <text x="500" y="93" text-anchor="middle">phone_number</text>
+        <!-- stored -->
+        <ellipse cx="595" cy="162" rx="58" ry="19" fill="#fff" stroke="#141414" stroke-width="2"/>
+        <text x="595" y="167" text-anchor="middle">birth_date</text>
+        <!-- derived -->
+        <ellipse cx="560" cy="245" rx="45" ry="19" fill="#F6A8D6" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/>
+        <text x="560" y="250" text-anchor="middle">age</text>
+        <g font-family="Space Mono, monospace" font-size="11" fill="#3a3a3a">
+          <text x="110" y="158" text-anchor="middle">key: underlined</text>
+          <text x="302" y="96" text-anchor="start">composite</text>
+          <text x="500" y="128" text-anchor="middle">multivalued: double oval</text>
+          <text x="560" y="282" text-anchor="middle">derived: dashed oval</text>
+        </g>
+      </svg>
+      <figcaption>ER notation for attributes. A composite attribute is an oval with its component ovals hanging off it. If several attributes are underlined, together they form <em>one</em> composite primary key. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=96">M7 L1–2 p.96</a></figcaption>
+    </figure>
+
+    <h3 id="entity-keys">Keys of an entity set</h3>
+    <p>Superkey, candidate key (a minimal superkey) and primary key (the candidate key the designer picks) mean exactly what they mean for relations (<a class="xref" href="ch01.html#keys">keys in Chapter 1</a>), with "entity" in place of "tuple". <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=57">M7 L1–2 p.57</a></p>
+    <ul>
+      <li>A key is a property of the entity <em>set</em>: it must hold for every entity that could ever be stored, not just today's data. That is why <code>name</code> is a bad candidate key for customers: two customers can share a name.</li>
+      <li>An ER diagram shows only the chosen primary key, by underlining <em>all</em> its attributes. Underlined <code>latitude</code> and <code>longitude</code> together are one composite key (latitude, longitude), not two keys. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=131">M7 L3 p.131</a></li>
+      <li>Every entity must be distinguishable, because that is what "entity" means. A strong entity set manages this with its own attributes. A weak entity set needs help from another entity set (<a class="xref" href="#weak">weak entity sets</a>).</li>
+    </ul>
+
+    <!-- ===================================================== -->
+    <h2 id="relationships">Relationship sets</h2>
+    <p>A <strong>relationship</strong> is an association among entities: (Katz, Shankar) in <code>advisor</code>. A <strong>relationship set</strong> is a set of similar relationships, i.e. ones among the same entity sets. Formally, for entity sets E<sub>1</sub>, …, E<sub>n</sub> (not necessarily distinct):</p>
+    <pre>R ⊆ E1 × E2 × … × En        each tuple (e1, …, en) ∈ R is one relationship</pre>
+    <p>The diamond in a diagram stands for the whole relationship <em>set</em>. Because R is a set of tuples of entities, and each entity is pinned down by its key, R turns naturally into a table of key combinations. That single fact drives the whole <a class="xref" href="#mapping">conversion</a>. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=63">M7 L1–2 p.63</a></p>
+    <p>A relationship set is not an entity set: it has no existence apart from the entities it connects. A modelling rule of thumb: an entity is a <em>thing</em> (a noun: customer, loan), a relationship an <em>action</em> or association between things (a verb: borrows). <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=76">M7 L1–2 p.76</a></p>
+
+    <h3 id="rel-attrs">Descriptive attributes</h3>
+    <p>A relationship can carry attributes of its own: <code>since</code> on Works_In, <code>playtime</code> on Kids–Toys, <code>wedding_date</code> on marriage. Kid k1 plays 5 min with the elephant and 15 min with the camel, so playtime belongs to neither the kid nor the toy, only to the pair. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=66">M7 L1–2 p.66</a></p>
+    <div class="box green">
+      <p><strong>Put an attribute on whatever it depends on.</strong> Rent paid by a person for a room depends on the (room, person) pair of an M:N relationship, so it goes on Lodging (GATE IT 2005). If the rent is fixed per room, it is an attribute of Hotel Room. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=118">M7 L3 p.118</a></p>
+    </div>
+    <p>A descriptive attribute can even be multivalued. "A user may attend the same school several times with different graduation dates" makes <code>YearGraduated</code> a multivalued attribute of the M:N relationship User–School: one (user, school) pair, several dates. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=113">M7 L3 p.113</a></p>
+    <div class="box pink">
+      <p><strong>Two classic ER mistakes.</strong> (1) Putting <code>cust_id</code> as an attribute of <code>loan</code> "because each loan has one customer". The relationship already records that; ER has no foreign keys. (2) Drawing <code>cust_id</code>, <code>loan_id</code> as descriptive attributes of <code>borrower</code>. Those come from the participating entities automatically. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=93">M7 L3 p.93</a></p>
+    </div>
+
+    <h3 id="degree">Degree, roles and recursive relationships</h3>
+    <p>The <strong>degree</strong> of a relationship set is the number of entity sets taking part: binary (2, by far the most common), ternary (3: <code>enroll</code>(student, faculty, course)), n-ary in general. Degree is about <em>how many entity sets</em>. Cardinality (next section) is about <em>how many partners</em>. Keep the two words apart. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=74">M7 L1–2 p.74</a></p>
+    <p>A <strong>recursive</strong> (self-referential) relationship connects an entity set to itself, so its degree is called unary. Each relationship still pairs two entities, so each line to the diamond gets a <strong>role</strong> name to say which end is which: <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=58">M7 L3 p.58</a></p>
+    <ul>
+      <li><code>Reports_To</code> on Employees, roles <em>supervisor</em> and <em>subordinate</em>, columns <code>supervisor_ssn</code>, <code>subordinate_ssn</code>. Employee manages many, is managed by one: 1:M.</li>
+      <li><code>marriage</code> on Users, roles <em>husband</em> and <em>wife</em>: 1:1. (What was MaleUser–FemaleUser becomes one entity set Users.)</li>
+      <li><code>prerequisite</code> on Subject, roles <em>subject</em> and <em>prereq</em>: a subject has many prerequisites and is a prerequisite of many, so M:N. Pairs (TOC, DM), (CO, DM), (CO, DL). <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=69">M7 L3 p.69</a></li>
+    </ul>
+    <p>A recursive relationship can have any cardinality: 1:1, 1:M or M:N.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="cardinality">Mapping cardinality and participation</h2>
+    <p>The ER model can state three kinds of constraint: keys, <strong>mapping cardinality</strong> and <strong>participation</strong>. Cardinality answers "with how many entities on the other side can <em>one</em> entity be associated?" It is an <strong>upper bound</strong>. Participation answers "must every entity take part at all?" It is a <strong>lower bound</strong>. They are independent, and most diagram questions come down to combining the two. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=107">M7 L1–2 p.107</a></p>
+
+    <h3 id="functions">Cardinality read as functions</h3>
+    <p>A <strong>partial function</strong> maps each element of its domain to <em>at most one</em> element. A <strong>total function</strong> maps each to <em>exactly one</em>. Every total function is a partial function, and "function" with no adjective means total. Read every binary relationship R between A and B as two maps, A→B and B→A: <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=113">M7 L1–2 p.113</a></p>
+    <table>
+      <tr><th>R between A and B</th><th>meaning</th><th>A → B</th><th>B → A</th></tr>
+      <tr><td>one-to-one (1:1)</td><td>each A with ≤ 1 B; each B with ≤ 1 A</td><td>partial function</td><td>partial function</td></tr>
+      <tr><td>one-to-many (1:M), A is "one"</td><td>each A with any number of B; each B with ≤ 1 A</td><td>just a relation</td><td>partial function</td></tr>
+      <tr><td>many-to-one (M:1)</td><td>each A with ≤ 1 B; each B with any number of A</td><td>partial function</td><td>just a relation</td></tr>
+      <tr><td>many-to-many (M:N)</td><td>no upper bound either way</td><td>relation</td><td>relation</td></tr>
+    </table>
+    <p>1:M and M:1 are the same constraint seen from opposite ends: Students–College is many-to-one from students and one-to-many from college. So always say the direction. Cardinality reflects the real situation (a loan shared by spouses makes borrower M:N). Making everything M:N would be legal but would throw away constraints the database could enforce. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=128">M7 L1–2 p.128</a></p>
+
+    <h3 id="participation">Participation: total or partial</h3>
+    <p>E's participation in R is <strong>total</strong> (mandatory) if <em>every</em> entity of E appears in at least one relationship of R, and <strong>partial</strong> (optional) otherwise. Every loan has a customer, so loan is total in borrower. A customer may hold no loan, so customer is partial. Every child has a mother, so Children is total in <em>mother of</em>, while a woman need not be a mother. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=175">M7 L1–2 p.175</a></p>
+    <div class="box green">
+      <p><strong>at most one</strong> (cardinality) + <strong>at least one</strong> (total participation) = <strong>exactly one</strong>. If each A has at most one B and A is total, then A→B is a <em>total function</em>. Every later step (instance bounds, where the FK goes, whether it can be NOT NULL) uses this. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=121">M7 L1–2 p.121</a></p>
+    </div>
+
+    <h3 id="notations" data-short="Reading the notations">Four notations for the same constraint</h3>
+    <p>GATE and the textbooks mix notations, and the same arrow can sit at different ends. Every notation answers one question: <em>what may one entity of E1 do?</em> The figure draws a single constraint four ways: <strong>each E1 is related to exactly one E2; an E2 may have any number of E1s, including none.</strong> <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=130">M7 L1–2 p.130</a></p>
+    <figure>
+      <svg viewBox="0 0 700 340" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" font-size="14">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#141414"/></marker>
+          <marker id="ahbig" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="16" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#141414"/></marker>
+        </defs>
+        <g font-family="Space Mono, monospace" font-size="12" font-weight="700">
+          <text x="10" y="55">(a) Chen labels</text>
+          <text x="10" y="135">(b) Korth arrow</text>
+          <text x="10" y="215">(c) Ramakrishnan</text>
+          <text x="10" y="295">(d) (min,max)</text>
+        </g>
+        <!-- row a -->
+        <g stroke="#141414" stroke-width="2">
+          <line x1="250" y1="47" x2="330" y2="47"/><line x1="250" y1="53" x2="330" y2="53"/>
+          <line x1="390" y1="50" x2="470" y2="50"/>
+        </g>
+        <text x="285" y="38" text-anchor="middle" font-weight="700">m</text>
+        <text x="430" y="38" text-anchor="middle" font-weight="700">1</text>
+        <!-- row b -->
+        <g stroke="#141414" stroke-width="2">
+          <line x1="250" y1="127" x2="330" y2="127"/><line x1="250" y1="133" x2="330" y2="133"/>
+          <line x1="390" y1="130" x2="470" y2="130" marker-end="url(#ah)"/>
+        </g>
+        <!-- row c -->
+        <g stroke="#141414">
+          <line x1="250" y1="210" x2="330" y2="210" stroke-width="6" marker-end="url(#ahbig)"/>
+          <line x1="390" y1="210" x2="470" y2="210" stroke-width="2"/>
+        </g>
+        <!-- row d -->
+        <g stroke="#141414" stroke-width="2">
+          <line x1="250" y1="290" x2="330" y2="290"/>
+          <line x1="390" y1="290" x2="470" y2="290"/>
+        </g>
+        <text x="275" y="280" text-anchor="middle" font-family="Space Mono, monospace" font-size="13" font-weight="700">(1,1)</text>
+        <text x="445" y="280" text-anchor="middle" font-family="Space Mono, monospace" font-size="13" font-weight="700">(0,*)</text>
+        <!-- boxes and diamonds -->
+        <g fill="#fff" stroke="#141414" stroke-width="2">
+          <rect x="170" y="32" width="80" height="36"/><rect x="470" y="32" width="80" height="36"/>
+          <rect x="170" y="112" width="80" height="36"/><rect x="470" y="112" width="80" height="36"/>
+          <rect x="170" y="192" width="80" height="36"/><rect x="470" y="192" width="80" height="36"/>
+          <rect x="170" y="272" width="80" height="36"/><rect x="470" y="272" width="80" height="36"/>
+        </g>
+        <g fill="#F6A8D6" stroke="#141414" stroke-width="2">
+          <polygon points="330,50 360,30 390,50 360,70"/>
+          <polygon points="330,130 360,110 390,130 360,150"/>
+          <polygon points="330,210 360,190 390,210 360,230"/>
+          <polygon points="330,290 360,270 390,290 360,310"/>
+        </g>
+        <g text-anchor="middle" font-weight="600">
+          <text x="210" y="55">E1</text><text x="510" y="55">E2</text><text x="360" y="55">R</text>
+          <text x="210" y="135">E1</text><text x="510" y="135">E2</text><text x="360" y="135">R</text>
+          <text x="210" y="215">E1</text><text x="510" y="215">E2</text><text x="360" y="215">R</text>
+          <text x="210" y="295">E1</text><text x="510" y="295">E2</text><text x="360" y="295">R</text>
+        </g>
+        <g font-family="Space Mono, monospace" font-size="11" fill="#3a3a3a">
+          <text x="565" y="47">"1" by E2,</text><text x="565" y="61">read across</text>
+          <text x="565" y="127">head touches</text><text x="565" y="141">the "one" box</text>
+          <text x="565" y="207">head touches</text><text x="565" y="221">the diamond</text>
+          <text x="565" y="287">pair by E1,</text><text x="565" y="301">read near</text>
+        </g>
+      </svg>
+      <figcaption>One constraint, four drawings. In (a) and (b) the double line marks E1's total participation; in (c) the thick line does the same job (thick arrow = key constraint + total). In (d), min&nbsp;=&nbsp;1 is the total participation.</figcaption>
+    </figure>
+    <table>
+      <tr><th>Notation</th><th>What is drawn</th><th>How to read it</th></tr>
+      <tr><td>(a) Chen labels <code>1 / M / N</code></td><td>a label on each edge</td><td><strong>Read across</strong>: the label beside E2 says how many E2s one E1 can have. <code>E1 —m— R —1— E2</code>: each E1 has ≤ 1 E2.</td></tr>
+      <tr><td>(b) Korth / Silberschatz arrow</td><td>arrowhead touching an entity box</td><td>The box the arrow points at is the "one" side. No arrow = many. Arrow at E2: each E1 has ≤ 1 E2.</td></tr>
+      <tr><td>(c) Ramakrishnan key constraint</td><td>arrow running from an entity <em>into the diamond</em></td><td>That entity takes part in at most one relationship. Arrow from E1 into R: each E1 has ≤ 1 E2. Same fact as (b), with the arrow at the other end.</td></tr>
+      <tr><td>(d) <code>(min,max)</code> or <code>min..max</code></td><td>a pair on each edge</td><td><strong>Read near</strong>: the pair beside E is the number of relationships <em>that E's own entity</em> takes part in. <code>*</code> = unbounded.</td></tr>
+      <tr><td>participation</td><td>double line (Korth), thick line (Ramakrishnan), min ≥ 1</td><td>total. A single line or min = 0 means partial.</td></tr>
+    </table>
+    <div class="box pink">
+      <p><strong>Trap 1: the "1" swaps ends.</strong> "An airport lies in exactly one country; a country has any number of airports" is drawn as <code>Airport —(1,1)— lies_in —(0,*)— Country</code>. The 1s sit beside <em>Airport</em>, yet Country is the "one" side: in Chen labels this is <code>Airport —m— lies_in —1— Country</code>. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=90">M7 L3 p.90</a></p>
+      <p>Likewise <code>customer —0..*— borrower —1..1— loan</code>: each loan is in exactly one borrower relationship and a customer in any number. So one customer has many loans: one-to-many from customer to loan (many-to-one from loan to customer). Loan is total and customer partial. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=183">M7 L1–2 p.183</a></p>
+      <p><strong>Trap 2: an arrow into the diamond.</strong> <code>E1 ──▶◇── E2</code> (Ramakrishnan) means exactly what <code>E1 ──◇──▶ E2</code> (Korth) means: many-to-one from E1 to E2. Before reading any arrow, check what its head touches. A box means that box is the "one" side. A diamond means the entity at the arrow's tail is the constrained one. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=135">M7 L1–2 p.135</a></p>
+    </div>
+
+    <h3 id="instance-bounds" data-short="What a diagram forces on an instance">What a diagram forces on an instance</h3>
+    <p>Two kinds of question test the same reading.</p>
+    <p><strong>"Is this set of pairs allowed?"</strong> Check two things. For every "at most one" end, no entity on the constrained side may appear twice. For every total side, every entity must appear at least once. With A→R—B→S—C (each A ≤ 1 B, each B ≤ 1 C, all partial), S = {(b2,c1), (b2,c2)} is illegal because b2 has two Cs. R = {} is fine because participation is partial. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=75">M7 L3 p.75</a></p>
+    <p><strong>"Compare |E1| and |E2|."</strong> Translate into functions:</p>
+    <ul>
+      <li>arrow (each E1 ≤ 1 E2) + E1 total ⇒ a total function f : E1 → E2;</li>
+      <li>E2 total as well ⇒ every E2 is hit, so f is <em>onto</em> ⇒ <strong>|E1| ≥ |E2|</strong>. Equality is possible but not forced;</li>
+      <li>1:1 with E1 total ⇒ f is one-to-one ⇒ |E1| ≤ |E2|. 1:1 with both total ⇒ a bijection ⇒ |E1| = |E2|;</li>
+      <li>without total participation on the target, no lower bound on the source follows.</li>
+    </ul>
+    <div class="box blue">
+      <p><strong>Worked: <code>E1 ══ R ══▶ E2</code></strong> (both double, arrow at E2). Each E1 has exactly one E2, and every E2 has at least one E1, so the map is onto and |E1| ≥ |E2|. Instances: a1,a2→b1, a3→b2, a4→b3, a5→b4 gives 5 &gt; 4. A perfect matching of 4 and 4 gives equality. So "&gt;" and "=" are each possible, and only "≥" is forced. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=149">M7 L1–2 p.149</a></p>
+      <p><strong>Chains multiply the argument.</strong> In <code>A ═m═ R ═1▶ B ═m═ S ═1▶ C</code> with every line double: C total and each B has ≤ 1 C ⇒ |B| ≥ |C|. B total in R and each A ≤ 1 B ⇒ |A| ≥ |B|. So |C| = 3 forces |A| ≥ 3. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=81">M7 L3 p.81</a></p>
+      <p><strong>Pigeonhole.</strong> R many-to-one from E1 to E2, both total, |E1| &gt; |E2|: each E1 has exactly one E2, and some E2 must receive two or more E1s (GATE 2018).</p>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="rel-keys">Keys of relationship sets</h2>
+    <p>Relationships must be distinguishable too, and they are told apart by the entities they connect, never by descriptive attributes (there may be none). So PK(E<sub>1</sub>) ∪ … ∪ PK(E<sub>n</sub>) is always a <strong>superkey</strong> of R. Adding the descriptive attributes still gives a superkey, just never a minimal one. Which subset is minimal depends on the cardinality: <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=165">M7 L1–2 p.165</a></p>
+    <div class="box green">
+      <table style="margin:0">
+        <tr><th>R between A and B</th><th>candidate key(s) of R</th><th>why</th></tr>
+        <tr><td>M:N</td><td>PK(A) ∪ PK(B)</td><td>both key values repeat across relationships</td></tr>
+        <tr><td>1:M (A one, B many)</td><td>PK(B)</td><td>each B appears at most once</td></tr>
+        <tr><td>M:1 (A many, B one)</td><td>PK(A)</td><td>each A appears at most once</td></tr>
+        <tr><td>1:1</td><td>PK(A) <em>and</em> PK(B), two CKs</td><td>each appears at most once; pick either as PK and declare the other UNIQUE</td></tr>
+      </table>
+      <p style="margin-top:.8rem"><strong>One line:</strong> the key of a relationship set is the key of its "many" side, both keys if both sides are many, and either key if both are one.</p>
+    </div>
+    <p>Unconstrained <code>borrower</code>(cust_id, loan_id, access_date) is M:N, so its PK is (cust_id, loan_id), with access_date outside the key. Under the constraint "each loan has exactly one customer" the PK shrinks to <code>loan_id</code>. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=173">M7 L1–2 p.173</a></p>
+    <div class="box purple">
+      <p><strong>An arrow is a functional dependency.</strong> "Each A has at most one B" is the FD PK(A) → PK(B) in the table for R, and the rows above are just <a class="xref" href="ch02.html#keys">candidate keys found by closure</a>. In 1:1 both FDs PK(A) → PK(B) and PK(B) → PK(A) hold, which is why there are two candidate keys.</p>
+    </div>
+    <p><strong>Recursive relationships</strong> follow the same rule, with role names on the two copies of the key: marriage(husband, wife) is 1:1, so <em>husband</em> and <em>wife</em> are both candidate keys. prerequisite(subject, prereq) is M:N, so the key is (subject, prereq). works_for(employee_id, manager_id) is 1:M from manager to worker, so the key is the worker's <code>employee_id</code>. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=66">M7 L3 p.66</a></p>
+
+    <h3 id="nary">N-ary relationships</h3>
+    <p>For degree &gt; 2 an arrow says: <em>a combination of the non-arrow entities has at most one partner in the arrow entity set</em>. Ternary <code>enroll</code>(student, course, faculty) with an arrow to faculty means "for a given (student, course), at most one faculty", which is the FD sid, cid → fid. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=239">M7 L3 p.239</a></p>
+    <ul>
+      <li>No arrow: key = all participating keys (sid, cid, fid). In the instance (s1,f1,c1), (s1,f1,c2), (s1,f2,c2), (s2,f2,c2) every pair repeats somewhere, so no two columns form a key.</li>
+      <li>One arrow: key = the keys of the non-arrow entity sets, here (sid, cid). Rows (s2,c2,f1) and (s2,c2,f2) cannot both exist.</li>
+      <li><strong>At most one arrow</strong> is allowed when degree &gt; 2. With arrows into both B and C on R(A,B,C) it is unclear whether A → B and A → C, or AC → B and AB → C. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=242">M7 L3 p.242</a></li>
+    </ul>
+
+    <!-- ===================================================== -->
+    <h2 id="weak">Weak entity sets</h2>
+    <p>Employees 101 and 102 each have a child named monu, aged 10. These are two <em>different</em> entities with identical attribute values. A weak entity set is not a set with repeated entities. It is a set of distinct entities whose own attributes are not enough to tell them apart. What separates the two monus is their association with different employees. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=42">M7 L3 p.42</a></p>
+    <ul>
+      <li>A <strong>strong</strong> entity set has a key made of its own attributes. A <strong>weak</strong> entity set does not.</li>
+      <li>The weak set is identified through an <strong>owner</strong> (identifying) entity set, via the <strong>identifying relationship</strong>. That relationship is many-to-one from weak to owner, and the weak side's participation is <strong>total</strong>, so every weak entity has exactly one owner.</li>
+      <li>The weak entity is <strong>existence dependent</strong> on its owner: delete the owner and its weak entities go with it (ON DELETE CASCADE after conversion).</li>
+      <li>The <strong>discriminator</strong> (or <strong>partial key</strong>) is the set of weak attributes that tells apart the weak entities <em>of one owner</em>: <code>c_name</code>, <code>check_number</code>, <code>DateAndTime</code>.</li>
+      <li><strong>PK(weak) = PK(owner) ∪ discriminator.</strong> The identifying relationship has the same key, because it is M:1 from the weak side and its key is the many side's key. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=199">M7 L1–2 p.199</a></li>
+    </ul>
+    <figure>
+      <svg viewBox="0 0 700 215" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" font-size="13">
+        <defs><marker id="ah2" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#141414"/></marker></defs>
+        <g stroke="#141414" stroke-width="2">
+          <line x1="95" y1="62" x2="110" y2="100"/>
+          <line x1="215" y1="62" x2="160" y2="100"/>
+          <line x1="510" y1="62" x2="545" y2="100"/>
+          <line x1="640" y1="62" x2="600" y2="100"/>
+          <line x1="280" y1="122" x2="180" y2="122" marker-end="url(#ah2)"/>
+          <line x1="400" y1="119" x2="500" y2="119"/>
+          <line x1="400" y1="125" x2="500" y2="125"/>
+        </g>
+        <rect x="60" y="100" width="120" height="44" fill="#FBE04B" stroke="#141414" stroke-width="2"/>
+        <text x="120" y="127" text-anchor="middle" font-weight="700">account</text>
+        <polygon points="280,122 340,90 400,122 340,154" fill="#F6A8D6" stroke="#141414" stroke-width="2"/>
+        <polygon points="292,122 340,97 388,122 340,147" fill="none" stroke="#141414" stroke-width="2"/>
+        <text x="340" y="127" text-anchor="middle" font-weight="600">check_txn</text>
+        <rect x="500" y="100" width="130" height="44" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+        <rect x="506" y="106" width="118" height="32" fill="none" stroke="#141414" stroke-width="2"/>
+        <text x="565" y="127" text-anchor="middle" font-weight="700">check</text>
+        <ellipse cx="85" cy="42" rx="75" ry="20" fill="#fff" stroke="#141414" stroke-width="2"/>
+        <text x="85" y="47" text-anchor="middle">account_number</text>
+        <line x1="32" y1="54" x2="138" y2="54" stroke="#141414" stroke-width="1.5"/>
+        <ellipse cx="225" cy="42" rx="50" ry="20" fill="#fff" stroke="#141414" stroke-width="2"/>
+        <text x="225" y="47" text-anchor="middle">balance</text>
+        <ellipse cx="490" cy="42" rx="68" ry="20" fill="#fff" stroke="#141414" stroke-width="2"/>
+        <text x="490" y="47" text-anchor="middle">check_number</text>
+        <line x1="444" y1="54" x2="536" y2="54" stroke="#141414" stroke-width="1.5" stroke-dasharray="5 3"/>
+        <ellipse cx="635" cy="42" rx="50" ry="20" fill="#fff" stroke="#141414" stroke-width="2"/>
+        <text x="635" y="47" text-anchor="middle">amount</text>
+        <g font-family="Space Mono, monospace" font-size="11" fill="#3a3a3a" text-anchor="middle">
+          <text x="120" y="172">owner (strong)</text>
+          <text x="340" y="180">identifying relationship:</text>
+          <text x="340" y="194">double diamond</text>
+          <text x="565" y="172">weak: double box,</text>
+          <text x="565" y="186">total (double line),</text>
+          <text x="565" y="200">discriminator dashed</text>
+        </g>
+      </svg>
+      <figcaption>Each check belongs to exactly one account; check numbers repeat across accounts. PK(check) = (account_number, check_number). Some books draw the weak box and identifying diamond with thick borders instead of double ones (GATE 2020 asks which shape is the identifying relationship). <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=205">M7 L1–2 p.205</a></figcaption>
+    </figure>
+    <div class="box pink">
+      <p><strong>"What is the primary key of a weak entity set?"</strong> Two true statements that look like they clash. In the ER sense it has <em>no key of its own</em>, which is the definition of weak, and it has only a discriminator. But a primary key <em>can be formed</em> by borrowing the owner's key: (owner PK, discriminator), e.g. (email, DateAndTime) for StatusUpdate. That borrowed key becomes the PK of its table. Read the question for which sense it means. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=200">M7 L1–2 p.200</a></p>
+    </div>
+    <ul>
+      <li>The owner need not be strong. A weak set can own another weak set (SES → WES1 → WES2), as long as the chain ends at a strong set. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=194">M7 L1–2 p.194</a></li>
+      <li>A weak set can have two owners: <code>submission</code> owned by both <code>student</code> and <code>assignment</code>, with key (username, shortname, version). <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=228">M7 L3 p.228</a></li>
+      <li>The identifying relationship should not need descriptive attributes. Any it has (e.g. <code>cost</code> on Insurance-covers) can move onto the weak entity, and does in the table.</li>
+      <li>In <code>Cities</code> (weak, discriminator <code>name</code>) <code>In</code> <code>Provinces</code> (key <code>name</code>), a city is identified by (city name, province name). City names repeat across provinces, and mayors and premiers are plain attributes with no uniqueness at all. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=52">M7 L3 p.52</a></li>
+    </ul>
+    <p><strong>A multivalued attribute is a weak entity set in disguise.</strong> User(id, name) with multivalued <code>hobbies</code> is the same thing as a weak entity set Hobbies(discriminator <code>hobby</code>) owned by User. That is why both get the same kind of table below. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=139">M7 L3 p.139</a></p>
+
+    <!-- ===================================================== -->
+    <h2 id="mapping">ER → relational mapping</h2>
+    <p>Every table produced needs three things: its attributes, its primary key, and its foreign keys. The biggest gap to bridge is that ER attributes can be composite or multivalued while relational attributes are atomic. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=122">M7 L3 p.122</a></p>
+
+    <h3 id="map-entities" data-short="Entity sets and attributes">Entity sets and their attributes</h3>
+    <table>
+      <tr><th>ER construct</th><th>Relational result</th></tr>
+      <tr><td>strong entity set E</td><td>table E with the same simple attributes, PK = E's key, no FKs</td></tr>
+      <tr><td>composite attribute</td><td>only the <strong>leaves</strong> become columns. The composite heads (and any nested intermediate composites) disappear. <code>name</code>{first, middle_initial, last} + <code>address</code>{<code>street</code>{number, name, apt}, city, state, postal_code} → 9 columns; name, address, street are lost.</td></tr>
+      <tr><td>multivalued attribute M of E</td><td>a <strong>separate table per multivalued attribute</strong>: E_M(PK(E), M). PK = <em>all</em> its columns. FK PK(E) → E, ON DELETE CASCADE. A multivalued composite brings all its leaves: cust_addrs(cust_id, street, city, state, zip), all five in the key.</td></tr>
+      <tr><td>derived attribute</td><td>not stored: <strong>0 columns</strong></td></tr>
+    </table>
+    <p>Why a separate table for a multivalued attribute? Try keeping phone numbers in Student(sid, sname, phone) with key (sid, phone): <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=135">M7 L3 p.135</a></p>
+    <ul>
+      <li>a student with no phone needs <code>phone</code> = NULL inside the primary key, which <a class="xref" href="ch01.html#entity-integrity">entity integrity</a> forbids;</li>
+      <li>sid → sname with key (sid, phone) is a partial dependency, so the table is <a class="xref" href="ch03.html#2nf">not in 2NF</a>, and sname repeats once per phone.</li>
+    </ul>
+    <p>Two multivalued attributes C and D in one table E_CD(A, C, D) fail as well. An entity with a D but no C needs NULL in the key. Avoiding the NULL means pairing every C with every D, which is redundancy that no FD explains (a <a class="xref" href="ch03.html#bcnf-facts">multivalued dependency</a>). Hence one table per multivalued attribute. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=141">M7 L3 p.141</a></p>
+    <div class="box blue">
+      <p><strong>Worked count.</strong> Entity E has A, B, C (all underlined: one composite key ABC), simple S, derived D, composite F = {G, M} with G = {H, I}, and multivalued P. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=160">M7 L3 p.160</a></p>
+      <pre>E   (A, B, C, S, H, I, M)     PK (A,B,C)        7 columns   D, F, G dropped
+E_P (A, B, C, P)              PK (A,B,C,P)      4 columns   (A,B,C) FK → E</pre>
+      <p>2 tables. Summing the columns of all tables gives <strong>11</strong>, counting A, B, C again in E_P. There are <strong>8</strong> distinct attribute names (A, B, C, S, H, I, M, P). Questions mean the first count unless they say "distinct".</p>
+    </div>
+
+    <h3 id="map-weak" data-short="Weak entity sets">Weak entity sets</h3>
+    <p>A weak entity set and its identifying relationship become <strong>one</strong> table: the weak attributes + the owner's PK. The PK is (owner PK, discriminator), the owner PK is an FK with ON DELETE CASCADE, and any descriptive attribute of the identifying relationship goes into this table too. The identifying relationship gets no table of its own, since its key and contents are already there. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=169">M7 L3 p.169</a></p>
+    <pre>CREATE TABLE Dep_Insurance (
+  pname CHAR(20), age INTEGER, cost REAL, ID CHAR(11),
+  PRIMARY KEY (ID, pname),
+  FOREIGN KEY (ID) REFERENCES MoviePeople
+    ON DELETE CASCADE )</pre>
+    <p>A multivalued attribute maps the same way, which is no accident: it is a weak entity set. Cities In Provinces becomes Cities(<u>cname</u>, <u>pname</u>, mayor) with pname an FK, and Provinces(<u>pname</u>, premier). The two "name"s are renamed, and there is no separate In table. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=173">M7 L3 p.173</a></p>
+
+    <h3 id="map-rel" data-short="Relationships: where the FK goes">Relationship sets: where the foreign key goes</h3>
+    <p>The default translation of a binary relationship R is its own table R(PK(A), PK(B), descriptive attributes), keyed as in <a class="xref" href="#rel-keys">keys of relationship sets</a>, with one FK to each entity table. Role names rename the columns when the same key appears twice. The question is when R can be <strong>merged</strong> into an entity's table instead.</p>
+    <div class="box green">
+      <p><strong>R merges into A's table exactly when each A has at most one partner</strong>, i.e. R is many-to-one from A (or 1:1). Then R's key equals A's key, so A's row has room for exactly one FK value. Merging into the "one" side would need several values in one cell, which is not allowed. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=229">M7 L3 p.229</a></p>
+    </div>
+    <table>
+      <tr><th>Cardinality</th><th>Translation</th><th>Why not merge further</th></tr>
+      <tr><td><strong>M:N</strong></td><td>always its own table R(<u>a1</u>, <u>b1</u>, attrs), FKs to both. 3 tables whatever the participation.</td><td>E1RE2(a1, b1, a2, b2) has key (a1, b1) and a1 → a2: a partial dependency, so not 2NF (each drinker's address repeats for every beer).</td></tr>
+      <tr><td><strong>1:M</strong> (E1 one, E2 many)</td><td>merge R into the <strong>many</strong> side: E1(a1, a2), E2(<u>b1</u>, b2, a1), a1 FK → E1. NOT NULL if E2 is total. Nullable if E2 is partial. E1's participation does not matter.</td><td>One table E1RE2 has key b1 and b1 → a1 → a2: a transitive dependency, not 3NF (a2 repeats for every E2 of the same E1). Also an E1 with no E2 would be lost.</td></tr>
+      <tr><td><strong>1:1</strong></td><td>merge R into either side, preferably the <strong>total</strong> side (FK then NOT NULL). The FK column must also be <strong>UNIQUE</strong>, or the table only enforces M:1.</td><td>Both total: one table E1RE2(a1, a2, b1, b2) is fine. a1 → b1 and b1 → a1 hold, so a1 and b1 are both candidate keys, and with a1 → a2, b1 → b2 every determinant is a key, so it is BCNF. With both sides partial, one table must put NULL in its primary key: whichever key is chosen, the other side's unmatched entities have no value for it. With exactly one side partial, a table keyed on the partial side's key avoids that, but its unmatched rows hold NULL in the other entity's own attributes, that entity's key included. That is more than a NULL foreign key, so this case stays at 2 tables.</td></tr>
+    </table>
+    <p>The merged-table failures are exactly the <a class="xref" href="ch03.html#hierarchy">normal-form</a> violations: M:N merged breaks 2NF, 1:M merged breaks 3NF, and 1:1 both-total merged stays in BCNF. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=198">M7 L3 p.198</a></p>
+    <p><strong>Participation becomes SQL constraints.</strong> Total participation of the merged side makes its FK <code>NOT NULL</code>, so ON DELETE SET NULL is ruled out: deleting the referenced row must be refused (NO ACTION) or must cascade. Partial participation leaves the FK nullable (and ON DELETE SET NULL is natural). Each movie has at most one director, and every movie must have one: <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=216">M7 L3 p.216</a></p>
+    <pre>CREATE TABLE Directed_Movie (
+  MID INTEGER, title CHAR(20),
+  PID CHAR(11) NOT NULL,              -- total participation of Movies
+  PRIMARY KEY (MID),
+  FOREIGN KEY (PID) REFERENCES MoviePeople
+    ON DELETE NO ACTION ON UPDATE CASCADE )</pre>
+    <p>See <a class="xref" href="ch01.html#actions">referential actions in SQL</a> for the ON DELETE options.</p>
+    <ul>
+      <li><strong>Recursive 1:1 or 1:M:</strong> a self-referencing FK in the same table, e.g. employee(<u>employee_id</u>, name, manager_id) with manager_id → employee, nullable for the top boss. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=232">M7 L3 p.232</a></li>
+      <li><strong>Recursive M:N:</strong> a separate table with two role-named FKs to the same table, e.g. Prerequisite(<u>course_dept, course_num, prereq_dept, prereq_num</u>). <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=209">M7 L3 p.209</a></li>
+      <li><strong>N-ary:</strong> its own table with all participating keys, FK to each, PK as in <a class="xref" href="#nary">n-ary keys</a>. Example: works_on(<u>employee_id</u>, <u>branch_name</u>, title) with the arrow to job.</li>
+    </ul>
+
+    <h3 id="min-tables">Minimum number of tables</h3>
+    <div class="box yellow">
+      <p><strong>The convention.</strong> GATE's "minimum number of tables" questions allow NULL in a foreign key (only a primary key may never be NULL). So a 1:M or 1:1 relationship is always folded into an entity table, whatever the participation. This is the default for answering. One exception in spirit: a question that itself contrasts total with partial participation ("when can R's table be merged with A's?", GATE 2017) is asking for the merge that needs no NULLs, i.e. R many-to-one from A with A total.</p>
+      <p style="margin-bottom:0">The stricter design rule is "good design first (3NF and no NULLs), then the fewest tables". It keeps a separate relationship table whenever folding would need NULLs (1:M with the many side partial; 1:1 with both sides partial), so it gives larger counts. Use it only if the question rules out NULLs. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=193">M7 L3 p.193</a></p>
+    </div>
+    <table>
+      <tr><th>Relationship</th><th>Participation</th><th>Tables for the two entities + R (GATE: NULL FKs allowed)</th><th>Strict: no NULLs</th></tr>
+      <tr><td>1:1</td><td>both partial</td><td>2</td><td>3</td></tr>
+      <tr><td>1:1</td><td>one total</td><td>2 (FK on the total side)</td><td>2</td></tr>
+      <tr><td>1:1</td><td>both total</td><td>1</td><td>1</td></tr>
+      <tr><td>1:M</td><td>many side total</td><td>2</td><td>2</td></tr>
+      <tr><td>1:M</td><td>many side partial</td><td>2</td><td>3</td></tr>
+      <tr><td>M:N</td><td>any</td><td>3</td><td>3</td></tr>
+    </table>
+    <p>Strict-column memory hook: for 1:1, count the partial sides (0 → 1 table, 1 → 2, 2 → 3). For 1:M only the many side's participation matters. M:N is always 3. <a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=202">M7 L3 p.202</a></p>
+    <div class="box green">
+      <p><strong>Counting recipe</strong> (NULL FKs allowed):</p>
+      <ol style="margin-bottom:0">
+        <li>+1 for each strong entity set and for each weak entity set (its identifying relationship rides along).</li>
+        <li>+1 for each multivalued attribute.</li>
+        <li>+1 for each M:N relationship (recursive ones too) and each n-ary relationship.</li>
+        <li>+0 for each 1:M / M:1 / 1:1 relationship (FK in the many side, or the total side for 1:1).</li>
+        <li>−1 for each 1:1 with total participation on <em>both</em> sides (the two entity tables become one).</li>
+      </ol>
+    </div>
+    <p>Example (GATE 2015): E1–E2 M:N, E1–E3 1:N, all attributes simple. E1, E2, E3 (with a11 as an FK), plus R12(a11, a21): <strong>4</strong>. The exercises walk through the rest of the GATE set.</p>
+
+    <div class="pager">
+      <a href="ch09.html"><small>← Previous</small>B-trees &amp; B+ trees</a>
+      <a href="ch10-q.html"><small>Practice →</small>Questions for this chapter</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DBMS & Warehousing · GATE DA guide</title>
+<link rel="stylesheet" href="assets/style.css?v=4">
+<script src="assets/chapters.js?v=4"></script>
+<style>
+  .band{background:var(--yellow);border-bottom:var(--line);font-family:var(--mono);font-size:.78rem;letter-spacing:.06em;padding:.45rem 1.6rem;display:flex;gap:2rem;flex-wrap:wrap}
+  .band b{background:var(--ink);color:var(--yellow);padding:0 .4rem}
+  .hero{display:grid;grid-template-columns:1.25fr 1fr;gap:3rem;align-items:center}
+  .hero .stack{display:grid;gap:1.4rem}
+  .hero .mini{border:var(--line);box-shadow:var(--shadow);padding:1.1rem 1.3rem;text-decoration:none;display:block}
+  .hero .mini .big{font-family:var(--mono);font-size:2rem;font-weight:700;margin:.4rem 0}
+  .sec-title{font-size:2.2rem;font-weight:800;letter-spacing:-.03em;margin:3.5rem 0 .4rem}
+  .sec-sub{color:var(--ink-2);margin:0 0 1.6rem}
+  .mod .src{display:inline-block;margin-top:.5rem;font-family:var(--mono);font-size:.7rem;color:var(--ink-2)}
+  .mod .links{display:flex;gap:.6rem;margin-top:.8rem}
+  .mod .links span{font-family:var(--mono);font-size:.72rem;border:var(--thin);background:#fff;padding:.1rem .5rem}
+  .how{columns:2;column-gap:2.5rem;font-size:.95rem}
+  .how p{break-inside:avoid;margin:0 0 1rem}
+</style>
+</head>
+<body data-ch="" data-root="">
+<div class="band"><span><b>GATE DA</b> Database Management &amp; Warehousing</span><span>Built from the GO Classes lectures 1–46 + topper notes</span><span>Practice marks save in this browser</span></div>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><span>Map</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="revisit.html">Revisit list</a>
+</header>
+
+<section class="hero">
+  <div>
+    <h1>GATE DA DBMS.<br><span class="hl">Revised.</span></h1>
+    <p class="lede">The whole GO Classes DBMS and warehousing course, condensed into one connected guide. Read a chapter after its lecture, come back to it between tests. Every chapter links to the exact lecture page if you ever want the handwriting.</p>
+  </div>
+  <div class="stack">
+    <a class="mini" href="ch/ch01.html" style="background:var(--pink)"><span class="tag">Start here</span><div class="big">Chapter 1</div>Relational model, keys &amp; integrity →</a>
+    <a class="mini" href="revisit.html" style="background:var(--blue)"><span class="tag">Between tests</span><div class="big">Revisit list</div>Every question you marked missed or revisit →</a>
+  </div>
+</section>
+
+<div class="mapwrap">
+  <h2 class="sec-title" style="border:0;padding:0">The course</h2>
+  <p class="sec-sub">Twelve chapters, in the order the ideas build on each other. Each has a practice page: a focused main set, then extra practice.</p>
+  <div class="modules" id="modules"></div>
+
+  <h2 class="sec-title" style="border:0;padding:0" id="threads">Threads</h2>
+  <p class="sec-sub">Ideas that are set up in one place and pay off somewhere else. Follow one when a question needs two chapters at once.</p>
+  <div id="threadlist">
+    <div class="thread"><strong>Closure is the engine of normalization</strong>
+      <div class="path"><a href="ch/ch01.html#superkey">Superkey as a set</a><span>→</span><a href="ch/ch02.html#closure">Attribute closure X⁺</a><span>→</span><a href="ch/ch02.html#find-ck">Candidate keys</a><span>→</span><a href="ch/ch03.html#prime">Prime attributes &amp; normal forms</a><span>→</span><a href="ch/ch04.html#independent">Lossless &amp; dependency-preserving splits</a></div></div>
+    <div class="thread"><strong>"For all" is asked three ways</strong>
+      <div class="path"><a href="ch/ch05.html#division">Division ÷</a><span>=</span><a href="ch/ch06.html#for-all">∀ in TRC</a><span>=</span><a href="ch/ch07.html#division">NOT EXISTS … EXCEPT</a></div></div>
+    <div class="thread"><strong>NULL never equals anything</strong>
+      <div class="path"><a href="ch/ch01.html#null">NULL &amp; entity integrity</a><span>→</span><a href="ch/ch05.html#outer-joins">Outer joins pad with NULL</a><span>→</span><a href="ch/ch07.html#nulls">Three-valued logic, aggregates, NOT IN</a></div></div>
+    <div class="thread"><strong>Sets vs bags</strong>
+      <div class="path"><a href="ch/ch01.html#relation">A relation is a set</a><span>→</span><a href="ch/ch05.html#projection">π removes duplicates</a><span>→</span><a href="ch/ch07.html#bags">SELECT keeps them, DISTINCT / UNION drop them</a></div></div>
+    <div class="thread"><strong>From records to tree height</strong>
+      <div class="path"><a href="ch/ch08.html#blocking">Blocking factor</a><span>→</span><a href="ch/ch08.html#single-level-cost">Index size, dense vs sparse</a><span>→</span><a href="ch/ch08.html#multilevel">Multilevel index</a><span>→</span><a href="ch/ch09.html#order-from-block">B / B+ tree order &amp; height</a></div></div>
+    <div class="thread"><strong>Design to tables</strong>
+      <div class="path"><a href="ch/ch10.html#cardinality">ER diagram</a><span>→</span><a href="ch/ch10.html#min-tables">Minimum number of tables</a><span>→</span><a href="ch/ch01.html#foreign-keys">Keys &amp; foreign keys</a><span>→</span><a href="ch/ch03.html#hierarchy">Normal forms</a></div></div>
+    <div class="thread"><strong>Two different "normalizations"</strong>
+      <div class="path"><a href="ch/ch03.html#why">Normal forms (schema design)</a><span>≠</span><a href="ch/ch11.html#normalization">Min-max / z-score (data transformation)</a></div></div>
+    <div class="thread"><strong>An ER arrow is an FD</strong>
+      <div class="path"><a href="ch/ch10.html#functions">Cardinality as a function</a><span>→</span><a href="ch/ch10.html#rel-keys">Keys of relationship sets</a><span>=</span><a href="ch/ch02.html#definition">X → Y</a><span>→</span><a href="ch/ch03.html#2nf">Merged M:N breaks 2NF, merged 1:M breaks 3NF</a></div></div>
+    <div class="thread"><strong>Snowflake is normalization again</strong>
+      <div class="path"><a href="ch/ch12.html#star">Star: one wide table per dimension</a><span>→</span><a href="ch/ch12.html#snowflake">Snowflake: split the dimension</a><span>=</span><a href="ch/ch03.html#transitive">Removing a transitive dependency</a></div></div>
+    <div class="thread"><strong>Bins become hierarchies</strong>
+      <div class="path"><a href="ch/ch11.html#binning">Binning &amp; ChiMerge</a><span>→</span><a href="ch/ch11.html#concept-hierarchy">Top-down / bottom-up</a><span>→</span><a href="ch/ch12.html#hierarchies">Concept hierarchies</a><span>→</span><a href="ch/ch12.html#rollup-drilldown">Roll-up climbs them</a></div></div>
+    <div class="thread"><strong>Group, then summarise</strong>
+      <div class="path"><a href="ch/ch07.html#group-by">GROUP BY / HAVING</a><span>→</span><a href="ch/ch12.html#cuboids">Cuboids &amp; roll-up</a><span>→</span><a href="ch/ch12.html#measures">Distributive / algebraic / holistic measures</a></div></div>
+  </div>
+
+  <h2 class="sec-title" style="border:0;padding:0">How to use it</h2>
+  <div class="how">
+    <p><strong>After a lecture.</strong> Read the matching chapter straight through. Then do the main set on its practice page and mark each question got it / missed / revisit.</p>
+    <p><strong>Between tests.</strong> Open the revisit list first. Then skim the chapters a test exposed, using the sidebar's "On this page" to jump.</p>
+    <p><strong>Boxes.</strong> A pink box is always a trap. Other boxes name what they hold in their first word (rule, shortcut, method, worked example, convention).</p>
+    <p><strong>Answers.</strong> Each worked answer is behind one click. Try the question before opening it.</p>
+    <p><strong>Original lecture.</strong> The small <a class="src" href="#">L5C p.37</a> tags open the lecture PDF at that page (Chrome).</p>
+  </div>
+
+  <h2 class="sec-title" style="border:0;padding:0" id="left-out">Left out on purpose</h2>
+  <div class="how">
+    <p>Every lecture page was read; these were kept short or dropped because GATE DA does not test them.</p>
+    <p><strong>Dropped.</strong> Disk geometry, disk scheduling and free-space management (operating-systems material in the indexing lectures). Query-cost counting and join algorithms. Extendible and linear hashing. History, textbook-quotation parades, course promotion.</p>
+    <p><strong>Kept to a line or two.</strong> MVDs and 4NF (<a href="ch/ch03.html">ch. 3</a>), domain relational calculus (<a href="ch/ch06.html#power">ch. 6</a>), three-schema architecture and data independence (<a href="ch/ch01.html#schema-levels">ch. 1</a>), SQL DDL syntax beyond what questions need.</p>
+  </div>
+</div>
+
+<script>
+  const M = document.getElementById("modules");
+  M.innerHTML = window.GUIDE_CHAPTERS.map(c => `
+    <a class="mod" href="ch/${c.file}" style="background:var(--${c.color})">
+      <span class="n">Chapter ${c.n}</span>
+      <h3>${c.title}</h3>
+      <span class="src">${c.src} · ${c.qm} main + ${c.qx} extra questions</span>
+      <div class="links"><span>Read</span><span onclick="event.preventDefault();location.href='ch/${c.qfile}'">Practice →</span></div>
+      <div class="prog" data-prog="${c.id}"></div>
+    </a>`).join("");
+</script>
+<script src="assets/site.js?v=4"></script>
+</body>
+</html>

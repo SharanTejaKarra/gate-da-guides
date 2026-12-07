@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relational algebra · DBMS & Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch05" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <span>05 · Relational algebra</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch05-q.html">Practice →</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 05 · Module 2, Lectures 1–8</span>
+    <h1>Relational algebra: <span class="hl">a recipe of operators.</span></h1>
+    <p class="lede">Six basic operators, a handful of derived ones, and a few query shapes (“at least two”, “exactly one”, “the maximum”, “all”) that GATE keeps asking you to write or to read back. Most marks here come from counting tuples carefully and spotting the one expression that silently does something else.</p>
+
+    <h2 id="what-ra">What relational algebra is</h2>
+    <p>The relational model has two <em>theoretical</em> query languages, both due to Codd: <strong>relational algebra</strong> (RA) and <strong>relational calculus</strong> (TRC, DRC). SQL is the practical, commercial one. The difference that GATE asks about:</p>
+    <ul>
+      <li><strong>RA is procedural.</strong> A query says what you want <em>and</em> how to get it: which operators, in which order. It reads like an algorithm.</li>
+      <li><strong>TRC, DRC and SQL are declarative.</strong> You only describe the answer (like a function: input → output), and the system works out how. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/21%20-%20Module%202%20Lecture%201-2%20-%20Relational%20Algebra.pdf#page=24">M2 L1-2 p.24</a></li>
+    </ul>
+    <p>Why learn the procedural one, then? Because the DBMS translates every SQL query into an equivalent RA expression, and the optimizer rewrites that into a cheaper <em>equivalent</em> RA expression. That is where the equivalence rules of this chapter come from.</p>
+    <p>Four facts that everything else rests on:</p>
+    <ol>
+      <li><strong>Closure.</strong> Every operator takes one or two relation instances and returns a relation instance, so operators compose. A query is written against <em>schemas</em> (like <code>a + b</code>) and evaluated on <em>instances</em> (like <code>3 + 4</code>). Intermediate results are relations too. They have no name unless you assign one (<code>Temp ← …</code>) or rename (ρ).</li>
+      <li><strong>Set semantics.</strong> A relation is a <em>set</em> of tuples, so every result is duplicate-free: π and ∪ silently collapse equal rows. SQL works on bags and keeps duplicates unless told otherwise (<code>SELECT DISTINCT</code>, <code>UNION</code> vs <code>UNION ALL</code>). <a class="xref" href="ch07.html#bags">SQL keeps duplicates</a></li>
+      <li><strong>Queries never change the database.</strong> They only build new (temporary) relations. Instances are always finite.</li>
+      <li><strong>Attributes by name or by position.</strong> <code>R.b</code> or <code>R.2</code>. Position is what you fall back on when two columns share a name.</li>
+    </ol>
+
+    <table>
+      <tr><th></th><th>Operators</th><th>Notes</th></tr>
+      <tr><td><strong>Basic (6)</strong></td><td>σ select, π project, ρ rename (unary); × product, ∪ union, − difference (binary)</td><td>Every other operator is built from these. ρ changes no data; it is there so a relation can be used twice (self-joins).</td></tr>
+      <tr><td><strong>Derived</strong></td><td>∩, ⋈<sub>θ</sub> (theta / equi), ⋈ (natural), ÷</td><td>Shorthands for long basic expressions; no extra power.</td></tr>
+      <tr><td><strong>Extended</strong></td><td>⟕ ⟖ ⟗ outer joins</td><td>Need a <code>NULL</code> value, which pure RA does not have (<a class="xref" href="#outer-from-basic">why</a>).</td></tr>
+    </table>
+    <div class="box blue">
+      <p>Expressive power: RA = safe TRC = safe DRC. Unrestricted calculus can also write “unsafe” (infinite) queries, so it is <em>not</em> equal to RA. <a class="xref" href="ch06.html#power">Tuple relational calculus</a></p>
+    </div>
+
+    <h2 id="select-project">Selection and projection</h2>
+
+    <h3 id="selection">σ: keep the rows that pass a test</h3>
+    <p><code>σ<sub>C</sub>(R)</code> keeps the tuples of R that satisfy C. It is a <strong>horizontal</strong> slice: the schema (and degree) stays the same, and 0 ≤ |σ<sub>C</sub>(R)| ≤ |R|. C is built from terms <code>attr op constant</code> or <code>attr op attr</code>, op ∈ {=, ≠, &lt;, ≤, &gt;, ≥}, joined by ∧, ∨, ¬. Brackets matter as usual: “popularity at least 0.9 and age under 10 or above 12” is</p>
+    <pre>σ<sub>pop ≥ 0.9 ∧ (age &lt; 10 ∨ age &gt; 12)</sub>(User)</pre>
+    <p>The one thing to really absorb: <mark>the condition is checked on each tuple on its own</mark>, seeing nothing but that tuple. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/21%20-%20Module%202%20Lecture%201-2%20-%20Relational%20Algebra.pdf#page=80">M2 L1-2 p.80</a></p>
+    <div class="box pink">
+      <p><strong>Trap: σ alone cannot compare rows.</strong> For Student(sid, marks) = {(a,2), (b,3), (c,4)}, “rows with the maximum marks” is <em>not</em> <code>σ<sub>marks ≥ every marks</sub>(Student)</code>; that is not even a legal condition. Anything that needs two tuples in view at once (max, min, “at least two”, “follows each other”) needs a product of the relation with a renamed copy of itself. See <a class="xref" href="#max-min">max and min</a>.</p>
+    </div>
+    <p>Because each tuple is tested alone, filters can be applied in any order or merged into one:</p>
+    <pre>σ<sub>p</sub>(σ<sub>q</sub>(R)) = σ<sub>q</sub>(σ<sub>p</sub>(R)) = σ<sub>p ∧ q</sub>(R)</pre>
+
+    <h3 id="projection">π: keep columns, lose duplicates</h3>
+    <p><code>π<sub>L</sub>(R)</code> keeps only the attributes in list L, <strong>in the order of L</strong> (π<sub>GPA,Name</sub> gives GPA first), and removes the rows that have become equal. It is the <strong>vertical</strong> slice; degree = |L|.</p>
+    <div class="tables">
+      <table class="rel"><caption>r</caption><tr><th>A</th><th>B</th><th>C</th></tr><tr><td>α</td><td>10</td><td>1</td></tr><tr><td>α</td><td>20</td><td>1</td></tr><tr><td>β</td><td>30</td><td>1</td></tr><tr><td>β</td><td>40</td><td>2</td></tr></table>
+      <table class="rel"><caption>π<sub>A,C</sub>(r)</caption><tr><th>A</th><th>C</th></tr><tr><td>α</td><td>1</td></tr><tr><td>β</td><td>1</td></tr><tr><td>β</td><td>2</td></tr></table>
+    </div>
+    <p>Four rows became three, because (α,1) appeared twice. So for a non-empty r, 1 ≤ |π<sub>L</sub>(r)| ≤ |r|, and the count can drop sharply (r(a,b) = {(1,2),(1,3),(1,4)} gives |π<sub>a</sub>(r)| = 1).</p>
+    <div class="box green">
+      <p><strong>π keeps the row count for every legal instance ⇔ L is a superkey.</strong> If L is a superkey, no two tuples agree on L, so nothing collapses. If it is not, some legal instance has two tuples that agree on L and differ elsewhere, and they merge. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/21%20-%20Module%202%20Lecture%201-2%20-%20Relational%20Algebra.pdf#page=106">M2 L1-2 p.106</a></p>
+      <p>Example: R(a,b,c) with F = {a → b, bc → a}. c is on no right side, so every key contains c; (ac)⁺ = abc and (bc)⁺ = abc, so the keys are <strong>ac</strong> and <strong>bc</strong>. Hence π<sub>a,c</sub>, π<sub>b,c</sub> and π<sub>a,b,c</sub> are guaranteed to keep |r| rows, while π<sub>a,b</sub> is not ((ab)⁺ = ab: the tuples (1,2,3) and (1,2,4) satisfy F and collapse). Uses <a class="xref" href="ch01.html#superkey">superkeys</a> and <a class="xref" href="ch02.html#closure">attribute closure</a>.</p>
+    </div>
+    <p>Projections cascade but do <em>not</em> commute. If Y ⊆ Z then π<sub>Y</sub>(π<sub>Z</sub>(R)) = π<sub>Y</sub>(R): only the outermost list matters. With R(A,B,C), π<sub>A</sub>(π<sub>AB</sub>(R)) is fine, but π<sub>AB</sub>(π<sub>A</sub>(R)) is not an expression at all, since B is gone after the inner π.</p>
+
+    <h3 id="sigma-pi-swap" data-short="Swapping σ and π">Swapping σ and π: equivalence vs transformation</h3>
+    <p>On the Sailors instance S2 = {(28, yuppy, 9, 35), (31, Lubber, 8, 55.5), (44, guppy, 5, 35), (58, Rusty, 10, 35)}, both orders give {(yuppy, 9), (Rusty, 10)}:</p>
+    <pre>π<sub>sname,rating</sub>(σ<sub>rating&gt;8</sub>(S2))   =   σ<sub>rating&gt;8</sub>(π<sub>sname,rating</sub>(S2))</pre>
+    <p>They agree because the condition's attribute (rating) survives the projection. The rule is</p>
+    <pre>π<sub>A</sub>(σ<sub>C</sub>(R)) ≡ σ<sub>C</sub>(π<sub>A</sub>(R))     iff C uses only attributes in A</pre>
+    <p>If C uses an attribute outside A, the right side is not “a different answer”, it is <em>not a valid expression</em>: for R(a,b) = {(1,2),(2,3)}, π<sub>a</sub>(σ<sub>b&gt;2</sub>(R)) = {2}, but σ<sub>b&gt;2</sub>(π<sub>a</sub>(R)) refers to a b that no longer exists. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/21%20-%20Module%202%20Lecture%201-2%20-%20Relational%20Algebra.pdf#page=130">M2 L1-2 p.130</a></p>
+    <p>GATE phrases this as a <strong>transformation</strong>: replace a valid left side by the right side. Then the two directions behave differently:</p>
+    <table>
+      <tr><th>Transformation</th><th>Safe?</th><th>Why</th></tr>
+      <tr><td>σ<sub>C</sub>(π<sub>A</sub>(R)) → π<sub>A</sub>(σ<sub>C</sub>(R))</td><td class="ok">always</td><td>If the left side is legal, C can only mention attributes of A, so the condition for swapping already holds.</td></tr>
+      <tr><td>π<sub>A</sub>(σ<sub>C</sub>(R)) → σ<sub>C</sub>(π<sub>A</sub>(R))</td><td class="no">not in general</td><td>The left side is legal even when C uses attributes outside A; the right side then breaks.</td></tr>
+    </table>
+    <div class="box green">
+      <p><strong>Shortcut.</strong> σ written outside π can always be pushed inside. Pulling σ out from under π needs attrs(C) ⊆ A. Conveniently, the always-safe direction is also the useful one: it filters rows <em>before</em> doing anything else. (If you must project first, keep C's attributes: π<sub>A</sub>(σ<sub>C</sub>(R)) = π<sub>A</sub>(σ<sub>C</sub>(π<sub>A ∪ attrs(C)</sub>(R))).) The GATE 1998 “which transformation is incorrect” question is exactly this table. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/21%20-%20Module%202%20Lecture%201-2%20-%20Relational%20Algebra.pdf#page=144">M2 L1-2 p.144</a></p>
+    </div>
+
+    <h2 id="set-ops">Union, difference, intersection</h2>
+    <p>With r(A,B) = {(α,1), (α,2), (β,1)} and s(A,B) = {(α,2), (β,3)}:</p>
+    <table>
+      <tr><th>Expression</th><th>Meaning</th><th>Result</th></tr>
+      <tr><td>r ∪ s</td><td>in r or s (once)</td><td>{(α,1), (α,2), (β,1), (β,3)}</td></tr>
+      <tr><td>r − s</td><td>in r, not in s</td><td>{(α,1), (β,1)}</td></tr>
+      <tr><td>s − r</td><td>in s, not in r</td><td>{(β,3)}</td></tr>
+      <tr><td>r ∩ s</td><td>in both</td><td>{(α,2)}</td></tr>
+    </table>
+    <p>∪ and ∩ are commutative and associative. <strong>− is neither</strong>: R − S ≠ S − R, and (A − B) − C ≠ A − (B − C).</p>
+
+    <h3 id="union-compat">Union compatibility</h3>
+    <p>∪, ∩ and − need <strong>union-compatible</strong> (type-compatible) operands: <mark>same number of attributes, and the i-th attributes have the same domain</mark>. Attribute <em>names</em> play no part. The result takes the <strong>left operand's</strong> names: Checking(c-num, c-owner, c-balance) ∪ Savings(s-num, s-owner, s-balance) is legal and has columns c-num, c-owner, c-balance. × needs no compatibility at all. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/21%20-%20Module%202%20Lecture%201-2%20-%20Relational%20Algebra.pdf#page=164">M2 L1-2 p.164</a></p>
+    <p>Student(Name, Country, GPA) ∪ Professor(Name, Rank) is illegal (3 vs 2 columns), and so is π<sub>Name</sub>(Student ∪ Professor): projecting afterwards cannot rescue an invalid inner union. The right way is π<sub>Name</sub>(Student) ∪ π<sub>Name</sub>(Professor). An empty result still has a schema: Checking ∩ Savings = ∅ with columns (c-num, c-owner, c-balance).</p>
+
+    <h3 id="intersection-derived" data-short="∩ is derived; the bracket trap">∩ is derived, and the bracket trap</h3>
+    <p>∩ is not basic. With two differences (the minimum, using only ∪ and −):</p>
+    <pre>R ∩ S = R − (R − S) = S − (S − R)</pre>
+    <p>Longer correct forms: (R ∪ S) − ((R − S) ∪ (S − R)), and ((R ∪ S) − (R − S)) − (S − R). Move one bracket in the last one, though, and it breaks. The fast way to check any such formula is to name the three regions of the Venn diagram and compute with region numbers. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/21%20-%20Module%202%20Lecture%201-2%20-%20Relational%20Algebra.pdf#page=187">M2 L1-2 p.187</a></p>
+    <figure>
+<svg width="420" height="190" viewBox="0 0 420 190" role="img" aria-label="Venn diagram with regions 1, 2, 3">
+<circle cx="165" cy="100" r="78" fill="#C9B8FB" fill-opacity="0.75" stroke="#141414" stroke-width="2"/>
+<circle cx="255" cy="100" r="78" fill="#86D3FA" fill-opacity="0.6" stroke="#141414" stroke-width="2"/>
+<text x="120" y="108" font-family="Poppins, sans-serif" font-size="24" text-anchor="middle" font-weight="800" fill="#141414">1</text><text x="210" y="108" font-family="Poppins, sans-serif" font-size="24" text-anchor="middle" font-weight="800" fill="#141414">2</text><text x="300" y="108" font-family="Poppins, sans-serif" font-size="24" text-anchor="middle" font-weight="800" fill="#141414">3</text>
+<text x="100" y="26" font-family="Poppins, sans-serif" font-size="18" text-anchor="middle" font-weight="800" fill="#141414">R</text><text x="320" y="26" font-family="Poppins, sans-serif" font-size="18" text-anchor="middle" font-weight="800" fill="#141414">S</text>
+<text x="120" y="132" font-family="Space Mono, monospace" font-size="11" text-anchor="middle" font-weight="400" fill="#141414">R only</text><text x="210" y="132" font-family="Space Mono, monospace" font-size="11" text-anchor="middle" font-weight="400" fill="#141414">R ∩ S</text><text x="300" y="132" font-family="Space Mono, monospace" font-size="11" text-anchor="middle" font-weight="400" fill="#141414">S only</text>
+</svg>
+      <figcaption>Region 1 = R only, 2 = both, 3 = S only. So R = {1,2}, S = {2,3}, R ∩ S = {2}.</figcaption>
+    </figure>
+    <table>
+      <tr><th>Expression</th><th>In regions</th><th>Equals</th></tr>
+      <tr><td>(R ∪ S) − ((R − S) ∪ (S − R))</td><td>{1,2,3} − {1,3}</td><td class="ok">{2} = R ∩ S</td></tr>
+      <tr><td>((R ∪ S) − (R − S)) − (S − R)</td><td>({1,2,3} − {1}) − {3}</td><td class="ok">{2} = R ∩ S</td></tr>
+      <tr><td>(R ∪ S) − ((R − S) − (S − R))</td><td>{1,2,3} − ({1} − {3}) = {1,2,3} − {1}</td><td class="no">{2,3} = S</td></tr>
+    </table>
+    <p>Useful identities that fall out of the picture: R − (S − R) = R (S − R lies outside R), and R − (R − S) = R ∩ S. A chain like A − B − C is read left to right, (A − B) − C.</p>
+
+    <h3 id="project-first" data-short="Project to the identifier first">Project down to the identifier before − or ∩</h3>
+    <p>“Who is registered for Databases but not for Algorithms?” on RegisteredFor(Name, Topic) = {Bob: Algorithms, Python, Databases; John: Algorithms, Databases, GUI; Tom: Algorithms, Python; Maria: Databases, GUI}:</p>
+    <pre>D ← π<sub>Name</sub>(σ<sub>Topic='Databases'</sub>(RegisteredFor))     = {Bob, John, Maria}
+A ← π<sub>Name</sub>(σ<sub>Topic='Algorithms'</sub>(RegisteredFor))    = {Bob, John, Tom}
+D − A                                            = {Maria}</pre>
+    <div class="box pink">
+      <p><strong>Trap.</strong> Without the π, every D-tuple has Topic = Databases and every A-tuple has Topic = Algorithms, so no tuple is common and σ<sub>Databases</sub>(R) − σ<sub>Algorithms</sub>(R) returns all of D. Before − or ∩, project away every attribute that is allowed to differ. Same reason Checking ∩ Savings = ∅ while π<sub>c-owner</sub>(Checking) ∩ π<sub>s-owner</sub>(Savings) = {J. Smith}. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/21%20-%20Module%202%20Lecture%201-2%20-%20Relational%20Algebra.pdf#page=195">M2 L1-2 p.195</a></p>
+      <p>The identifier you project to must be a <strong>key</strong>, not just a name; that second half of the trap is in <a class="xref" href="#key-not-name">set operations on keys</a>.</p>
+    </div>
+
+    <h3 id="containment" data-short="Containment: X − Y = ∅">Checking containment: X − Y = ∅</h3>
+    <p>RA has no ⊆ test, but − gives one for free. X − Y holds exactly the X-tuples that are missing from Y, the counter-examples, so</p>
+    <pre>X ⊆ Y   ⟺   X − Y = ∅   ⟺   X ∩ Y = X   ⟺   X ∪ Y = Y</pre>
+    <p>This is how a rule over the whole database (“every … appears in …”) becomes an RA check. “Every name in Team appears in Defender or Forward” is π<sub>name</sub>(Team) ⊆ π<sub>name</sub>(Defender) ∪ π<sub>name</sub>(Forward), so the check is</p>
+    <pre>π<sub>name</sub>(Team) − ( π<sub>name</sub>(Defender) ∪ π<sub>name</sub>(Forward) ) = ∅</pre>
+    <ul>
+      <li><strong>Direction.</strong> The set that must be covered goes on the left. Y − X = ∅ says the reverse, Y ⊆ X (here: every player is in some team). X = Y needs both differences empty.</li>
+      <li><strong>“In either” is ∪, “in both” is ∩.</strong> Writing ∩ on the right demands that every Team name be a Defender <em>and</em> a Forward.</li>
+      <li><strong>Project both sides to the same column first</strong>, as in the trap above; the − needs union-compatible operands anyway. A chain works too: (X − Y) − Z = X − (Y ∪ Z), so π<sub>name</sub>(Team) − π<sub>name</sub>(Defender) − π<sub>name</sub>(Forward) = ∅ is the same check.</li>
+    </ul>
+    <p>A foreign key is this rule: π<sub>fk</sub>(R) − π<sub>pk</sub>(S) = ∅ (ignoring NULLs). Applied <em>per entity</em> instead of to the whole relation, the same difference gives the “each x's own set ⊆ …” queries in <a class="xref" href="#per-entity-all">“all” of each entity's own set</a>, and SQL writes it as <code>NOT EXISTS (X EXCEPT Y)</code> (<a class="xref" href="ch07.html#division">division in SQL</a>).</p>
+
+    <h2 id="product-rename">Cartesian product and rename</h2>
+
+    <h3 id="product">× pairs everything with everything</h3>
+    <p><code>R × S</code> concatenates every tuple of R with every tuple of S. Schema: R's attributes, then S's, in order. <mark>|R × S| = |R|·|S|, arity(R × S) = arity(R) + arity(S)</mark>, and anything × ∅ = ∅. It is commutative and associative “as far as the data is concerned” (only the column order changes). <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/21%20-%20Module%202%20Lecture%201-2%20-%20Relational%20Algebra.pdf#page=216">M2 L1-2 p.216</a></p>
+    <p>A shared attribute name appears twice. R(a,b) × S(c,b,d) has columns a, R.b, c, S.b, d (or by position: a, 2, c, 4, d). R(a,b) × S(a,b) has R.a, R.b, S.a, S.b.</p>
+    <p>On its own × is almost always meaningless: Parents(HNo, M, F) with 100 rows × Kids(B, G, HNo) with 200 rows is 20,000 rows, most pairing children with strangers. What you want is σ<sub>P.HNo = K.HNo</sub>(Parents × Kids). “× followed by σ” is so common that it gets its own name: the <a class="xref" href="#joins">join</a>.</p>
+
+    <h3 id="rename">ρ and assignment, and why self-joins need them</h3>
+    <table>
+      <tr><th>Form</th><th>Effect on R(a,b)</th></tr>
+      <tr><td>ρ<sub>S</sub>(R)</td><td>relation renamed: S(a,b)</td></tr>
+      <tr><td>ρ<sub>(x,y)</sub>(R)</td><td>attributes renamed, in order: R(x,y)</td></tr>
+      <tr><td>ρ<sub>S(x,y)</sub>(R)</td><td>both: S(x,y)</td></tr>
+      <tr><td>ρ<sub>S(a→x)</sub>(R)</td><td>only the named attribute: S(x,b)</td></tr>
+    </table>
+    <p>Assignment <code>Temp ← E</code> names an intermediate result; ρ<sub>Temp</sub>(E) does the same job. Both matter for one reason: to combine a relation with <em>itself</em>, the two copies need different names.</p>
+    <div class="box green">
+      <p><strong>How many tables (copies) do I need? Count how many rows you must look at together to decide the answer.</strong> One row → σ on one relation. Two rows of the same table → that table × a renamed copy. Rows from different tables → their product. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/22%20-%20Module%202%20Lecture%203-4%20-%20Join%20and%20Division.pdf#page=16">M2 L3-4 p.16</a></p>
+    </div>
+    <p>True friends in T(uid1, uid2) (uid1 follows uid2) = {A→B, B→A, B→C, A→C, C→B}: “x follows y and y follows x” needs two rows, so two copies. Picture a row of the product as <code>(x, y | y, x)</code>:</p>
+    <pre>π<sub>R.uid1, R.uid2</sub>( σ<sub>R.uid1 = S.uid2 ∧ R.uid2 = S.uid1</sub>( ρ<sub>R</sub>(T) × ρ<sub>S</sub>(T) ) )
+  = {(A,B), (B,A), (B,C), (C,B)}</pre>
+    <p>Each friendship comes out in both orders; add <code>R.uid1 &lt; R.uid2</code> to list each pair once. (A→C has no C→A, so A and C are not friends.) <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/21%20-%20Module%202%20Lecture%201-2%20-%20Relational%20Algebra.pdf#page=245">M2 L1-2 p.245</a></p>
+
+    <h2 id="joins">Joins</h2>
+    <p>All inner joins are “× then σ”, with natural join also projecting away duplicate columns. Outer joins (next section) add back what an inner join throws away. There is no such thing as a left or right <em>inner</em> join.</p>
+
+    <h3 id="theta-join">Theta (conditional) join</h3>
+    <pre>R ⋈<sub>C</sub> S  ≡  σ<sub>C</sub>(R × S)</pre>
+    <p>C is any selection condition over attributes of both relations. The <strong>schema is that of R × S</strong>: no column is removed, so same-named columns appear twice (R.A, S.A). “Conditional join” and “theta join” are the same operator. A real DBMS never builds the product (it uses join algorithms); the identity is about what the result <em>is</em>, not how it is computed.</p>
+    <div class="tables">
+      <table class="rel"><caption>r</caption><tr><th>A</th><th>B</th><th>C</th></tr><tr><td>1</td><td>2</td><td>3</td></tr><tr><td>4</td><td>5</td><td>6</td></tr><tr><td class="no">7</td><td class="no">8</td><td class="no">9</td></tr></table>
+      <table class="rel"><caption>s</caption><tr><th>D</th><th>E</th></tr><tr><td>3</td><td>1</td></tr><tr><td>6</td><td>2</td></tr></table>
+      <table class="rel"><caption>r ⋈<sub>B&lt;D</sub> s</caption><tr><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr><tr><td>1</td><td>2</td><td>3</td><td>3</td><td>1</td></tr><tr><td>1</td><td>2</td><td>3</td><td>6</td><td>2</td></tr><tr><td>4</td><td>5</td><td>6</td><td>6</td><td>2</td></tr></table>
+    </div>
+    <p>The row (7,8,9) pairs with nothing: it is a <strong>dangling tuple</strong>, and an inner join loses it. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/22%20-%20Module%202%20Lecture%203-4%20-%20Join%20and%20Division.pdf#page=64">M2 L3-4 p.64</a></p>
+    <div class="box pink">
+      <p><strong>Trap in “which tuple is in the result?” MCQs.</strong> An option can satisfy the join condition and still be wrong because its left part or right part is not an actual tuple of R or S. Split the option into its R-part and S-part, check both exist, <em>then</em> check the condition. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/22%20-%20Module%202%20Lecture%203-4%20-%20Join%20and%20Division.pdf#page=79">M2 L3-4 p.79</a></p>
+    </div>
+
+    <h3 id="equi-natural">Equi-join and natural join</h3>
+    <p>An <strong>equi-join</strong> is a theta join whose condition uses only “=” (any number of them, joined by ∧, even between differently named attributes). It still keeps both copies of each compared column. A <strong>natural join</strong> R ⋈ S equates <em>every pair of same-named attributes</em> and keeps one copy of each:</p>
+    <pre>R ⋈ S  =  π<sub>attrs(R) ∪ attrs(S)</sub>( σ<sub>R.A₁=S.A₁ ∧ … ∧ R.Aₖ=S.Aₖ</sub>( R × S ) )     A₁…Aₖ = common attributes</pre>
+    <table>
+      <tr><th>R(A,B,C), S(A,B,D)</th><th>Condition</th><th>Result columns</th></tr>
+      <tr><td>theta R ⋈<sub>R.A&lt;S.A</sub> S</td><td>anything</td><td>R.A, R.B, C, S.A, S.B, D</td></tr>
+      <tr><td>equi R ⋈<sub>R.A=S.A ∧ R.B=S.B</sub> S</td><td>only “=”</td><td>R.A, R.B, C, S.A, S.B, D</td></tr>
+      <tr><td>natural R ⋈ S</td><td>implicit: all common names equal</td><td>A, B, C, D</td></tr>
+    </table>
+    <p>With two common attributes, tuples must agree on both: U(A,B,C) = {(1,2,3), (6,7,8), (9,7,8)}, V(B,C,D) = {(2,3,4), (2,3,5), (7,8,10)} gives U ⋈ V = {(1,2,3,4), (1,2,3,5), (6,7,8,10), (9,7,8,10)}. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/22%20-%20Module%202%20Lecture%203-4%20-%20Join%20and%20Division.pdf#page=105">M2 L3-4 p.105</a></p>
+    <div class="box green">
+      <p><strong>The two extreme cases of natural join</strong> (GATE uses both): <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=229">M2 L6-8 p.229</a></p>
+      <ul>
+        <li>No common attribute: the condition is empty, so <strong>R ⋈ S = R × S</strong>.</li>
+        <li>Identical attribute sets: every attribute must match, so <strong>R ⋈ S = R ∩ S</strong>.</li>
+      </ul>
+      <p>In the same spirit, an equi-join of union-compatible R1(A,B), R2(C,D) on A = C ∧ B = D contains exactly the tuples of R1 ∩ R2 (each written twice side by side). Some textbooks drop the duplicate columns of an equi-join, others keep them; either way the GATE answer is “R1 ∩ R2”.</p>
+    </div>
+    <div class="box pink">
+      <p><strong>Trap: natural join matches on <em>every</em> shared name.</strong> R1(ID, A, B) ⋈ R2(ID, B, D, E) joins on ID <em>and</em> B. With R1 = {(0,A0,B0), (1,A1,B1), (2,A2,B3)} and R2 = {(0,B0,D0,E0), (2,B99,D2,E2), (3,B3,D3,E3)} only (0, A0, B0, D0, E0) survives: ID 2 has B3 against B99. Joining Sailors ⋈ Reserves works only because sid is their <em>only</em> common attribute; if two tables share an accidental name (say both have <code>name</code>), the natural join silently adds that equality.</p>
+    </div>
+    <p>Joins (theta and natural) are commutative up to column order and associative, (R ⋈ S) ⋈ T = R ⋈ (S ⋈ T), as long as each condition only mentions attributes available where it is applied. That is what lets an optimizer reorder joins.</p>
+
+    <h2 id="outer-joins">Outer joins</h2>
+    <p>An outer join is <strong>an inner join plus the dangling tuples, padded with <code>NULL</code></strong> in the columns they have no value for. Written without a condition it means the natural join.</p>
+    <ul>
+      <li><strong>R ⟕ S</strong> (left): adds the dangling tuples of R.</li>
+      <li><strong>R ⟖ S</strong> (right): adds the dangling tuples of S.</li>
+      <li><strong>R ⟗ S</strong> (full): adds both. “Outer join” with no side named means full.</li>
+    </ul>
+    <figure>
+<svg width="600" height="196" viewBox="0 0 600 196" role="img" aria-label="Outer join padding">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs>
+<text x="20" y="32" font-family="Poppins, sans-serif" font-size="13" text-anchor="start" font-weight="700" fill="#141414">R</text>
+<rect x="20" y="40" width="56" height="26" fill="#141414" stroke="#141414" stroke-width="2" />
+<text x="48.0" y="57" font-family="Space Mono, monospace" font-size="12" text-anchor="middle" font-weight="700" fill="#fff">name</text>
+<rect x="76" y="40" width="56" height="26" fill="#141414" stroke="#141414" stroke-width="2" />
+<text x="104.0" y="57" font-family="Space Mono, monospace" font-size="12" text-anchor="middle" font-weight="700" fill="#fff">phone</text>
+<rect x="20" y="66" width="56" height="26" fill="#C3F07A" stroke="#141414" stroke-width="2" />
+<text x="48.0" y="83" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">A</text>
+<rect x="76" y="66" width="56" height="26" fill="#C3F07A" stroke="#141414" stroke-width="2" />
+<text x="104.0" y="83" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">B</text>
+<rect x="20" y="92" width="56" height="26" fill="#FBE04B" stroke="#141414" stroke-width="2" />
+<text x="48.0" y="109" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">C</text>
+<rect x="76" y="92" width="56" height="26" fill="#FBE04B" stroke="#141414" stroke-width="2" />
+<text x="104.0" y="109" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">D</text>
+<text x="170" y="32" font-family="Poppins, sans-serif" font-size="13" text-anchor="start" font-weight="700" fill="#141414">S</text>
+<rect x="170" y="40" width="56" height="26" fill="#141414" stroke="#141414" stroke-width="2" />
+<text x="198.0" y="57" font-family="Space Mono, monospace" font-size="12" text-anchor="middle" font-weight="700" fill="#fff">name</text>
+<rect x="226" y="40" width="56" height="26" fill="#141414" stroke="#141414" stroke-width="2" />
+<text x="254.0" y="57" font-family="Space Mono, monospace" font-size="12" text-anchor="middle" font-weight="700" fill="#fff">email</text>
+<rect x="170" y="66" width="56" height="26" fill="#C3F07A" stroke="#141414" stroke-width="2" />
+<text x="198.0" y="83" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">A</text>
+<rect x="226" y="66" width="56" height="26" fill="#C3F07A" stroke="#141414" stroke-width="2" />
+<text x="254.0" y="83" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">F</text>
+<rect x="170" y="92" width="56" height="26" fill="#F6A8D6" stroke="#141414" stroke-width="2" />
+<text x="198.0" y="109" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">G</text>
+<rect x="226" y="92" width="56" height="26" fill="#F6A8D6" stroke="#141414" stroke-width="2" />
+<text x="254.0" y="109" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">H</text>
+<text x="360" y="32" font-family="Poppins, sans-serif" font-size="13" text-anchor="start" font-weight="700" fill="#141414">R ⟗ S</text>
+<rect x="360" y="40" width="64" height="26" fill="#141414" stroke="#141414" stroke-width="2" />
+<text x="392.0" y="57" font-family="Space Mono, monospace" font-size="12" text-anchor="middle" font-weight="700" fill="#fff">name</text>
+<rect x="424" y="40" width="64" height="26" fill="#141414" stroke="#141414" stroke-width="2" />
+<text x="456.0" y="57" font-family="Space Mono, monospace" font-size="12" text-anchor="middle" font-weight="700" fill="#fff">phone</text>
+<rect x="488" y="40" width="64" height="26" fill="#141414" stroke="#141414" stroke-width="2" />
+<text x="520.0" y="57" font-family="Space Mono, monospace" font-size="12" text-anchor="middle" font-weight="700" fill="#fff">email</text>
+<rect x="360" y="66" width="64" height="26" fill="#C3F07A" stroke="#141414" stroke-width="2" />
+<text x="392.0" y="83" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">A</text>
+<rect x="424" y="66" width="64" height="26" fill="#C3F07A" stroke="#141414" stroke-width="2" />
+<text x="456.0" y="83" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">B</text>
+<rect x="488" y="66" width="64" height="26" fill="#C3F07A" stroke="#141414" stroke-width="2" />
+<text x="520.0" y="83" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">F</text>
+<rect x="360" y="92" width="64" height="26" fill="#FBE04B" stroke="#141414" stroke-width="2" />
+<text x="392.0" y="109" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">C</text>
+<rect x="424" y="92" width="64" height="26" fill="#FBE04B" stroke="#141414" stroke-width="2" />
+<text x="456.0" y="109" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">D</text>
+<rect x="488" y="92" width="64" height="26" fill="#fff" stroke="#141414" stroke-width="2" />
+<text x="520.0" y="109" font-family="Space Mono, monospace" font-size="11" text-anchor="middle" font-weight="400" fill="#141414">NULL</text>
+<rect x="360" y="118" width="64" height="26" fill="#F6A8D6" stroke="#141414" stroke-width="2" />
+<text x="392.0" y="135" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">G</text>
+<rect x="424" y="118" width="64" height="26" fill="#fff" stroke="#141414" stroke-width="2" />
+<text x="456.0" y="135" font-family="Space Mono, monospace" font-size="11" text-anchor="middle" font-weight="400" fill="#141414">NULL</text>
+<rect x="488" y="118" width="64" height="26" fill="#F6A8D6" stroke="#141414" stroke-width="2" />
+<text x="520.0" y="135" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">H</text>
+<path d="M132 79 L170 79" stroke="#141414" stroke-width="2" stroke-dasharray="4 3"/>
+<text x="150" y="72" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">=</text>
+<path d="M290 105 L350 105" stroke="#141414" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="20" y="170" width="14" height="14" fill="#C3F07A" stroke="#141414" stroke-width="2" />
+<text x="40" y="182" font-family="Poppins, sans-serif" font-size="12" text-anchor="start" font-weight="400" fill="#141414">matched → in every join</text>
+<rect x="220" y="170" width="14" height="14" fill="#FBE04B" stroke="#141414" stroke-width="2" />
+<text x="240" y="182" font-family="Poppins, sans-serif" font-size="12" text-anchor="start" font-weight="400" fill="#141414">dangling in R → ⟕, ⟗</text>
+<rect x="420" y="170" width="14" height="14" fill="#F6A8D6" stroke="#141414" stroke-width="2" />
+<text x="440" y="182" font-family="Poppins, sans-serif" font-size="12" text-anchor="start" font-weight="400" fill="#141414">dangling in S → ⟖, ⟗</text>
+</svg>
+      <figcaption>R(name, phone) and S(name, email), joined on name. ⋈ keeps the green row; ⟕ adds the yellow one; ⟖ adds the pink one; ⟗ keeps all three. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/23%20-%20Module%202%20Lecture%205%20-%20Division%20and%20Outer%20Join.pdf#page=91">M2 L5 p.91</a></figcaption>
+    </figure>
+    <p>In a <em>natural</em> outer join the common attribute is filled from whichever side exists: instructor(ID, name, dept) ⟖ teaches(ID, course_id) gives (76766, null, null, BIO-101) for the course whose instructor is missing. Larger example, U(A,B,C) = {(1,2,3), (4,5,6), (7,8,9)}, V(B,C,D) = {(2,3,10), (2,3,11), (6,7,12)}: <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=19">M2 L6-8 p.19</a></p>
+    <div class="tables">
+      <table class="rel"><caption>U ⟗ V (natural, on B, C)</caption><tr><th>A</th><th>B</th><th>C</th><th>D</th></tr><tr><td>1</td><td>2</td><td>3</td><td>10</td></tr><tr><td>1</td><td>2</td><td>3</td><td>11</td></tr><tr><td>4</td><td>5</td><td>6</td><td class="hi">NULL</td></tr><tr><td>7</td><td>8</td><td>9</td><td class="hi">NULL</td></tr><tr><td class="hi">NULL</td><td>6</td><td>7</td><td>12</td></tr></table>
+      <table class="rel"><caption>U ⟗<sub>A &gt; V.C</sub> V (theta)</caption><tr><th>A</th><th>U.B</th><th>U.C</th><th>V.B</th><th>V.C</th><th>D</th></tr><tr><td>4</td><td>5</td><td>6</td><td>2</td><td>3</td><td>10</td></tr><tr><td>4</td><td>5</td><td>6</td><td>2</td><td>3</td><td>11</td></tr><tr><td>7</td><td>8</td><td>9</td><td>2</td><td>3</td><td>10</td></tr><tr><td>7</td><td>8</td><td>9</td><td>2</td><td>3</td><td>11</td></tr><tr><td>1</td><td>2</td><td>3</td><td class="hi">NULL</td><td class="hi">NULL</td><td class="hi">NULL</td></tr><tr><td class="hi">NULL</td><td class="hi">NULL</td><td class="hi">NULL</td><td>6</td><td>7</td><td>12</td></tr></table>
+    </div>
+    <p>With a theta condition, “dangling” means “satisfied the condition with nobody”, and both copies of every column stay (it is a theta join underneath). Above, (1,2,3) is dangling because 1 is not greater than any V.C, and (6,7,12) because no A exceeds 7. The left theta outer join is the first five rows; the right one is the first four plus the last. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=26">M2 L6-8 p.26</a></p>
+
+    <h3 id="outer-from-basic">Outer join from basic operators</h3>
+    <pre>r ⟕ s  =  (r ⋈ s)  ∪  ( (r − π<sub>attrs(r)</sub>(r ⋈ s)) × {(null, …, null)} )</pre>
+    <p>π<sub>attrs(r)</sub>(r ⋈ s) is the set of r-tuples that found a partner, so r minus it is the dangling r-tuples; × a one-row all-null relation pads them. The number of nulls = #attributes(s) − #common attributes. ⟖ and ⟗ are the mirror image and the union of both paddings. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=84">M2 L6-8 p.84</a></p>
+    <p>That one-row relation of NULLs is a constant pure RA does not have, which is why outer joins are listed as <em>extended</em> operators even though the formula above uses only ∪, −, π, × and ⋈.</p>
+    <ul>
+      <li>If one side has no dangling tuples, its outer join is just the inner join: P ⟖ O = P ⋈ O when every O-tuple matches.</li>
+      <li>No common attributes and both relations non-empty: there is nothing dangling, so R ⟗ S = R ⋈ S = R × S. (If exactly one side is empty, × is empty but ⟗ still returns the other side padded.)</li>
+      <li>⟕ is not commutative: R ⟕ S = S ⟖ R (up to column order).</li>
+    </ul>
+    <div class="box blue">
+      <p>SQL's <code>LEFT / RIGHT / FULL OUTER JOIN … ON</code> are these operators, and the padding is SQL's <code>NULL</code> (comparisons with it give UNKNOWN, never true). <a class="xref" href="ch07.html#outer-joins">Outer joins in SQL</a> · <a class="xref" href="ch07.html#nulls">NULL and three-valued logic</a></p>
+    </div>
+
+    <h2 id="division">Division</h2>
+
+    <h3 id="div-idea">The idea: the largest Q with Q × S ⊆ R</h3>
+    <p>For integers, 19 ÷ 5 = 3 because 3 is the <em>largest</em> Q with Q·5 ≤ 19. Do the same for relations, with × for multiplication and ⊆ for ≤:</p>
+    <div class="box yellow">
+      <p><strong>R ÷ S is the largest relation Q such that Q × S ⊆ R.</strong> Its schema is attrs(R) − attrs(S). It is defined only when <strong>attrs(S) ⊊ attrs(R)</strong> (a proper subset). <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/22%20-%20Module%202%20Lecture%203-4%20-%20Join%20and%20Division.pdf#page=124">M2 L3-4 p.124</a></p>
+      <p><strong>Working form:</strong> a value x of π<sub>A</sub>(R), A = attrs(R) − attrs(S), is in R ÷ S iff x is paired in R with <em>every</em> tuple of S, i.e. {y : (x, y) ∈ R} ⊇ S. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/22%20-%20Module%202%20Lecture%203-4%20-%20Join%20and%20Division.pdf#page=168">M2 L3-4 p.168</a></p>
+    </div>
+    <p>The working form is the fast manual method: group the dividend by the quotient attributes, write each group's set of partners, keep the groups whose set contains the divisor. Extra partners don't hurt; a value that never appears in R can never qualify.</p>
+    <figure>
+<svg width="560" height="200" viewBox="0 0 560 200" role="img" aria-label="Division by grouping">
+<text x="20" y="24" font-family="Poppins, sans-serif" font-size="13" text-anchor="start" font-weight="700" fill="#141414">r1 grouped by a: partners b</text>
+<rect x="20" y="44" width="70" height="32" fill="#fff" stroke="#141414" stroke-width="2" />
+<text x="55" y="65" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">a = 1</text>
+<rect x="104" y="47" width="32" height="26" fill="#C9B8FB" stroke="#141414" stroke-width="2" />
+<text x="120" y="65" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">1</text>
+<rect x="144" y="47" width="32" height="26" fill="#fff" stroke="#141414" stroke-width="2" />
+<text x="160" y="65" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">4</text>
+<text x="290" y="66" font-family="Space Mono, monospace" font-size="14" text-anchor="start" font-weight="700" fill="#141414">missing 3  ✗</text>
+<rect x="20" y="90" width="70" height="32" fill="#fff" stroke="#141414" stroke-width="2" />
+<text x="55" y="111" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">a = 2</text>
+<rect x="104" y="93" width="32" height="26" fill="#C9B8FB" stroke="#141414" stroke-width="2" />
+<text x="120" y="111" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">1</text>
+<rect x="144" y="93" width="32" height="26" fill="#fff" stroke="#141414" stroke-width="2" />
+<text x="160" y="111" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">2</text>
+<rect x="184" y="93" width="32" height="26" fill="#C9B8FB" stroke="#141414" stroke-width="2" />
+<text x="200" y="111" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">3</text>
+<rect x="224" y="93" width="32" height="26" fill="#fff" stroke="#141414" stroke-width="2" />
+<text x="240" y="111" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">4</text>
+<text x="290" y="112" font-family="Space Mono, monospace" font-size="14" text-anchor="start" font-weight="700" fill="#141414">⊇ {1,3}  ✓</text>
+<rect x="20" y="136" width="70" height="32" fill="#fff" stroke="#141414" stroke-width="2" />
+<text x="55" y="157" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">a = 3</text>
+<rect x="104" y="139" width="32" height="26" fill="#C9B8FB" stroke="#141414" stroke-width="2" />
+<text x="120" y="157" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">1</text>
+<rect x="144" y="139" width="32" height="26" fill="#C9B8FB" stroke="#141414" stroke-width="2" />
+<text x="160" y="157" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">3</text>
+<rect x="184" y="139" width="32" height="26" fill="#fff" stroke="#141414" stroke-width="2" />
+<text x="200" y="157" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">4</text>
+<text x="290" y="158" font-family="Space Mono, monospace" font-size="14" text-anchor="start" font-weight="700" fill="#141414">⊇ {1,3}  ✓</text>
+<text x="440" y="24" font-family="Poppins, sans-serif" font-size="13" text-anchor="start" font-weight="700" fill="#141414">r2 (divisor)</text>
+<rect x="440" y="44" width="40" height="32" fill="#C9B8FB" stroke="#141414" stroke-width="2" />
+<text x="460" y="65" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">1</text>
+<rect x="440" y="76" width="40" height="32" fill="#C9B8FB" stroke="#141414" stroke-width="2" />
+<text x="460" y="97" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">3</text>
+<text x="440" y="150" font-family="Poppins, sans-serif" font-size="13" text-anchor="start" font-weight="700" fill="#141414">r1 ÷ r2</text>
+<rect x="440" y="160" width="40" height="28" fill="#C3F07A" stroke="#141414" stroke-width="2" />
+<text x="460" y="179" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">2</text>
+<rect x="480" y="160" width="40" height="28" fill="#C3F07A" stroke="#141414" stroke-width="2" />
+<text x="500" y="179" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">3</text>
+</svg>
+      <figcaption>r1(a,b) ÷ r2(b) with r2 = {1, 3}. a = 1 is missing 3; a = 2 and a = 3 contain {1, 3} (extra 2, 4 are irrelevant). r1 ÷ r2 = {2, 3}. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/22%20-%20Module%202%20Lecture%203-4%20-%20Join%20and%20Division.pdf#page=133">M2 L3-4 p.133</a></figcaption>
+    </figure>
+    <p>Why “largest”: Q = {2} also satisfies Q × r2 ⊆ r1, but it is not the largest such Q. Q = {1, 2, 3} is too big, since (1,3) ∉ r1.</p>
+    <p>Supplier–parts, A(sno, pno) = {s1: p1 p2 p3 p4; s2: p1 p2; s3: p2; s4: p2 p4}: <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/22%20-%20Module%202%20Lecture%203-4%20-%20Join%20and%20Division.pdf#page=141">M2 L3-4 p.141</a></p>
+    <table>
+      <tr><th>Divisor (pno)</th><th>A ÷ divisor</th></tr>
+      <tr><td>{p2}</td><td>{s1, s2, s3, s4}</td></tr>
+      <tr><td>{p2, p4}</td><td>{s1, s4}</td></tr>
+      <tr><td>{p1, p2, p4}</td><td>{s1}</td></tr>
+    </table>
+    <p>As the divisor grows, the quotient shrinks. The divisor's attributes need not be the last columns, and quotients can have several attributes: R(A,B,C,D) ÷ S(A,C) = Q(B,D). For r(A,B,C,D,E) = {(α,a,α,a,1), (α,a,γ,a,1), (α,a,γ,b,1), (β,a,γ,a,1), (β,a,γ,b,3), (γ,a,γ,a,1), (γ,a,γ,b,1), (γ,a,β,b,1)} and s(D,E) = {(a,1), (b,1)}, r ÷ s = {(α,a,γ), (γ,a,γ)}: (β,a,γ) has (b,3), not (b,1). <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/22%20-%20Module%202%20Lecture%203-4%20-%20Join%20and%20Division.pdf#page=147">M2 L3-4 p.147</a></p>
+    <p>Invalid divisions: r1(a,b) ÷ r2(b,c) (S has c, which R lacks, so no Q × r2 can fit inside r1) and R(A,B) ÷ S(A,B) (nothing left for Q).</p>
+    <p>Division, like natural join, matches columns by <em>name</em>. If the divisor's column is called something else in the dividend, rename first: with T(e, f, g) and a divisor on d, ρ<sub>f→d</sub>(T) ÷ π<sub>d</sub>(…) divides T(e, d, g) by (d) and leaves the quotient (e, g). <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=73">M2 L6-8 p.73</a></p>
+
+    <h3 id="div-healy" data-short="Division from basic operators">Division from basic operators (Healy)</h3>
+    <p>Think of R(Kid, Game) and S(Game): R ÷ S = kids who play <em>all</em> the S-games. Turn “for all” into a difference: <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/23%20-%20Module%202%20Lecture%205%20-%20Division%20and%20Outer%20Join.pdf#page=15">M2 L5 p.15</a></p>
+    <pre>kids who play every S-game  =  all kids  −  kids who miss at least one S-game</pre>
+    <table>
+      <tr><th>Piece</th><th>What it is</th></tr>
+      <tr><td>π<sub>Kid</sub>(R)</td><td>all candidate kids (those in R)</td></tr>
+      <tr><td>π<sub>Kid</sub>(R) × S</td><td>every (kid, S-game) pair: what R <em>would</em> hold if every kid played every S-game. Not reality.</td></tr>
+      <tr><td>(π<sub>Kid</sub>(R) × S) − R</td><td>(kid, S-game) pairs where the kid does <em>not</em> play that game: in the ideal set, not in R</td></tr>
+      <tr><td>π<sub>Kid</sub>((π<sub>Kid</sub>(R) × S) − R)</td><td>disqualified kids: miss some S-game</td></tr>
+      <tr><td>π<sub>Kid</sub>(R) − (the line above)</td><td>R ÷ S</td></tr>
+    </table>
+    <div class="box yellow">
+      <pre style="margin:0;box-shadow:none">R(A,B) ÷ S(B)  =  π<sub>A</sub>(R)  −  π<sub>A</sub>( (π<sub>A</sub>(R) × S) − R )</pre>
+      <p>A and B may each be sets of attributes; A = attrs(R) − attrs(S). Only π, × and − are used, so ÷ is derived. In GATE, recognise this shape in a long expression and read it as “A's paired with every S value”. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/23%20-%20Module%202%20Lecture%205%20-%20Division%20and%20Outer%20Join.pdf#page=51">M2 L5 p.51</a></p>
+    </div>
+    <p>Tiny check: R = {(a,1), (a,2), (b,2)}, S = {1}. π<sub>Kid</sub>(R) × S = {(a,1), (b,1)}; minus R leaves {(b,1)}; disqualified {b}; answer {a, b} − {b} = {a}.</p>
+    <p>For the − to be legal, π<sub>A</sub>(R) × S must have R's column order. If S's attributes come first in R, as in R(A,B) ÷ S(A), write the product the other way round: π<sub>B</sub>(R) − π<sub>B</sub>((S × π<sub>B</sub>(R)) − R).</p>
+    <p>A second way to see it (Maier): for each divisor value b, let A<sub>b</sub> = π<sub>A</sub>(σ<sub>B=b</sub>(R)) be the A's paired with b. Then R ÷ S = ⋂<sub>b ∈ S</sub> A<sub>b</sub>. Example: R(kid, game) = {(1,a1), (1,a2), (1,c), (2,a1), (2,d), (3,a1), (3,a2)}, S = {a1, a2}: A<sub>a1</sub> = {1,2,3}, A<sub>a2</sub> = {1,3}, intersection {1,3}. This is a way of thinking, not a fixed RA expression, since it needs one σ per divisor value. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/23%20-%20Module%202%20Lecture%205%20-%20Division%20and%20Outer%20Join.pdf#page=65">M2 L5 p.65</a></p>
+
+    <h3 id="div-edge" data-short="Division: sizes and edge cases">Division: sizes, empty divisor, and division undoing ×</h3>
+    <table>
+      <tr><th>R (n tuples)</th><th>S (m tuples)</th><th>|R ÷ S|</th></tr>
+      <tr><td>non-empty</td><td>non-empty</td><td>0 … ⌊n/m⌋</td></tr>
+      <tr><td>non-empty</td><td>∅</td><td>R ÷ ∅ = π<sub>A</sub>(R): 1 … n</td></tr>
+      <tr><td>∅</td><td>anything</td><td>0</td></tr>
+    </table>
+    <ul>
+      <li><strong>Max ⌊n/m⌋:</strong> each quotient value needs m distinct tuples of R (one per S-tuple), and different quotient values use different tuples. R = {(1,a),(1,b),(1,c),(2,a),(2,b),(2,c),(3,a),(3,b)}, S = {a,b,c}: 8 tuples, quotient {1,2}, ⌊8/3⌋ = 2. Min 0 when no kid plays all of S. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/23%20-%20Module%202%20Lecture%205%20-%20Division%20and%20Outer%20Join.pdf#page=70">M2 L5 p.70</a></li>
+      <li><strong>Empty divisor:</strong> π<sub>A</sub>(R) × ∅ = ∅, so nothing is disqualified and R ÷ ∅ = π<sub>A</sub>(R): every kid in R “plays all zero games” (vacuous truth). The “largest Q” definition gives no answer here (every Q satisfies Q × ∅ ⊆ R); the working form, read over the x's of π<sub>A</sub>(R), agrees with Healy. So the exam convention is R ÷ ∅ = π<sub>A</sub>(R). <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/23%20-%20Module%202%20Lecture%205%20-%20Division%20and%20Outer%20Join.pdf#page=76">M2 L5 p.76</a></li>
+    </ul>
+    <div class="box green">
+      <p><strong>Division undoes ×.</strong> For R and S on disjoint attributes, (R × S) ÷ S = R and (R × S) ÷ R = S, provided the divisor is non-empty (if S = ∅ then R × S = ∅ and the quotient is ∅). <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/22%20-%20Module%202%20Lecture%203-4%20-%20Join%20and%20Division.pdf#page=196">M2 L3-4 p.196</a></p>
+      <p>If R ÷ S = Q, then Q × S ⊆ R: true. If Y × S ⊆ R, then Y = R ÷ S: false (Y = ∅ satisfies it). Only the <em>largest</em> such Y is R ÷ S.</p>
+    </div>
+    <div class="box blue">
+      <p>Division is RA's “for all”. The same double negation (“no S-value that x is not paired with”) is ∀ in TRC and <code>NOT EXISTS (… EXCEPT …)</code> or double <code>NOT EXISTS</code> in SQL. <a class="xref" href="ch06.html#for-all">∀ in TRC</a> · <a class="xref" href="ch07.html#division">NOT EXISTS in SQL</a></p>
+      <p>The three agree except on an empty divisor, and the difference is only about where the candidates come from. RA takes them from the dividend, so R ÷ ∅ = π<sub>A</sub>(R). A TRC or SQL query takes them from whatever its outer variable ranges over: over R itself (<code>t ∈ R</code> in TRC, <code>SELECT DISTINCT … FROM Reserves</code> in SQL) it also returns π<sub>A</sub>(R); over a larger table such as Sailors it returns every row of that table, including sailors who reserved nothing. All three side by side: <a class="xref" href="ch06.html#three-ways">“for all”, three ways</a>.</p>
+      <p>÷ needs one divisor shared by every candidate. When each entity has its own set (each course's prerequisites), use <a class="xref" href="#per-entity-all">all − counter-examples</a> instead.</p>
+    </div>
+
+    <h2 id="counts">Tuple-count bounds in one table</h2>
+    <p>|R| = number of tuples, all relations non-empty unless the row says otherwise. Each bound is reachable.</p>
+    <table>
+      <tr><th>Expression</th><th>Min</th><th>Max</th><th>When / why</th></tr>
+      <tr><td>σ<sub>C</sub>(R)</td><td>0</td><td>|R|</td><td>a filter</td></tr>
+      <tr><td>π<sub>L</sub>(R)</td><td>1</td><td>|R|</td><td>= |R| for every instance ⇔ L is a <a class="xref" href="#projection">superkey</a></td></tr>
+      <tr><td>R × S</td><td colspan="2">exactly |R|·|S|</td><td>every pair</td></tr>
+      <tr><td>R ∪ S</td><td>max(|R|, |S|)</td><td>|R| + |S|</td><td>min: smaller ⊆ larger; max: disjoint</td></tr>
+      <tr><td>R ∩ S</td><td>0</td><td>min(|R|, |S|)</td><td>disjoint / smaller ⊆ larger</td></tr>
+      <tr><td>R − S</td><td>max(0, |R| − |S|)</td><td>|R|</td><td>as much of R inside S as possible / disjoint</td></tr>
+      <tr><td>R ⋈ S, R ⋈<sub>θ</sub> S</td><td>0</td><td>|R|·|S|</td><td>min 0 needs a common attribute (or a condition) that nothing satisfies; max when there is no common attribute (⋈ = ×) or all tuples share one common value</td></tr>
+      <tr><td>R ⋈ S, common attributes a <strong>key of S</strong></td><td>0</td><td>|R|</td><td>each R-tuple meets at most one S-tuple. With a foreign key R → S (no nulls) it is exactly |R|. <a class="xref" href="ch01.html#foreign-keys">Foreign keys</a></td></tr>
+      <tr><td>R ⋈ S, same attribute set</td><td>0</td><td>min(|R|, |S|)</td><td>it is R ∩ S</td></tr>
+      <tr><td>R ⟕ S</td><td>|R|</td><td>|R|·|S|</td><td>every R-tuple appears at least once</td></tr>
+      <tr><td>R ⟗ S</td><td>max(|R|, |S|)</td><td>max(|R|·|S|, |R| + |S|)</td><td>each result row covers at most one R- and one S-tuple / all match vs none match</td></tr>
+      <tr><td>R ÷ S</td><td>0</td><td>⌊|R| / |S|⌋</td><td><a class="xref" href="#div-edge">division sizes</a>; S = ∅ gives π<sub>A</sub>(R)</td></tr>
+    </table>
+    <p>Join examples: R(a,b) = {(1,2), (1,3), (1,4)}, S(a,c) = {(1,5), (1,6)} share the value a = 1 everywhere, so R ⋈ S has 3·2 = 6 tuples. R(a,b) = {(1,3), (2,4)}, S(a,d) = {(3,2), (4,1)} have no matching a, so R ⋈ S = ∅. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=236">M2 L6-8 p.236</a></p>
+    <p>The key row is the one GATE likes to hide behind FDs: R(A,B,C) with B → A and A → C has B as a key (B⁺ = ABC), so joining it on B with a 100-tuple S gives at most 100 tuples, however big R is.</p>
+
+    <h2 id="equivalences">Equivalences and transformations</h2>
+    <p>The rules an optimizer (and a GATE MCQ) uses. “Always” means both sides are valid and equal for every instance.</p>
+    <table>
+      <tr><th>Rule</th><th>Holds</th></tr>
+      <tr><td>σ<sub>p</sub>(σ<sub>q</sub>(R)) = σ<sub>q</sub>(σ<sub>p</sub>(R)) = σ<sub>p∧q</sub>(R)</td><td class="ok">always</td></tr>
+      <tr><td>π<sub>Y</sub>(π<sub>Z</sub>(R)) = π<sub>Y</sub>(R)</td><td class="ok">if Y ⊆ Z (else the left side is invalid)</td></tr>
+      <tr><td>π<sub>A</sub>(σ<sub>C</sub>(R)) = σ<sub>C</sub>(π<sub>A</sub>(R))</td><td class="hi">if attrs(C) ⊆ A; as a <a class="xref" href="#sigma-pi-swap">transformation</a>, σ-outside → σ-inside is always safe</td></tr>
+      <tr><td>σ<sub>C</sub>(R ∪ S) = σ<sub>C</sub>(R) ∪ σ<sub>C</sub>(S); same for ∩ and −; also σ<sub>C</sub>(R − S) = σ<sub>C</sub>(R) − S</td><td class="ok">always</td></tr>
+      <tr><td>σ<sub>C</sub>(R × S) = R ⋈<sub>C</sub> S</td><td class="ok">always (definition)</td></tr>
+      <tr><td>σ<sub>C</sub>(R ⋈ S) = σ<sub>C</sub>(R) ⋈ S</td><td class="hi">if C mentions only attributes of R</td></tr>
+      <tr><td>π<sub>L</sub>(R ∪ S) = π<sub>L</sub>(R) ∪ π<sub>L</sub>(S)</td><td class="ok">always</td></tr>
+      <tr><td>π<sub>L</sub>(R − S) = π<sub>L</sub>(R) − π<sub>L</sub>(S), and the same with ∩</td><td class="no">not in general: R = {(1,2)}, S = {(1,3)} gives π<sub>A</sub>(R − S) = {1} but π<sub>A</sub>(R) − π<sub>A</sub>(S) = ∅</td></tr>
+      <tr><td>∪, ∩, ×, ⋈ commutative and associative</td><td class="ok">always (× and ⋈ up to column order)</td></tr>
+      <tr><td>− commutative or associative</td><td class="no">never in general</td></tr>
+    </table>
+    <p><strong>Why push σ down.</strong> For “names of sailors who reserved boat 103” on the 10-row Sailors and 10-row Reserves below, π<sub>sname</sub>(σ<sub>bid=103</sub>(Sailors ⋈ Reserves)) compares 10 × 10 pairs, while π<sub>sname</sub>(Sailors ⋈ σ<sub>bid=103</sub>(Reserves)) first scans Reserves once (3 rows survive) and then compares only 10 × 3: 10 + 30 = 40 steps instead of 100, same answer. Likewise <strong>project early</strong> when the attribute you carry forward repeats: if Lubber has several reservations of the same boat, π<sub>bid</sub> before joining with Boats collapses them. These are efficiency habits; the GATE questions test the correctness side (which rewrites are legal). <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=114">M2 L6-8 p.114</a></p>
+
+    <h2 id="writing">Writing queries</h2>
+    <div class="box green">
+      <p><strong>Method.</strong> (1) Read what is asked, what is given, what is a key and what is a foreign key. (2) Pick the relations that hold the facts, and count how many rows must be seen together (that is the number of copies). (3) Draw the tables side by side and mark the links: which columns are =, which are ≠ or &lt;, which column is projected. (4) Test the query on a tiny instance, especially one with two different people who share a name. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=170">M2 L6-8 p.170</a></p>
+    </div>
+
+    <h3 id="sailors-db">The Sailors database</h3>
+    <p>Sailors(<u>sid</u>, sname, rating, age), Boats(<u>bid</u>, bname, color), Reserves(<u>sid, bid, day</u>); Reserves.sid and Reserves.bid are foreign keys. Note the two different sailors named Horatio. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=96">M2 L6-8 p.96</a></p>
+    <div class="tables">
+      <table class="rel"><caption>Sailors</caption><tr><th>sid</th><th>sname</th><th>rating</th><th>age</th></tr><tr><td>22</td><td>Dustin</td><td>7</td><td>45.0</td></tr><tr><td>29</td><td>Brutus</td><td>1</td><td>33.0</td></tr><tr><td>31</td><td>Lubber</td><td>8</td><td>55.5</td></tr><tr><td>32</td><td>Andy</td><td>8</td><td>25.5</td></tr><tr><td>58</td><td>Rusty</td><td>10</td><td>35.0</td></tr><tr><td class="hi">64</td><td class="hi">Horatio</td><td>7</td><td>35.0</td></tr><tr><td>71</td><td>Zorba</td><td>10</td><td>16.0</td></tr><tr><td class="hi">74</td><td class="hi">Horatio</td><td>9</td><td>35.0</td></tr><tr><td>85</td><td>Art</td><td>3</td><td>25.5</td></tr><tr><td>95</td><td>Bob</td><td>3</td><td>63.5</td></tr></table>
+      <table class="rel"><caption>Reserves</caption><tr><th>sid</th><th>bid</th><th>day</th></tr><tr><td>22</td><td>101</td><td>10/10/98</td></tr><tr><td>22</td><td>102</td><td>10/10/98</td></tr><tr><td>22</td><td>103</td><td>10/8/98</td></tr><tr><td>22</td><td>104</td><td>10/7/98</td></tr><tr><td>31</td><td>102</td><td>11/10/98</td></tr><tr><td>31</td><td>103</td><td>11/6/98</td></tr><tr><td>31</td><td>104</td><td>11/12/98</td></tr><tr><td>64</td><td>101</td><td>9/5/98</td></tr><tr><td>64</td><td>102</td><td>9/8/98</td></tr><tr><td>74</td><td>103</td><td>9/8/98</td></tr></table>
+      <table class="rel"><caption>Boats</caption><tr><th>bid</th><th>bname</th><th>color</th></tr><tr><td>101</td><td>Interlake</td><td>blue</td></tr><tr><td>102</td><td>Interlake</td><td>red</td></tr><tr><td>103</td><td>Clipper</td><td>green</td></tr><tr><td>104</td><td>Marine</td><td>red</td></tr></table>
+    </div>
+
+    <h3 id="chains">Following a chain of joins</h3>
+    <table>
+      <tr><th>Query</th><th>RA</th><th>Answer</th></tr>
+      <tr><td>sids who reserved boat 103</td><td>π<sub>sid</sub>(σ<sub>bid=103</sub>(Reserves))</td><td>22, 31, 74</td></tr>
+      <tr><td>names who reserved boat 103</td><td>π<sub>sname</sub>(Sailors ⋈ σ<sub>bid=103</sub>(Reserves))</td><td>Dustin, Lubber, Horatio</td></tr>
+      <tr><td>names who reserved a red boat</td><td>π<sub>sname</sub>(Sailors ⋈ π<sub>sid</sub>(Reserves ⋈ σ<sub>color='red'</sub>(Boats)))</td><td>Dustin, Lubber, Horatio</td></tr>
+      <tr><td>colours of boats Lubber reserved</td><td>π<sub>color</sub>(Boats ⋈ π<sub>bid</sub>(Reserves ⋈ σ<sub>sname='Lubber'</sub>(Sailors)))</td><td>red, green</td></tr>
+      <tr><td>sids who reserved at least one boat</td><td>π<sub>sid</sub>(Reserves)</td><td>22, 31, 64, 74</td></tr>
+    </table>
+    <p>For the red boats: Reserves ⋈ σ<sub>red</sub>(Boats) has 5 rows, (22,102), (22,104), (31,102), (31,104), (64,102); π<sub>sid</sub> shrinks that to {22, 31, 64} before the join with Sailors. “At least one boat” needs no join at all: every sid in Reserves belongs to someone who reserved something (foreign key). σ<sub>bid=103</sub>(π<sub>sid</sub>(Reserves)) is not a query: bid is gone. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=133">M2 L6-8 p.133</a></p>
+
+    <h3 id="or-and">OR fits in one row, AND needs two</h3>
+    <p>Picture the join Sailors ⋈ Reserves ⋈ Boats as one long row per reservation. “Reserved a red <em>or</em> a green boat” can be decided on a single row:</p>
+    <pre>π<sub>sname</sub>( Sailors ⋈ Reserves ⋈ σ<sub>color='red' ∨ color='green'</sub>(Boats) )        → Dustin, Lubber, Horatio</pre>
+    <p>“Reserved a red <em>and</em> a green boat” cannot: σ<sub>color='red' ∧ color='green'</sub>(Boats) is empty, because σ looks at one boat at a time and no boat has two colours. The evidence lives in <em>two</em> reservations, so either intersect on the key, or use two copies of Reserves (and of Boats): <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=167">M2 L6-8 p.167</a></p>
+    <pre>Tempred   ← π<sub>sid</sub>(Reserves ⋈ σ<sub>color='red'</sub>(Boats))       = {22, 31, 64}
+Tempgreen ← π<sub>sid</sub>(Reserves ⋈ σ<sub>color='green'</sub>(Boats))     = {22, 31, 74}
+π<sub>sname</sub>( (Tempred ∩ Tempgreen) ⋈ Sailors )                  = {Dustin, Lubber}</pre>
+
+    <h3 id="key-not-name">Set operations on keys, not names</h3>
+    <div class="box pink">
+      <p><strong>Trap.</strong> Do the ∩ on names instead and Horatio gets in: Horatio 64 reserved a red boat and Horatio 74 a green one, so “Horatio” is in both name sets, though no single Horatio reserved both. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=172">M2 L6-8 p.172</a></p>
+      <p>Difference fails the other way. “Exactly one boat” = at least one − at least two:</p>
+      <ul>
+        <li>on sids: {22, 31, 64, 74} − {22, 31, 64} = {74} → <strong>Horatio</strong> (correct);</li>
+        <li>on names: {Dustin, Lubber, Horatio} − {Dustin, Lubber, Horatio} = ∅ → Horatio 74 is wrongly lost, because Horatio 64 is in the “at least two” set.</li>
+      </ul>
+      <p>Rule: <strong>∪ on a non-key is safe</strong> (every name in it really qualifies), <strong>∩ and − on a non-key can be wrong</strong>, and joining on a non-key can pair the wrong rows. Do the set operation on the key (sid), then join back to get names. SQL's <code>INTERSECT</code>/<code>EXCEPT</code> on names has the same bug. <a class="xref" href="ch07.html#non-key">Set operations in SQL</a></p>
+    </div>
+
+    <h3 id="counting">At least k, exactly k</h3>
+    <p>Twitter(u1, u2), “u1 follows u2”: a → b, c, d; b → a, e, d; c → d. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/22%20-%20Module%202%20Lecture%203-4%20-%20Join%20and%20Division.pdf#page=25">M2 L3-4 p.25</a></p>
+    <table>
+      <tr><th>Query</th><th>RA</th><th>Answer</th></tr>
+      <tr><td>follows at least two people</td><td>π<sub>T1.u1</sub>(σ<sub>T1.u1=T2.u1 ∧ T1.u2≠T2.u2</sub>(T1 × T2))</td><td>{a, b}</td></tr>
+      <tr><td>follows at least three</td><td>π<sub>T1.u1</sub>(σ<sub>T1.u1=T2.u1 ∧ T2.u1=T3.u1 ∧ T1.u2≠T2.u2 ∧ T2.u2≠T3.u2 ∧ T1.u2≠T3.u2</sub>(T1 × T2 × T3))</td><td>{a, b}</td></tr>
+      <tr><td>follows exactly one</td><td>π<sub>u1</sub>(Twitter) − (at least two)</td><td>{a,b,c} − {a,b} = {c}</td></tr>
+      <tr><td>followed by at least two</td><td>π<sub>T1.u2</sub>(σ<sub>T1.u2=T2.u2 ∧ T1.u1≠T2.u1</sub>(T1 × T2))</td><td>{d}</td></tr>
+    </table>
+    <div class="box green">
+      <p><strong>Patterns.</strong> At least k = k copies, “=” on the grouping column, “≠” on the counted column for <em>every</em> pair (≠ is not transitive: y ≠ z and z ≠ w do not give y ≠ w; equality is, so k − 1 equalities suffice). Exactly k = at least k − at least k+1. At most k = everyone − at least k+1, where “everyone” must come from the relation that lists everybody (Sailors, not Reserves, if sailors with zero reservations count). Do the − on a key. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/22%20-%20Module%202%20Lecture%203-4%20-%20Join%20and%20Division.pdf#page=33">M2 L3-4 p.33</a></p>
+    </div>
+    <p>Sailors who reserved at least two boats need the sailor link as well as the ≠:</p>
+    <pre>π<sub>sname</sub>( σ<sub>S.sid=R1.sid ∧ R1.sid=R2.sid ∧ R1.bid≠R2.bid</sub>( Sailors × ρ<sub>R1</sub>(Reserves) × ρ<sub>R2</sub>(Reserves) ) )   → Dustin, Lubber, Horatio</pre>
+    <p>Drop R1.sid = R2.sid and any sailor with one reservation pairs with somebody else's different boat. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=174">M2 L6-8 p.174</a></p>
+
+    <h3 id="max-min">Max and min without aggregates</h3>
+    <p>Basic RA has no MAX. Instead: find who is <em>beaten</em> by someone (a self theta-join with a strict inequality), then subtract from everyone. For empAge(empNo, age) with E1, E2 renamed copies, put the copies side by side and ask which side is projected: <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=205">M2 L6-8 p.205</a></p>
+    <figure>
+<svg width="500" height="200" viewBox="0 0 500 200" role="img" aria-label="Self join on age">
+<defs><marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs>
+<text x="110" y="22" font-family="Poppins, sans-serif" font-size="13" text-anchor="middle" font-weight="700" fill="#141414">E1 (empNo, age)</text>
+<text x="390" y="22" font-family="Poppins, sans-serif" font-size="13" text-anchor="middle" font-weight="700" fill="#141414">E2 (empNo1, age1)</text>
+<rect x="60" y="36" width="50" height="30" fill="#fff" stroke="#141414" stroke-width="2" />
+<text x="85" y="56" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">e1</text>
+<rect x="110" y="36" width="50" height="30" fill="#FBE04B" stroke="#141414" stroke-width="2" />
+<text x="135" y="56" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">17</text>
+<rect x="340" y="36" width="50" height="30" fill="#fff" stroke="#141414" stroke-width="2" />
+<text x="365" y="56" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">e1</text>
+<rect x="390" y="36" width="50" height="30" fill="#86D3FA" stroke="#141414" stroke-width="2" />
+<text x="415" y="56" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">17</text>
+<rect x="60" y="80" width="50" height="30" fill="#fff" stroke="#141414" stroke-width="2" />
+<text x="85" y="100" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">e2</text>
+<rect x="110" y="80" width="50" height="30" fill="#FBE04B" stroke="#141414" stroke-width="2" />
+<text x="135" y="100" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">15</text>
+<rect x="340" y="80" width="50" height="30" fill="#fff" stroke="#141414" stroke-width="2" />
+<text x="365" y="100" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">e2</text>
+<rect x="390" y="80" width="50" height="30" fill="#86D3FA" stroke="#141414" stroke-width="2" />
+<text x="415" y="100" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">15</text>
+<rect x="60" y="124" width="50" height="30" fill="#fff" stroke="#141414" stroke-width="2" />
+<text x="85" y="144" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">e3</text>
+<rect x="110" y="124" width="50" height="30" fill="#FBE04B" stroke="#141414" stroke-width="2" />
+<text x="135" y="144" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">14</text>
+<rect x="340" y="124" width="50" height="30" fill="#fff" stroke="#141414" stroke-width="2" />
+<text x="365" y="144" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">e3</text>
+<rect x="390" y="124" width="50" height="30" fill="#86D3FA" stroke="#141414" stroke-width="2" />
+<text x="415" y="144" font-family="Space Mono, monospace" font-size="13" text-anchor="middle" font-weight="400" fill="#141414">14</text>
+<path d="M160 51 L340 95" stroke="#141414" stroke-width="2" marker-end="url(#arr2)"/>
+<path d="M160 51 L340 139" stroke="#141414" stroke-width="2" marker-end="url(#arr2)"/>
+<path d="M160 95 L340 139" stroke="#141414" stroke-width="2" marker-end="url(#arr2)"/>
+<text x="250" y="24" font-family="Space Mono, monospace" font-size="12" text-anchor="middle" font-weight="700" fill="#141414">age &gt; age1</text>
+<text x="110" y="190" font-family="Poppins, sans-serif" font-size="12" text-anchor="middle" font-weight="600" fill="#141414">projected: {e1, e2} = not min</text>
+<text x="390" y="190" font-family="Poppins, sans-serif" font-size="12" text-anchor="middle" font-weight="600" fill="#141414">projected: {e2, e3} = not max</text>
+</svg>
+      <figcaption>E1 ⋈<sub>E1.age &gt; E2.age</sub> E2 on ages e1 = 17, e2 = 15, e3 = 14. The pairs are (e1,e2), (e1,e3), (e2,e3). Projecting the E1 side gives {e1, e2}: everyone who has someone younger, i.e. <strong>not the minimum</strong>. Projecting the E2 side gives {e2, e3}: <strong>not the maximum</strong>.</figcaption>
+    </figure>
+    <pre>not minimum:  π<sub>E1.empNo</sub>( E1 ⋈<sub>E1.age &gt; E2.age</sub> E2 )
+maximum age:  π<sub>empNo</sub>(empAge) − π<sub>E1.empNo</sub>( E1 ⋈<sub>E1.age &lt; E2.age</sub> E2 )
+minimum age:  π<sub>empNo</sub>(empAge) − π<sub>E1.empNo</sub>( E1 ⋈<sub>E1.age &gt; E2.age</sub> E2 )</pre>
+    <p>With ≥ instead of &gt; every employee pairs with itself, so the projection returns everyone. The same trick gives the rows with maximum marks: Student − π<sub>S1.sid,S1.marks</sub>(σ<sub>S1.marks &lt; S2.marks</sub>(ρ<sub>S1</sub>(Student) × ρ<sub>S2</sub>(Student))) = {(c,4)}.</p>
+    <p>One level deeper, “older than at least two employees” needs three copies and two <em>different</em> younger people:</p>
+    <pre>T = π<sub>E1.empNo</sub>( σ<sub>E1.age&gt;E2.age ∧ E1.age&gt;E3.age ∧ E2.empNo≠E3.empNo</sub>( E1 × E2 × E3 ) )</pre>
+    <div class="box pink">
+      <p><strong>Trap.</strong> Without E2.empNo ≠ E3.empNo, E2 and E3 can be the same person and T collapses back to “not minimum” (ages 17, 16, 15: the row (16 | 15 | 15) lets the 16-year-old in). Then “older than exactly one employee” = (not minimum) − T. That is the second-youngest <em>age group</em> only if the minimum age is held by one person; for “second-youngest age” in general use E2.age ≠ E3.age instead (older than two distinct ages). <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=216">M2 L6-8 p.216</a></p>
+    </div>
+
+    <h3 id="all-division">“All” means division</h3>
+    <p>The words <em>all</em> or <em>every</em> signal ÷ when the “all” set is <strong>one fixed set, the same for everyone</strong> (all boats, all Interlake boats, all courses SA takes). When each entity has its own set, see <a class="xref" href="#per-entity-all">the next section</a>. Shape the dividend as (answer attributes, matched attribute) and the divisor as (matched attribute):</p>
+    <pre>sids who reserved all boats:             π<sub>sid,bid</sub>(Reserves) ÷ π<sub>bid</sub>(Boats)                            = {22}      → Dustin
+sids who reserved all Interlake boats:   π<sub>sid,bid</sub>(Reserves) ÷ π<sub>bid</sub>(σ<sub>bname='Interlake'</sub>(Boats))     = {22, 64}  → Dustin, Horatio</pre>
+    <div class="box pink">
+      <p><strong>Trap: project the dividend first.</strong> Reserves ÷ π<sub>bid</sub>(Boats) would have quotient attributes (sid, day), i.e. a sailor qualifies only by reserving every boat <em>on the same day</em>. And “any” is a join, not ÷: hotels serving a snack Rama likes is π<sub>HOTEL</sub>(σ<sub>CUSTOMER='Rama'</sub>(LIKES) ⋈ SERVES); hotels serving <em>all</em> of them is SERVES ÷ π<sub>SNACKS</sub>(σ<sub>CUSTOMER='Rama'</sub>(LIKES)). <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=189">M2 L6-8 p.189</a></p>
+    </div>
+    <p>The same “all boats” query is written with ∀ in <a class="xref" href="ch06.html#all-boats">TRC</a> and with double <code>NOT EXISTS</code> in <a class="xref" href="ch07.html#division">SQL</a>; on this instance all three return Dustin.</p>
+
+    <h3 id="per-entity-all" data-short="“All” of each entity's own set">“All” of each entity's own set: all − counter-examples</h3>
+    <p>“Courses for which student 2310 has completed <em>all the prerequisites</em>” (GATE 1998) and “students who got an offer from <em>every company they interviewed with</em>” (GATE 2002) say “all”, but there is no single divisor: each course has its own prerequisite set, each student its own set of interviews. The condition is a containment per entity, “x's own set ⊆ what is OK”, and ÷ cannot express it in one step. Go back to the idea behind Healy's formula instead: everyone minus those with a counter-example.</p>
+    <div class="box yellow">
+      <pre style="margin:0;box-shadow:none">answer  =  candidates  −  π<sub>x</sub>( Pairs − Matched )</pre>
+      <p>Pairs(x, y) = the pairs that must hold (x's own set, usually a stored relation); Matched(x, y) = the pairs that do hold. Pairs − Matched is the counter-example pairs, and π<sub>x</sub> of it is the disqualified entities. It is <a class="xref" href="#containment">X − Y = ∅</a> checked for every x at once.</p>
+    </div>
+    <table>
+      <tr><th></th><th>÷ (fixed divisor)</th><th>per-entity “all”</th></tr>
+      <tr><td>condition on x</td><td>partners(x) ⊇ S, the same S for every x</td><td>own set(x) ⊆ OK(x), a different set per x</td></tr>
+      <tr><td>Pairs</td><td>built: π<sub>A</sub>(R) × S</td><td>already stored: PRE_REQ, INTERVIEW</td></tr>
+      <tr><td>x's required set is empty</td><td>only when S = ∅, for everyone: R ÷ ∅ = π<sub>A</sub>(R)</td><td>qualifies vacuously, if it is among the candidates</td></tr>
+    </table>
+    <p><strong>Prerequisites</strong>, with COURSES(Cno, Name), PRE_REQ(Cno, Pre_Cno), COMPLETED(Student_no, Cno):</p>
+    <pre>Done     ← ρ<sub>(Pre_Cno)</sub>( π<sub>Cno</sub>(σ<sub>Student_no=2310</sub>(COMPLETED)) )   2310's courses, as Pre_Cno
+Missing  ← PRE_REQ − (PRE_REQ ⋈ Done)          prerequisite pairs not done
+Answer   =  π<sub>Cno</sub>(COURSES) − π<sub>Cno</sub>(Missing)</pre>
+    <p>Example: PRE_REQ = {C3: C1, C2; C4: C1, C3; C5: C2}, 2310 completed {C1, C2}. Missing = {(C4, C3)}, so the answer is {C1, C2, C3, C5}. C1 and C2 have no prerequisites and come out <strong>vacuously</strong> (nothing is missing for them); if only courses that have prerequisites are wanted, take π<sub>Cno</sub>(PRE_REQ) as the candidates and get {C3, C5}. The tempting PRE_REQ ÷ Done answers the reverse question, courses whose prerequisites include <em>everything</em> 2310 has done: {C3}. And without the ρ, PRE_REQ ⋈ π<sub>Cno</sub>(…) would join on Cno, the wrong column.</p>
+    <p><strong>Offers</strong>, with INTERVIEW(cname, srollno, idate) and OFFER(cname, srollno, osalary): the candidates are the students who interviewed, and the two relations must be projected to (cname, srollno) before the − (<a class="xref" href="#project-first">project first</a>):</p>
+    <pre>π<sub>srollno</sub>(INTERVIEW) − π<sub>srollno</sub>( π<sub>cname,srollno</sub>(INTERVIEW) − π<sub>cname,srollno</sub>(OFFER) )</pre>
+    <p>then ⋈ STUDENT for names. “Only” questions are the same shape: sailors who reserved only red boats = π<sub>sid</sub>(Reserves) − π<sub>sid</sub>(Reserves ⋈ σ<sub>color≠'red'</sub>(Boats)). The candidates here are the sailors with a reservation; ranging over all of Sailors instead (as SQL's double <code>NOT IN</code> does) also lets in, vacuously, the sailors who reserved nothing. In SQL the per-entity set is just a correlated subquery, <code>NOT EXISTS (own set EXCEPT OK set)</code> or a double <code>NOT IN</code> (<a class="xref" href="ch07.html#division">division in SQL</a>, <a class="xref" href="ch07.html#in">NOT IN</a>); in TRC it is ∀ over the entity's own tuples (<a class="xref" href="ch06.html#for-all">∀ in TRC</a>).</p>
+
+    <h2 id="reading">Reading a given expression</h2>
+    <p>GATE more often gives the expression and asks what it returns or how many tuples. A checklist that covers every past question in this chapter:</p>
+    <ol>
+      <li><strong>Check it is valid first.</strong> Union compatibility for ∪ ∩ −; attrs(S) ⊊ attrs(R) for ÷; no σ on an attribute already projected away.</li>
+      <li><strong>Rewrite σ<sub>C</sub>(A × B) as A ⋈<sub>C</sub> B</strong> and evaluate it as a join, row by row, without writing the whole product.</li>
+      <li><strong>Split at the outermost − or ∪</strong> and evaluate each side separately. Chains of − go left to right.</li>
+      <li><strong>Self-join with ρ:</strong> draw the two copies side by side, draw the condition between them, and note which copy is projected (E1 side = “has someone below”, E2 side = “has someone above”).</li>
+      <li><strong>Recognise shapes:</strong> π<sub>A</sub>(R) − π<sub>A</sub>((π<sub>A</sub>(R) × S) − R) is R ÷ S; natural join of identical schemas is ∩; with no common attributes it is ×; (R × S) ÷ S is R; candidates − π<sub>x</sub>(Pairs − Matched) is “x's own set is fully matched” (<a class="xref" href="#per-entity-all">per-entity all</a>); E − F = ∅ is E ⊆ F (<a class="xref" href="#containment">containment</a>).</li>
+      <li><strong>Count distinct values at the end:</strong> π removes duplicates, so three rows that all carry X1 count once.</li>
+    </ol>
+
+    <h2 id="limits">What RA cannot express</h2>
+    <p>Every RA query has a fixed length, so it can only look at a fixed number of rows together. For a graph stored as Adj(X, Y): <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=259">M2 L6-8 p.259</a></p>
+    <ul>
+      <li>neighbours of a given vertex v: π<sub>Y</sub>(σ<sub>X=v</sub>(Adj)), constant length;</li>
+      <li>vertices with a self-loop: π<sub>X</sub>(σ<sub>X=Y</sub>(Adj)), constant length;</li>
+      <li>vertices on a cycle of length ≤ 2: π<sub>A1.X</sub>(σ<sub>A1.X=A2.Y ∧ A1.Y=A2.X</sub>(A1 × A2)) (a self-loop matches itself), constant length;</li>
+      <li>a cycle of any <em>fixed</em> length k is still constant length: chain k renamed copies of Adj head to tail (A1.Y = A2.X, …, Ak.Y = A1.X). <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=271">M2 L6-8 p.271</a> What fails is a length that depends on the data:</li>
+      <li><strong>all vertices reachable from v: not expressible with constant length.</strong> On a path a₁ – a₂ – … – aₙ you need n − 1 joins, and n depends on the data. This is transitive closure; RA (and plain SQL without recursion) cannot do it.</li>
+    </ul>
+    <p>Likewise basic RA has no counting or aggregation: “at least k” works only for a fixed k written into the query. SQL adds <code>COUNT</code> and <code>GROUP BY</code> for that. <a class="xref" href="ch07.html#group-by">Aggregates in SQL</a></p>
+
+    <div class="pager">
+      <a href="ch04.html"><small>← Previous</small>Decomposition</a>
+      <a href="ch05-q.html"><small>Practice →</small>Questions for this chapter</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>

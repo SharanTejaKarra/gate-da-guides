@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Functional dependencies · DBMS & Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch02" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <span>02 · Functional dependencies</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch02-q.html">Practice →</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 02 · Lectures 5A–5E</span>
+    <h1>Functional dependencies <span class="hl">and closure.</span></h1>
+    <p class="lede">An FD says that one set of attributes fixes another. Keys, normal forms and decompositions are all computed from FDs, and nearly every computation is the same one: the attribute closure X⁺. This chapter builds that tool and every procedure that runs on it.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="definition">What an FD says</h2>
+    <p>Take <code>Students(sid, sname, district, state)</code>. Any two students from Jaipur must have the same state (Rajasthan). Two students from Rajasthan can still come from different districts. So <strong>district determines state</strong>, and state does not determine district. Written: district → state. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/06%20-%20Lecture%205A%20-%20Functional%20Dependency.pdf#page=16">L5A p.16</a></p>
+
+    <div class="box yellow">
+      <p><strong>X → Y</strong> holds on R when, for every pair of tuples t1, t2:</p>
+      <p style="text-align:center;font-size:1.1rem"><span class="sym">t1[X] = t2[X] &nbsp;⟹&nbsp; t1[Y] = t2[Y]</span></p>
+      <p>Two tuples that agree on <em>all</em> of X must agree on <em>all</em> of Y. Read it as “X (functionally) determines Y” or “Y is (functionally) dependent on X”. The left side determines, the right side depends. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/06%20-%20Lecture%205A%20-%20Functional%20Dependency.pdf#page=27">L5A p.27</a></p>
+    </div>
+
+    <p>Another way to say it: every X-value is mapped to <strong>exactly one</strong> Y-value. That is a mathematical function from X-values to Y-values, hence the name. It does <em>not</em> say X-values are unique: Jaipur appears in many rows. Requiring X to never repeat is a much stronger condition, and it is exactly what makes X a superkey (<a class="xref" href="#keys">below</a>).</p>
+
+    <p>An FD is one-way. All four combinations occur in real data:</p>
+    <table>
+      <tr><th>Pair</th><th>A → B?</th><th>B → A?</th></tr>
+      <tr><td>IFSC code, bank name</td><td class="ok">yes</td><td class="no">no (SBI has many IFSC codes)</td></tr>
+      <tr><td>name, marks</td><td class="no">no</td><td class="no">no</td></tr>
+      <tr><td>Aadhaar no., PAN no.</td><td class="ok">yes</td><td class="ok">yes (one-to-one)</td></tr>
+    </table>
+
+    <p><strong>Sides are sets.</strong> X and Y are nonempty sets of attributes. AB → C is shorthand for {A, B} → {C}, so AB → C and BA → C are the same FD. AB → BC means: whenever the AB-combination repeats, the BC-combination repeats. Convention: A, B, C… are single attributes, X, Y, Z are sets, and braces are dropped (ABC for {A, B, C}). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/06%20-%20Lecture%205A%20-%20Functional%20Dependency.pdf#page=52">L5A p.52</a> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=49">L5D p.49</a></p>
+
+    <div class="box green">
+      <span class="tag">Shortcut</span>
+      <p><strong>Counting values through FDs.</strong> Because an FD is a function, the number of distinct Y-values is at most the number of distinct X-values. Chain the bounds. In R(A, B, C, D, E) with AB → C and CD → E, and at most 3 values each for A, B and D: C has at most 3 × 3 = 9 values, so CD has at most 9 × 3 = 27 combinations, so E has at most <strong>27</strong> values. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/06%20-%20Lecture%205A%20-%20Functional%20Dependency.pdf#page=116">L5A p.116</a></p>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="instance-vs-schema" data-short="Instance vs schema">Instance vs schema: an instance can refute, never prove</h2>
+    <p>An FD is an <strong>integrity constraint on the schema</strong>, like a key. It comes from the meaning of the data (“every district lies in one state”), not from whatever rows the table happens to hold today. A <strong>legal</strong> (valid) instance is one that satisfies every constraint defined on the schema. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/06%20-%20Lecture%205A%20-%20Functional%20Dependency.pdf#page=63">L5A p.63</a></p>
+    <p>Two words keep this straight: an <strong>instance satisfies</strong> X → Y if no two of its tuples break it; X → Y <strong>holds on the schema</strong> if every legal instance satisfies it. A violation is always the same two-row pattern:</p>
+    <table class="rel" style="margin-left:0">
+      <tr><th>X</th><th>Y</th></tr>
+      <tr><td>a</td><td>b</td></tr>
+      <tr><td>a</td><td>c &nbsp;(c ≠ b)</td></tr>
+    </table>
+
+    <div class="box yellow">
+      <ul style="margin:0">
+        <li>The instance <strong>violates</strong> X → Y &nbsp;⟹&nbsp; X → Y does <strong>not</strong> hold on the schema.</li>
+        <li>The instance <strong>satisfies</strong> X → Y &nbsp;⟹&nbsp; nothing can be concluded about the schema. It may or may not hold.</li>
+      </ul>
+      <p>So the FDs of a schema are always <em>given</em> in a question. An instance can only eliminate candidates. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=18">L5B p.18</a></p>
+    </div>
+
+    <p>Read the question's wording. “Which FDs are <em>satisfied by this instance</em>?” asks about the rows in front of you: check pairs. “What can we <em>conclude</em> about R?” or “which FDs <em>hold on the schema</em>?” asks about all instances: only violations count.</p>
+
+    <div class="tables">
+      <table class="rel"><caption>Instance of R(A, B, C)</caption>
+        <tr><th>A</th><th>B</th><th>C</th></tr>
+        <tr><td>0</td><td>2</td><td>4</td></tr>
+        <tr><td>0</td><td>3</td><td>4</td></tr>
+        <tr><td>1</td><td>3</td><td>5</td></tr>
+        <tr><td>0</td><td>2</td><td>4</td></tr>
+      </table>
+      <div style="flex:1;min-width:16rem">
+        <p style="margin-top:0"><strong>Satisfied here:</strong> A → C, C → A, AB → C, BC → A.<br>
+        <strong>Violated here:</strong> A → B (A = 0 gives B = 2 and 3), B → A, B → C (B = 3 gives C = 4 and 5), C → B, AC → B ((0, 4) gives B = 2 and 3).</p>
+        <p>On the <em>schema</em>: the violated ones certainly do not hold. About A → C, C → A, AB → C, BC → A we can say nothing. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/06%20-%20Lecture%205A%20-%20Functional%20Dependency.pdf#page=39">L5A p.39</a> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/06%20-%20Lecture%205A%20-%20Functional%20Dependency.pdf#page=68">L5A p.68</a></p>
+      </div>
+    </div>
+
+    <div class="box green">
+      <span class="tag">Shortcut</span>
+      <p>If the values of some attribute set are all distinct in the instance, every FD whose left side contains that set is satisfied by the instance, because no two tuples agree on the left side. In GATE 2000 the Y column is 4, 5, 6, 2: so Y → Z, Y → X, YZ → X and XY → Z are all satisfied at a glance. Trivial FDs (below) are satisfied by every instance. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/06%20-%20Lecture%205A%20-%20Functional%20Dependency.pdf#page=78">L5A p.78</a></p>
+    </div>
+
+    <p>A composite right side fails if <em>any</em> of its attributes differs: in R(A, B, C) the two tuples (6, 2, 3) and (6, 2, 5) violate AB → AC even though the A part agrees.</p>
+    <p>Keys follow the same logic, because a key is also a schema constraint: “these values never repeat in <em>any</em> legal instance”. Distinct A values in one instance do not make A a candidate key (GATE 1994); a repeated value does prove that A is not a key. If AB is a key, the AB combination cannot repeat in any instance (GATE 2014). See <a class="xref" href="ch01.html#keys-schema">keys in chapter 1</a>.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="trivial">Trivial, non-trivial, completely non-trivial</h2>
+    <table>
+      <tr><th>X → Y is…</th><th>when</th><th>examples in R(A, B, C, D)</th></tr>
+      <tr><td><strong>trivial</strong></td><td>Y ⊆ X</td><td>A → A, AB → A, ABCD → AB</td></tr>
+      <tr><td><strong>non-trivial</strong></td><td>Y ⊈ X (some RHS attribute is not on the LHS)</td><td>A → B, A → BC, AB → CD, A → AB, AB → AC</td></tr>
+      <tr><td><strong>completely non-trivial</strong></td><td>X ∩ Y = ∅</td><td>A → B, A → BC, AB → CD</td></tr>
+    </table>
+    <p>Trivial and non-trivial are complements; completely non-trivial is a subset of non-trivial. A trivial FD holds in every instance of every relation (two tuples that agree on X agree on any part of X), so it says nothing about the data. A non-trivial FD whose right side overlaps its left side splits into a trivial part and a completely non-trivial part: AB → BC = AB → B (trivial) + AB → C. There is no standard notion of a “semi-trivial” FD. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/06%20-%20Lecture%205A%20-%20Functional%20Dependency.pdf#page=98">L5A p.98</a> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=87">L5B p.87</a></p>
+    <p>Only non-trivial FDs matter when normal forms are tested in <a class="xref" href="ch03.html#ground-rules">chapter 3</a>.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="laws" data-short="Armstrong's axioms & derived rules">Armstrong's axioms and the derived rules</h2>
+    <p>Every FD law is proved the same way: take two tuples that agree on the left side and show the given FDs force them to agree on the right side. (Or: assume a violation exists and show it would violate a given FD.) For augmentation: given X → Y, let t1, t2 agree on XZ. They agree on X, so by X → Y they agree on Y; they already agree on Z; so they agree on YZ. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=28">L5B p.28</a></p>
+
+    <table>
+      <tr><th></th><th>Rule</th><th>Statement</th><th>From the axioms</th></tr>
+      <tr><td rowspan="3"><strong>Axioms</strong></td><td>Reflexivity</td><td>Y ⊆ X ⟹ X → Y</td><td>(trivial FDs)</td></tr>
+      <tr><td>Augmentation</td><td>X → Y ⟹ XZ → YZ</td><td></td></tr>
+      <tr><td>Transitivity</td><td>X → Y, Y → Z ⟹ X → Z</td><td></td></tr>
+      <tr><td rowspan="5"><strong>Derived</strong></td><td>Decomposition (split RHS)</td><td>X → YZ ⟹ X → Y, X → Z</td><td>YZ → Y by reflexivity, then transitivity</td></tr>
+      <tr><td>Union (combine RHS)</td><td>X → Y, X → Z ⟹ X → YZ</td><td>X → XY and XY → YZ by augmentation, then transitivity</td></tr>
+      <tr><td>Pseudotransitivity</td><td>X → Y, WY → Z ⟹ WX → Z</td><td>WX → WY by augmentation, then transitivity</td></tr>
+      <tr><td>Composition</td><td>X → Y, Z → W ⟹ XZ → YW</td><td>XZ → YZ and YZ → YW, then transitivity</td></tr>
+      <tr><td>Adding to the LHS</td><td>X → Z ⟹ XY → Z</td><td>XY → X by reflexivity, then transitivity</td></tr>
+    </table>
+    <p>The three axioms are <strong>sound and complete</strong>: everything they derive is implied by F, and every FD implied by F can be derived with them. That is why the closure algorithm below, which only uses these rules, finds <em>all</em> consequences. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=84">L5B p.84</a></p>
+    <p>Intuition for pseudotransitivity: if A → B, then A is “at least as powerful” as B, so A can stand in for B on any left side. A → B and BC → D give AC → D. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=75">L5B p.75</a></p>
+
+    <div class="grid2">
+      <table style="margin:0">
+        <tr><th></th><th>Combine</th><th>Split</th></tr>
+        <tr><th>RHS</th><td class="ok">✓</td><td class="ok">✓</td></tr>
+        <tr><th>LHS</th><td class="ok">✓</td><td class="no">✗</td></tr>
+      </table>
+      <p style="margin:0">Combining on the LHS (X → Z, Y → Z ⟹ XY → Z) is just “adding to the LHS”: the proof only uses X → Z. The same fact is why every superset of a superkey is a superkey. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=72">L5B p.72</a></p>
+    </div>
+
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p><strong>You cannot split the left side.</strong> XY → Z gives neither X → Z nor Y → Z. Pincode + house number → house location, but neither part alone does. On an instance:</p>
+      <table class="rel" style="margin:.6rem 0">
+        <tr><th>X</th><th>Y</th><th>Z</th><th>W</th></tr>
+        <tr><td>1</td><td>2</td><td>3</td><td>10</td></tr>
+        <tr><td>1</td><td>2</td><td>3</td><td>11</td></tr>
+        <tr><td>1</td><td>3</td><td>4</td><td>12</td></tr>
+        <tr><td>2</td><td>3</td><td>5</td><td>13</td></tr>
+      </table>
+      <p>XY → Z is satisfied, X → Z fails (X = 1 gives 3 and 4), Y → Z fails (Y = 3 gives 4 and 5). This is exactly why an LHS attribute can only be dropped after a closure test (<a class="xref" href="#extraneous">extraneous attributes</a>). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=62">L5B p.62</a></p>
+      <p style="margin-bottom:0"><strong>FDs are one-way.</strong> A → B does not imply B → A, although both can hold in a particular schema (Aadhaar and PAN). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=81">L5B p.81</a></p>
+    </div>
+
+    <p>A → B and A → AB are different FDs, but each implies the other (union with A → A one way, decomposition the other). So {A → B} and {A → AB} are equivalent sets, the first example of the <a class="xref" href="#cover">equivalence</a> idea. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=53">L5D p.53</a></p>
+
+    <!-- ===================================================== -->
+    <h2 id="closure">Attribute closure X⁺</h2>
+    <div class="box yellow">
+      <p><strong>X⁺</strong> (closure of X under F) is the set of <strong>all</strong> attributes that X determines: X⁺ = { A | F ⊨ X → A }. Always X ⊆ X⁺. Some papers write X* for X⁺. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=90">L5B p.90</a></p>
+    </div>
+    <div class="box blue">
+      <span class="tag">Procedure</span>
+<pre style="margin:.4rem 0 .2rem;box-shadow:none">result := X
+repeat
+    for each FD  L → R  in F:
+        if L ⊆ result:  result := result ∪ R
+until result stops changing
+X⁺ := result</pre>
+      <p style="margin-bottom:0">Splitting right sides first is optional; you can add a whole RHS at once. The set only grows and R is finite, so it stops. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=120">L5B p.120</a></p>
+    </div>
+
+    <figure>
+      <svg viewBox="0 0 640 190" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#141414"/></marker></defs>
+        <rect x="30" y="88" width="430" height="86" rx="14" fill="#FBE04B" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/>
+        <text x="44" y="110" font-family="Space Mono, monospace" font-size="14" font-weight="700">A⁺ = {A, B, C}</text>
+        <circle cx="90" cy="140" r="24" fill="#F6A8D6" stroke="#141414" stroke-width="2"/>
+        <circle cx="245" cy="140" r="24" fill="#fff" stroke="#141414" stroke-width="2"/>
+        <circle cx="400" cy="140" r="24" fill="#fff" stroke="#141414" stroke-width="2"/>
+        <circle cx="245" cy="38" r="24" fill="#fff" stroke="#141414" stroke-width="2"/>
+        <text x="90" y="147" text-anchor="middle" font-size="20" font-weight="700">A</text>
+        <text x="245" y="147" text-anchor="middle" font-size="20" font-weight="700">B</text>
+        <text x="400" y="147" text-anchor="middle" font-size="20" font-weight="700">C</text>
+        <text x="245" y="45" text-anchor="middle" font-size="20" font-weight="700">D</text>
+        <line x1="114" y1="140" x2="219" y2="140" stroke="#141414" stroke-width="2" marker-end="url(#ar)"/>
+        <line x1="269" y1="140" x2="374" y2="140" stroke="#141414" stroke-width="2" marker-end="url(#ar)"/>
+        <line x1="245" y1="62" x2="245" y2="114" stroke="#141414" stroke-width="2" marker-end="url(#ar)"/>
+        <text x="490" y="60" font-family="Space Mono, monospace" font-size="12">B⁺ = {B, C}</text>
+        <text x="490" y="80" font-family="Space Mono, monospace" font-size="12">(BD)⁺ = {B, C, D}</text>
+        <text x="490" y="100" font-family="Space Mono, monospace" font-size="12">(AC)⁺ = {A, B, C}</text>
+      </svg>
+      <figcaption>F = {A → B, B → C, D → B}. With single-attribute left sides, X⁺ is everything reachable from X. D is unreachable because nothing points to it. A composite left side such as AB → C fires only once both A and B are in the set. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=93">L5B p.93</a></figcaption>
+    </figure>
+
+    <p><strong>Worked.</strong> R(A, B, C, D, E, F), F = {AB → C, BC → AD, D → E, CF → B}. Find (AB)⁺. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=103">L5B p.103</a></p>
+<pre>start        {A, B}
+AB → C       {A, B, C}
+BC → AD      {A, B, C, D}        (A already there)
+D  → E       {A, B, C, D, E}
+CF → B       never fires: F is never in the set
+(AB)⁺ = {A, B, C, D, E}</pre>
+
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p style="margin:0">“(AB)⁺ = {A, B, C}” is <strong>false</strong>: a closure is the set of <em>all</em> determined attributes. But “AB → ABC” is <strong>true</strong>: any subset of X⁺ is a valid right side. X⁺ is the largest one. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=105">L5B p.105</a></p>
+    </div>
+
+    <div class="box green">
+      <span class="tag">Shortcut</span>
+      <p style="margin:0"><strong>An attribute that appears on no right side can only be determined by a set that contains it.</strong> “Only B can determine B.” In the example above F is on no RHS, so no set without F ever reaches F: even (ABCDE)⁺ = ABCDE. This one line drives the whole <a class="xref" href="#find-ck">key-finding procedure</a>. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=106">L5B p.106</a></p>
+    </div>
+    <p>Two facts used for pruning later: closure is monotone (X ⊆ Y ⟹ X⁺ ⊆ Y⁺), and if Y ⊆ X⁺ then Y⁺ ⊆ X⁺ (anything inside X’s closure can reach no further than X).</p>
+
+    <!-- ===================================================== -->
+    <h2 id="keys" data-short="Superkeys & candidate keys">Superkeys and candidate keys through closure</h2>
+    <p>If an attribute set never repeats in any legal instance, the violation pattern for X → A can never occur, for any A. So a superkey determines everything. Conversely, if X → R, two tuples agreeing on X agree everywhere, so they are the same tuple. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=128">L5B p.128</a></p>
+    <div class="box yellow">
+      <p><strong>X is a superkey ⟺ X⁺ = R.</strong></p>
+      <p><strong>X is a candidate key ⟺ X⁺ = R and no proper subset Y ⊂ X has Y⁺ = R.</strong></p>
+      <p style="margin-bottom:0">For minimality it is enough to test the subsets that drop <em>one</em> attribute: if some smaller subset were a superkey, a drop-one subset containing it would be too. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=157">L5B p.157</a></p>
+    </div>
+    <ul>
+      <li><strong>X⁺ = R alone gives only “superkey”</strong>, never “candidate key”. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=14">L5C p.14</a></li>
+      <li><strong>“Key” in a question means candidate key.</strong> An option that is a superset of the key (GATE 2014: {E, F, H, K, L} when the key is {E, F, H}) is a superkey, not a key.</li>
+      <li><strong>The primary key cannot be computed.</strong> It is whichever candidate key the designer picks. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=144">L5B p.144</a></li>
+      <li><strong>Minimal ≠ minimum.</strong> Candidate keys can have different sizes (F and CD below).</li>
+    </ul>
+    <p>Definitions of superkey, candidate key and primary key as attribute sets are in <a class="xref" href="ch01.html#keys">chapter 1</a>. Here we compute them.</p>
+
+    <h3 id="find-ck">Finding all candidate keys</h3>
+    <div class="box blue">
+      <span class="tag">Procedure</span>
+      <ol style="margin:.3rem 0 0">
+        <li><strong>Core</strong> = attributes that appear on no right side (including attributes in no FD at all). Every candidate key, and every superkey, contains the core. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=41">L5C p.41</a></li>
+        <li>If core⁺ = R, the core is the <strong>only</strong> candidate key. Stop.</li>
+        <li>Otherwise add one attribute at a time to the core, then two at a time, and so on. A set is a CK if it closes to R and contains no CK already found.</li>
+        <li>Prune as you go:
+          <ul>
+            <li>Never extend a known CK (XY is a superkey, never a CK).</li>
+            <li>If X⁺ ≠ R, no subset of X⁺ is a superkey (E⁺ = ABCE ⟹ no combination of A, B, C, E works). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=57">L5C p.57</a></li>
+          </ul>
+        </li>
+      </ol>
+    </div>
+    <div class="box green">
+      <span class="tag">Shortcut</span>
+      <p style="margin:0"><strong>Swap trick.</strong> If K is a candidate key and some FD Y → A has A ∈ K, then (K − A) ∪ Y determines K, so it is a superkey. Check its minimality, and you often have the next candidate key. More generally: if Y⁺ contains a known key, Y is a superkey (not necessarily a CK). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=29">L5C p.29</a></p>
+    </div>
+
+    <p><strong>Worked 1 (core, then extend).</strong> R(A, B, C, D, E), F = {A → B, BC → E, ED → A}. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=43">L5C p.43</a></p>
+    <ul>
+      <li>RHS attributes: B, E, A. Core = <strong>CD</strong>. CD⁺ = CD, not enough.</li>
+      <li>ACD⁺: A → B, then BC → E: = ABCDE. <strong>ACD</strong> is a CK.</li>
+      <li>Swap A using ED → A: <strong>CDE</strong> (ED → A, A → B) closes to R; its drop-one subsets lack C or D or close to less. CK.</li>
+      <li>Swap E in CDE using BC → E: <strong>BCD</strong> (BC → E, ED → A) closes to R. CK.</li>
+      <li>Any larger set containing CD contains one of these. <strong>CKs: ACD, BCD, CDE.</strong></li>
+    </ul>
+
+    <p><strong>Worked 2 (no core).</strong> R(A, B, C, D, E, F), F = {A → BC, E → ABC, F → CD, CD → BEF}. Every attribute appears on some RHS, so start with single attributes. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=50">L5C p.50</a></p>
+    <ul>
+      <li>F⁺ = F C D, then CD → BEF, E → ABC: = R. <strong>F</strong> is a CK.</li>
+      <li>A⁺ = ABC, E⁺ = ABCE; B, C, D close to themselves. Since E⁺ = ABCE is not R, no set drawn only from A, B, C, E is a superkey. So any other key contains D (or F).</li>
+      <li>CD → BEF reaches F, so <strong>CD</strong> is a CK. Swap C using A → BC and E → ABC: <strong>AD</strong> and <strong>DE</strong> are CKs. BD⁺ = BD.</li>
+      <li>Any larger set either avoids D and F (so lies inside ABCE: not a superkey) or contains AD, CD, DE or F (BD plus any third attribute does). <strong>CKs: F, AD, CD, DE</strong>, of sizes 1 and 2.</li>
+    </ul>
+
+    <h3 id="count-sk">Counting superkeys once you have the candidate keys</h3>
+    <p>A superkey is any superset of some candidate key. With one CK of k attributes in an n-attribute relation there are 2<sup>n−k</sup> superkeys. With several, use inclusion–exclusion on the <em>unions</em> of the keys. R(A, B, C, G, H, I) with A → BCG, BC → GH, B → G, G → A, C → I has CKs A, B, G (each closes to R; everything else lies inside CHI, and (CHI)⁺ = CHI). So</p>
+    <p style="text-align:center"><span class="sym">#SK = 3·2⁵ − 3·2⁴ + 2³ = 56 &nbsp;&nbsp;=&nbsp;&nbsp; 2⁶ − 2³ (all subsets minus those avoiding A, B and G)</span> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=34">L5C p.34</a></p>
+    <p>The counting method itself (overlapping keys, three keys, the max-count formulas) is worked in <a class="xref" href="ch01.html#sk-from-ck">chapter 1</a>; here the only new step is getting the keys from F first.</p>
+    <p>The candidate keys found here decide which attributes are <em>prime</em>, which is the first thing every normal-form test in <a class="xref" href="ch03.html#prime">chapter 3</a> needs.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="inference" data-short="Does X → Y follow?">Does X → Y follow from F?</h2>
+    <p>An FD f is <strong>implied</strong> by F (inferred, derived, follows from: all the same) if every instance that satisfies F also satisfies f. Written <strong>F ⊨ f</strong> (also F ⊢ f; for FDs the two coincide because the axioms are complete), and F ⊭ f if not. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=29">L5D p.29</a></p>
+    <div class="box yellow">
+      <p style="margin:0"><strong>Membership test:</strong> &nbsp;F ⊨ X → Y &nbsp;⟺&nbsp; Y ⊆ X⁺, with X⁺ computed under F. One missing attribute and it does not follow.</p>
+    </div>
+    <p>Same F as before: {AB → C, BC → AD, D → E, CF → B}. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=18">L5D p.18</a></p>
+    <ul>
+      <li>Does AB → D follow? (AB)⁺ = ABCDE ∋ D. <strong>Yes.</strong> The axiom route works too but is slower: AB → C and AB → B give AB → BC (union); BC → D by decomposition of BC → AD; transitivity gives AB → D.</li>
+      <li>Does D → A follow? D⁺ = DE. <strong>No.</strong></li>
+    </ul>
+    <p>A <em>set</em> G follows from F only if <strong>every</strong> FD of G follows. With S1 = {AB → C, AE → D, D → B}, the set {ABC → D, D → B} does not follow even though D → B is literally in S1, because (ABC)⁺ = ABC. When the RHS overlaps the LHS (BC → CD), only the new attributes need checking. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=28">L5D p.28</a></p>
+
+    <!-- ===================================================== -->
+    <h2 id="fplus">F⁺: the closure of an FD set</h2>
+    <p><strong>F⁺ = { f | F ⊨ f }</strong>, every FD implied by F, trivial ones included. F ⊆ F⁺, and F⁺ is unique for a given F. You never list it in practice: “is f in F⁺?” is the membership test above. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=47">L5D p.47</a></p>
+    <p><strong>Counting |F⁺|.</strong> Both sides of an FD are nonempty. For a left side X, the possible right sides are the nonempty subsets of X⁺. So</p>
+    <p style="text-align:center"><span class="sym">|F⁺| = Σ over nonempty X ⊆ R of (2<sup>|X⁺|</sup> − 1)</span></p>
+    <p>R(A, B, C, D), F = {A → B, B → C}: <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=56">L5D p.56</a></p>
+    <table>
+      <tr><th>|X|</th><th>X and X⁺ (count 2<sup>|X⁺|</sup> − 1)</th><th>subtotal</th></tr>
+      <tr><td>1</td><td>A → ABC (7) · B → BC (3) · C (1) · D (1)</td><td>12</td></tr>
+      <tr><td>2</td><td>AB → ABC (7) · AC → ABC (7) · AD → ABCD (15) · BC (3) · BD → BCD (7) · CD (3)</td><td>42</td></tr>
+      <tr><td>3</td><td>ABC (7) · ABD → ABCD (15) · ACD → ABCD (15) · BCD (7)</td><td>44</td></tr>
+      <tr><td>4</td><td>ABCD (15)</td><td>15</td></tr>
+      <tr><th colspan="2" style="text-align:right">|F⁺|</th><th>113</th></tr>
+    </table>
+    <p>Sanity check: with F = ∅ only trivial FDs exist, and the sum is 3ⁿ − 2ⁿ (65 for n = 4). The common slip is a wrong closure of a set like AD or ACD: A brings B, and B brings C.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="cover">Covers and equivalence of FD sets</h2>
+    <div class="box yellow">
+      <p><strong>F covers G</strong> if every FD of G follows from F (G ⊆ F⁺, equivalently G⁺ ⊆ F⁺). Whatever G can derive, F can derive.</p>
+      <p style="margin:0"><strong>F ≡ G</strong> ⟺ F covers G and G covers F ⟺ F⁺ = G⁺. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=76">L5D p.76</a></p>
+    </div>
+    <div class="box blue">
+      <span class="tag">Procedure</span>
+      <p style="margin:0">To test “F covers G”: for each X → Y in G, compute X⁺ <strong>using F’s FDs</strong> and check Y ⊆ X⁺. Then swap roles for “G covers F”. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=81">L5D p.81</a></p>
+    </div>
+
+    <p>R(A, B, C) with F1 = {A → B, B → C}, F2 = {A → B, A → C}, F3 = {A → B, AB → C}: <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=85">L5D p.85</a></p>
+    <ul>
+      <li>F1 covers F2: in F1, A⁺ = ABC. F2 does not cover F1: in F2, B⁺ = B, so B → C is lost.</li>
+      <li>F2 covers F3: in F2, (AB)⁺ = ABC. F3 covers F2: in F3, A⁺ = ABC. So <strong>F2 ≡ F3</strong>, and both are strictly weaker than F1.</li>
+    </ul>
+    <figure>
+      <svg viewBox="0 0 560 170" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif">
+        <ellipse cx="280" cy="85" rx="265" ry="78" fill="#F6A8D6" stroke="#141414" stroke-width="2"/>
+        <ellipse cx="225" cy="92" rx="160" ry="52" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+        <text x="420" y="45" font-size="15" font-weight="700">F1⁺</text>
+        <text x="440" y="95" font-family="Space Mono, monospace" font-size="13">B → C</text>
+        <text x="440" y="113" font-family="Space Mono, monospace" font-size="11">(only here)</text>
+        <text x="225" y="78" text-anchor="middle" font-size="15" font-weight="700">F2⁺ = F3⁺</text>
+        <text x="225" y="104" text-anchor="middle" font-family="Space Mono, monospace" font-size="13">A → B, A → C, AB → C …</text>
+      </svg>
+      <figcaption>“Covers” is ⊇ on closures; “equivalent” is =. One-way covering means strict containment.</figcaption>
+    </figure>
+
+    <p><strong>Worked.</strong> F = {A → C, AC → D, E → AD, E → H}, G = {A → CD, E → AH}. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=82">L5D p.82</a></p>
+    <ul>
+      <li>F covers G: under F, A⁺ = ACD ⊇ CD and E⁺ = ACDEH ⊇ AH.</li>
+      <li>G covers F: under G, A⁺ = ACD ∋ C; (AC)⁺ = ACD ∋ D; E⁺ = ACDEH ⊇ AD, H.</li>
+      <li>So F ≡ G.</li>
+    </ul>
+    <div class="box green">
+      <span class="tag">Shortcut</span>
+      <p>Only the closures of left sides that occur in the other set are needed. Reuse them: (AB)⁺ ⊇ A⁺, so if A⁺ already contains C, AB → C follows.</p>
+      <p style="margin:0">If in both sets the same attribute sets are superkeys and every left side is one of them, the sets are equivalent at once. With F = {A → B, B → ACD, CD → B}, A, B and CD each close to ABCD. Any set whose left sides are only A, B and CD, and in which each of them still closes to ABCD, is equivalent to F. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=94">L5D p.94</a></p>
+    </div>
+    <p>Equivalence comes back in <a class="xref" href="ch04.html#dp-test">dependency preservation</a>: a decomposition preserves dependencies when the union of the projected FD sets is equivalent to F.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="minimal-cover" data-short="Minimal cover">Minimal cover (canonical cover)</h2>
+    <p>Closure expands F into F⁺, which is unique. A minimal cover goes the other way: shrink F as far as possible while staying equivalent. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=16">L5E p.16</a></p>
+    <div class="box yellow">
+      <p style="margin:0"><strong>F<sub>m</sub> is a minimal cover of F</strong> if F<sub>m</sub> ≡ F and F<sub>m</sub> is <strong>irreducible</strong>: removing any FD, or any attribute from any FD, breaks the equivalence. Minimal cover = canonical cover = irreducible set of FDs. It is <strong>not unique</strong>. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=20">L5E p.20</a></p>
+    </div>
+    <p>Pay(Employee, Grade, Salary) with F = {E → G, E → S, G → S}: E → S follows from E → G and G → S, so F ≡ {E → G, G → S}, and nothing more can go. In textbook (Navathe) form, F is minimal when (1) every RHS is a single attribute, (2) no X → A can be replaced by Y → A with Y ⊂ X, and (3) no FD can be removed. Condition 2 is about extraneous attributes, condition 3 about redundant FDs. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=24">L5E p.24</a> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=87">L5E p.87</a></p>
+
+    <h3 id="extraneous">Extraneous attribute on a left side</h3>
+    <div class="box yellow">
+      <p style="margin:0">In <strong>XA → Y</strong> (A a single attribute), A is extraneous ⟺ <strong>Y ⊆ X⁺, with X⁺ computed in the original F</strong> (the set that still contains XA → Y). Then XA → Y may be replaced by X → Y. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=44">L5E p.44</a></p>
+    </div>
+    <p>F = {AB → C, A → B}. Is B extraneous in AB → C? In F, A⁺ = ABC ∋ C: <strong>yes</strong>, and F ≡ {A → C, A → B}. Is A extraneous? B⁺ = B: no. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=33">L5E p.33</a></p>
+
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p><strong>The very common mistake:</strong> deleting B first (turning AB → C into A → C) and then checking whether A → C holds in the modified set. It always does, because you just put it there. Take F = {AB → C} alone. The correct test computes A⁺ in F: A⁺ = A, so B is <strong>not</strong> extraneous. The mistaken test would say it is. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=41">L5E p.41</a></p>
+      <p style="margin:0">Why the rule is right: X → Y is <em>stronger</em> than XA → Y. Swapping one for the other keeps the set equivalent only if F already implied X → Y.</p>
+    </div>
+
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p style="margin:0"><strong>Two extraneous attributes do not mean both can go.</strong> In F = {P → QR, Q → R, P → Q, PQ → R}, P is extraneous in PQ → R (Q⁺ ∋ R) and so is Q (P⁺ ∋ R). Remove one, then re-test against the new set. Removing both would leave “∅ → R”. In F = {AC → G, ACD → B, BC → D, CG → B, CG → D, CE → A, CE → G, D → E, D → G}, both A ((CD)⁺ = ABCDEG) and D ((AC)⁺ = ABCDEG) are extraneous in ACD → B: you get AC → B <em>or</em> CD → B, not C → B. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=45">L5E p.45</a> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=58">L5E p.58</a></p>
+    </div>
+    <p>This test does not need single-attribute right sides. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=89">L5E p.89</a></p>
+
+    <h3 id="redundant">Redundant FD</h3>
+    <div class="box yellow">
+      <p style="margin:0"><strong>X → A</strong> (single attribute A) is redundant ⟺ <strong>A ∈ X⁺, with X⁺ computed in F − {X → A}</strong>. Cover the FD up, compute, and if it is redundant delete it for good: later tests use the reduced set. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=66">L5E p.66</a></p>
+    </div>
+    <p>Split right sides before this step. In A → BC, B might be derivable from the other FDs while C is not; you would miss that unless the two parts are tested separately. Korth calls such a B an <strong>extraneous attribute on the right side</strong>: in {A → C, AB → CD}, C is extraneous in AB → CD, because the set is equivalent to {A → C, AB → D}. In split form that is just “AB → C is redundant”, so the two vocabularies describe the same step. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=140">L5E p.140</a> (Note the contrast with the extraneous test: computing X⁺ in all of F would trivially contain A.)</p>
+
+    <h3 id="mc-procedure">The procedure</h3>
+    <div class="box blue">
+      <span class="tag">Procedure</span>
+      <ol style="margin:.3rem 0">
+        <li><strong>Split</strong> every right side into single attributes.</li>
+        <li><strong>Reduce left sides:</strong> for each FD with two or more LHS attributes, drop extraneous attributes one at a time, each test in the current set.</li>
+        <li><strong>Remove redundant FDs</strong> one at a time, each test in the current set minus that FD.</li>
+        <li>(Optional, Korth’s presentation) combine FDs with the same left side.</li>
+      </ol>
+      <p style="margin:0">Stop only when no attribute and no FD can be deleted. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=81">L5E p.81</a> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=85">L5E p.85</a></p>
+    </div>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p style="margin:0"><strong>Order.</strong> Doing step 2 before step 3 means one pass is enough, because deleting FDs only shrinks closures and cannot create new extraneous attributes. Steps 2 and 3 can be done in another order, or mixed, only if you keep repeating until nothing changes. Shrinking a left side makes the FD stronger and can make <em>another</em> FD redundant. F = {A → C, AC → D, D → C}: no FD is redundant at first; then C is extraneous in AC → D (A⁺ = ACD), giving A → D; <em>now</em> A → C is redundant (A → D → C). Minimal cover: {A → D, D → C}.</p>
+    </div>
+
+    <p><strong>Worked.</strong> R(w, x, y, z), F = {x → w, wz → xy, y → wxz}. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=88">L5E p.88</a></p>
+    <ul>
+      <li>Left sides: only wz → xy has two attributes. w⁺ = w, z⁺ = z, so neither is extraneous.</li>
+      <li>Split: x → w, wz → x, wz → y, y → w, y → x, y → z. Now test each against the rest:</li>
+    </ul>
+    <table>
+      <tr><th>FD</th><th>closure without it (current set)</th><th>verdict</th></tr>
+      <tr><td>x → w</td><td>x⁺ = x</td><td>keep</td></tr>
+      <tr><td>wz → x</td><td>(wz)⁺ = wzyx (wz → y, y → x)</td><td class="no">redundant, delete</td></tr>
+      <tr><td>wz → y</td><td>(wz)⁺ = wz</td><td>keep</td></tr>
+      <tr><td>y → w</td><td>y⁺ = yxzw (y → x, x → w)</td><td class="no">redundant, delete</td></tr>
+      <tr><td>y → x</td><td>y⁺ = yz</td><td>keep</td></tr>
+      <tr><td>y → z</td><td>y⁺ = yxw</td><td>keep</td></tr>
+    </table>
+    <p>Minimal cover: <strong>{x → w, wz → y, y → x, y → z}</strong>, or in combined form {x → w, wz → y, y → xz}. Testing y → x first instead makes <em>it</em> redundant (y → w, y → z, then wz → x), and the pass ends at {x → w, wz → x, wz → y, y → w, y → z}: also irreducible, but with five FDs.</p>
+
+    <h3 id="not-unique">Not unique, and not “minimum”</h3>
+    <p>F = {A → BC, B → AC, C → AB}. All left sides are single, so only redundancy matters. Split into A → B, A → C, B → A, B → C, C → A, C → B. Every one of them is redundant on its own (each attribute determines everything), so the result depends on the order you test them. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=97">L5E p.97</a></p>
+    <ul>
+      <li>Delete A → B (A → C → B), then B → A (B → C → A): <strong>{A → C, B → C, C → A, C → B}</strong>, 4 FDs.</li>
+      <li>Delete A → C, B → A, C → B: <strong>{A → B, B → C, C → A}</strong>, 3 FDs.</li>
+      <li>Delete A → C, then C → A: <strong>{A → B, B → A, B → C, C → B}</strong>, 4 FDs.</li>
+      <li>The other cycle {A → C, C → B, B → A} is a fourth.</li>
+    </ul>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p style="margin:0">Minimal means <strong>irreducible</strong>, not <em>minimum</em>. Different minimal covers of one F can have different numbers of FDs, and {A → B, A → C} and {A → BC} are both minimal covers of the same set (split vs combined form). So “how many FDs are in the minimal cover?” has no answer unless the question fixes a convention or an extra criterion (fewest FDs, or fewest total attributes). If it is asked anyway, check whether other covers or the combined form would change the count. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=111">L5E p.111</a> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=126">L5E p.126</a></p>
+    </div>
+    <p>The minimal cover is the input to the 3NF synthesis algorithm (one relation per FD group). Since the cover is not unique, the 3NF decomposition you get is not unique either. See <a class="xref" href="ch04.html#threenf-synthesis">3NF synthesis</a>.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="one-tool" data-short="One tool, five uses">One tool, five uses: where to compute the closure</h2>
+    <p>Every procedure in this chapter is a single X⁺ computation. What changes is the FD set you compute it in, and mixing those up is the source of most mistakes.</p>
+    <table>
+      <tr><th>Question</th><th>Compute</th><th>in which FD set</th><th>answer is yes if</th></tr>
+      <tr><td>Is X a superkey?</td><td>X⁺</td><td>F</td><td>X⁺ = R</td></tr>
+      <tr><td>Does X → Y follow?</td><td>X⁺</td><td>F</td><td>Y ⊆ X⁺</td></tr>
+      <tr><td>Does F cover G?</td><td>X⁺ for each X → Y in G</td><td>F (the coverer)</td><td>Y ⊆ X⁺ every time</td></tr>
+      <tr><td>Is A extraneous in XA → Y?</td><td>X⁺</td><td>the current F, <strong>with</strong> XA → Y</td><td>Y ⊆ X⁺</td></tr>
+      <tr><td>Is X → A redundant?</td><td>X⁺</td><td>the current F <strong>minus</strong> X → A</td><td>A ∈ X⁺</td></tr>
+    </table>
+
+    <div class="pager">
+      <a href="ch01.html"><small>← Previous</small>Relational model, keys &amp; integrity</a>
+      <a href="ch02-q.html"><small>Practice →</small>Questions for this chapter</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>

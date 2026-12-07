@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ER model: practice · DBMS & Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch10" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <a href="ch10.html">10 · ER model</a> / <span>Practice</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch10.html">← Chapter</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 10 · Practice</span>
+    <h1>ER model: <span class="hl">questions.</span></h1>
+    <p class="lede">The main set covers every move this chapter's GATE questions need: reading the four notations, bounding an instance, keys of relationship and weak entity sets, and minimum-table counting. Extra practice adds the remaining lecture examples.</p>
+    <p>Diagram shorthand used in the questions: <code>══</code> is a double line (total participation), <code>──</code> a single line (partial), <code>──▶ E</code> an arrowhead touching entity E, and <code>E ──▶◇</code> an arrow from E into the diamond. <code>[[W]]</code> is a weak entity set, <code>◇◇</code> an identifying relationship. Unless a question says otherwise, minimum-table questions follow the <a class="xref" href="ch10.html#min-tables">GATE convention</a>: a foreign key may be NULL.</p>
+
+    <section id="main">
+    <h2 id="main-set">Main set</h2>
+
+    <!-- 1 -->
+    <div class="q" id="ch10-q01" data-title="Which drawings mean 'each E1 has at most one E2'">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=130">M7 L1–2 p.130</a></div>
+      <p>Which of the following ER drawings say "each entity of E1 is related to <strong>at most one</strong> entity of E2"?</p>
+      <ol class="opts">
+        <li><code>E1 —m— R —1— E2</code> (Chen labels)</li>
+        <li><code>E1 ── R ──▶ E2</code> (arrowhead touching the E2 box)</li>
+        <li><code>E1 ──▶◇R ── E2</code> (arrow from E1 into the diamond)</li>
+        <li><code>E1 —1— R —m— E2</code></li>
+        <li><code>E1 —(0,1)— R —(0,*)— E2</code></li>
+        <li><code>E1 —(0,*)— R —(0,1)— E2</code></li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, C, E</p>
+        <ul>
+          <li><strong>A ✓</strong> Chen labels are read across: the 1 beside E2 is how many E2s one E1 may have.</li>
+          <li><strong>B ✓</strong> Korth: the box the arrow touches is the "one" side.</li>
+          <li><strong>C ✓</strong> Ramakrishnan key constraint: E1 is in at most one relationship of R. Same fact as B, with the arrow drawn at the other end.</li>
+          <li><strong>D ✗</strong> Read across, the "m" beside E2 says one E1 can have many E2s. Here each E2 has at most one E1.</li>
+          <li><strong>E ✓</strong> (min,max) is read near: (0,1) beside E1 means each E1 takes part in at most one relationship.</li>
+          <li><strong>F ✗</strong> Here (0,1) is beside E2, so each E2 has at most one E1. This is the trap where the "1" swaps ends.</li>
+        </ul>
+        <p>See <a class="xref" href="ch10.html#notations">the four notations</a>.</p>
+      </details>
+    </div>
+
+    <!-- 2 -->
+    <div class="q" id="ch10-q02" data-title="Student — enroll ══▶ Course statements">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=142">M7 L1–2 p.142</a></div>
+      <p>Diagram: <code>Student ── enroll ══▶ Course</code> (single line from Student, double line to Course, arrowhead at Course). Which statements are true?</p>
+      <ol class="opts">
+        <li>Each course has at least one student.</li>
+        <li>Every student has taken at least one course.</li>
+        <li>A student can take 3 courses.</li>
+        <li>A course can have 3 students.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, D</p>
+        <p>The arrow at Course gives each student at most one course: many-to-one from Student to Course (Student m, Course 1). The double line on Course's side means Course participates totally. The single line on Student's side means partial.</p>
+        <ul>
+          <li><strong>A ✓</strong> Course is total, so every course appears in some enrolment.</li>
+          <li><strong>B ✗</strong> Student is partial, so a student may have no course.</li>
+          <li><strong>C ✗</strong> A student has at most one course.</li>
+          <li><strong>D ✓</strong> Nothing limits students per course (one-to-many from Course).</li>
+        </ul>
+        <p>See <a class="xref" href="ch10.html#participation">participation</a>.</p>
+      </details>
+    </div>
+
+    <!-- 3 -->
+    <div class="q" id="ch10-q03" data-title="E1 ══ R ──▶ E2: exactly / at most / at least one">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=145">M7 L1–2 p.145</a></div>
+      <p>Diagram: <code>E1 ══ R ──▶ E2</code> (double line from E1, arrowhead at E2). Which statements are true?</p>
+      <ol class="opts">
+        <li>Every entity of E1 is associated with exactly one entity of E2.</li>
+        <li>Every entity of E1 is associated with at most one entity of E2.</li>
+        <li>Every entity of E1 is associated with at least one entity of E2.</li>
+        <li>Every entity of E2 is associated with at least one entity of E1.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, C</p>
+        <p>The arrow gives each E1 at most one E2 (many-to-one from E1). The double line makes E1 total, so each E1 has at least one E2. Together that is exactly one: R is a total function E1 → E2.</p>
+        <ul>
+          <li><strong>A ✓</strong> At most one + at least one.</li>
+          <li><strong>B ✓, C ✓</strong> Both follow from A. If the same options came as a single-answer MCQ, pick A, the strongest complete statement.</li>
+          <li><strong>D ✗</strong> E2 has a single line (partial). Instance a1, a2 → b1, a3 → b3, a4 → b4 leaves b2 unused.</li>
+        </ul>
+        <p>See <a class="xref" href="ch10.html#participation">at most + at least = exactly</a>.</p>
+      </details>
+    </div>
+
+    <!-- 4 -->
+    <div class="q" id="ch10-q04" data-title="E1 ══ R ══▶ E2: compare |E1| and |E2|">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=149">M7 L1–2 p.149</a></div>
+      <p>Diagram: <code>E1 ══ R ══▶ E2</code> (double lines on both edges, arrowhead at E2). Which is necessarily correct?</p>
+      <ol class="opts">
+        <li>|E1| ≥ |E2|</li><li>|E1| &gt; |E2|</li><li>|E1| &lt; |E2|</li><li>|E1| = |E2|</li><li>|E1| ≤ |E2|</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <p>The arrow plus E1 total gives a total function f : E1 → E2. E2 total means every E2 is the image of some E1, so f is onto, which forces |E1| ≥ |E2|.</p>
+        <p>Neither strict inequality nor equality is forced. a1, a2 → b1, a3 → b2, a4 → b3, a5 → b4 is legal with 5 &gt; 4, which kills C, D and E. A perfect matching a1→b1 … a4→b4 is legal with 4 = 4, which kills B. See <a class="xref" href="ch10.html#instance-bounds">instance bounds</a>.</p>
+      </details>
+    </div>
+
+    <!-- 5 -->
+    <div class="q" id="ch10-q05" data-title="GATE 2018: many-to-one, both total, |E1| > |E2|">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2018</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=249">M7 L3 p.249</a></div>
+      <p>R is a many-to-one relationship from entity set E1 to entity set E2. E1 and E2 participate totally in R, and the cardinality of E1 is greater than the cardinality of E2. Which one of the following is true about R?</p>
+      <ol class="opts">
+        <li>Every entity in E1 is associated with exactly one entity in E2.</li>
+        <li>Some entity in E1 is associated with more than one entity in E2.</li>
+        <li>Every entity in E2 is associated with exactly one entity in E1.</li>
+        <li>Every entity in E2 is associated with at most one entity in E1.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <ul>
+          <li><strong>A ✓</strong> Many-to-one from E1 gives at most one, E1 total gives at least one, so exactly one.</li>
+          <li><strong>B ✗</strong> Contradicts "at most one".</li>
+          <li><strong>C ✗, D ✗</strong> Each of the |E1| entities maps to one of the |E2| &lt; |E1| entities, so by pigeonhole some E2 receives at least two E1s.</li>
+        </ul>
+      </details>
+    </div>
+
+    <!-- 6 -->
+    <div class="q" id="ch10-q06" data-title="customer 0..* borrower 1..1 loan">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=183">M7 L1–2 p.183</a></div>
+      <p>Diagram: <code>customer —0..*— borrower(access_date) —1..1— loan</code>, with keys cust_id and loan_id. Which statements are true?</p>
+      <ol class="opts">
+        <li>Each loan is owned by exactly one customer.</li>
+        <li>A customer can have several loans.</li>
+        <li>borrower is one-to-many from customer to loan.</li>
+        <li>The primary key of borrower is (cust_id, loan_id).</li>
+        <li>customer participates totally in borrower.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, C</p>
+        <p>(min,max) pairs describe the entity beside them. 1..1 beside loan: each loan is in exactly one borrower relationship. 0..* beside customer: a customer is in any number, possibly none.</p>
+        <ul>
+          <li><strong>A ✓, B ✓</strong> Read straight off the two pairs.</li>
+          <li><strong>C ✓</strong> One customer, many loans. Read from loan to customer, the same relationship is many-to-one.</li>
+          <li><strong>D ✗</strong> loan_id never repeats in borrower, so loan_id alone is the key (the many side's key). (cust_id, loan_id) is only a superkey.</li>
+          <li><strong>E ✗</strong> Lower bound 0 means partial. Loan is the total side.</li>
+        </ul>
+        <p>See <a class="xref" href="ch10.html#notations">trap 1</a> and <a class="xref" href="ch10.html#rel-keys">keys of relationship sets</a>.</p>
+      </details>
+    </div>
+
+    <!-- 7 -->
+    <div class="q" id="ch10-q07" data-title="A▶R—B▶S—C: which relationship sets are possible">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=75">M7 L3 p.75</a></div>
+      <p>Diagram: <code>A(a, d) ──▶◇R ── B(b, e) ──▶◇S ── C(c, f)</code>. The arrows run from A into R and from B into S, and all lines are single. The only entities are a1, a2 in A; b1, b2 in B; c1, c2 in C. T = {(e1,f1)} means a relationship between e1 and f1 exists in T. Which relationship sets are possible?</p>
+      <ol class="opts">
+        <li>R = {}; S = {(b2,c1), (b2,c2)}</li>
+        <li>R = {}; S = {(b1,c2), (b2,c2)}</li>
+        <li>R = {(a2,b2)}; S = {(b2,c1), (b2,c2)}</li>
+        <li>R = {(a1,b2), (a2,b1), (a2,b2)}; S = {}</li>
+        <li>None of the above</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>An arrow from an entity into a diamond means that entity is in at most one relationship. So each A has ≤ 1 B (R many-to-one A→B), and each B has ≤ 1 C (S many-to-one B→C). All participation is partial, so empty sets are fine.</p>
+        <ul>
+          <li><strong>A ✗</strong> b2 appears twice in S.</li>
+          <li><strong>B ✓</strong> R empty is allowed. In S, b1 and b2 each appear once. c2 having two Bs is allowed.</li>
+          <li><strong>C ✗</strong> Same S as A.</li>
+          <li><strong>D ✗</strong> a2 appears twice in R.</li>
+        </ul>
+        <p>See <a class="xref" href="ch10.html#instance-bounds">checking an instance</a>.</p>
+      </details>
+    </div>
+
+    <!-- 8 -->
+    <div class="q" id="ch10-q08" data-title="A▶R—B—S══C: which relationship sets are possible">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=84">M7 L3 p.84</a></div>
+      <p>Same entities as <a class="xref" href="#ch10-q07">the A▶R—B▶S—C question</a>, new diagram: <code>A ──▶◇R ── B ── S ══ C</code>. The arrow still runs from A into R. S has no arrow, and C's line to S is double. Which relationship sets are possible?</p>
+      <ol class="opts">
+        <li>R = {}; S = {}</li>
+        <li>R = {(a1,b1)}; S = {(b2,c2)}</li>
+        <li>R = {(a1,b1), (a1,b2)}; S = {(b1,c1), (b2,c2)}</li>
+        <li>R = {(a1,b2)}; S = {(b1,c2), (b2,c1), (b1,c1)}</li>
+        <li>None of the above</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <p>R is still many-to-one from A. S is M:N, but C is total, so both c1 and c2 must appear in S.</p>
+        <ul>
+          <li><strong>A ✗</strong> c1 and c2 are missing from S.</li>
+          <li><strong>B ✗</strong> c1 is missing.</li>
+          <li><strong>C ✗</strong> a1 has two Bs.</li>
+          <li><strong>D ✓</strong> R has a1 once. S is M:N (b1 with two Cs is fine) and contains both c1 and c2.</li>
+        </ul>
+      </details>
+    </div>
+
+    <!-- 9 -->
+    <div class="q" id="ch10-q09" data-title="Chain of total M:1 relationships: |C| = 3, |A| = ?">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=79">M7 L3 p.79</a></div>
+      <p>Diagram: <code>A ═m═ R ═1═▶ B ═m═ S ═1═▶ C</code>. Every line is double, and the arrows point at B and at C. If |C| = 3, what is the minimum possible value of |A|?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 3 (any |A| ≥ 3 is possible)</p>
+        <p>S: each B has at most one C, and every C is related (C total). Distinct Cs need distinct Bs, so |B| ≥ |C| = 3.</p>
+        <p>R: each A has at most one B, and every B is related (B total in R), so |A| ≥ |B| ≥ 3.</p>
+        <p>3 is reached by a1–b1–c1, a2–b2–c2, a3–b3–c3. Adding a4–b4–c3 shows A can be larger. Both conditions are needed at each step: without the target's total participation, "many-to-one" gives no lower bound. See <a class="xref" href="ch10.html#instance-bounds">instance bounds</a>.</p>
+      </details>
+    </div>
+
+    <!-- 10 -->
+    <div class="q" id="ch10-q10" data-title="Cities In Provinces: what is necessarily true">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=48">M7 L3 p.48</a></div>
+      <p>Diagram: weak entity set <code>[[Cities]]</code>(<u style="text-decoration-style:dashed">name</u>, mayor) ══▶ identifying relationship <code>◇◇In</code> ── <code>Provinces</code>(<u>name</u>, premier). Which of the following is necessarily true?</p>
+      <ol class="opts">
+        <li>No two provinces can have premiers with the same name.</li>
+        <li>No two cities can have mayors with the same name.</li>
+        <li>No two cities can have the same name.</li>
+        <li>No person can be the mayor of cities in two different provinces.</li>
+        <li>None of the above.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: E</p>
+        <p>The only constraints are: province name is unique among provinces; (city name, province name) is unique among cities; and each city is in exactly one province. Premier and mayor are plain attributes.</p>
+        <p>Counter-instance. Province P1 has cities (c1, mayor m1), (c2, m1), (c4, m4). Province P2 has (c1, m1), (c2, m3), (c3, m3). Both provinces can have premier Q.</p>
+        <ul>
+          <li><strong>A ✗</strong> Premier names repeat (Q, Q).</li>
+          <li><strong>B ✗</strong> m1 is mayor of c1 and c2 in P1.</li>
+          <li><strong>C ✗</strong> c1 exists in both P1 and P2. City name is only a discriminator.</li>
+          <li><strong>D ✗</strong> m1 is a mayor in both P1 and P2.</li>
+        </ul>
+        <p>See <a class="xref" href="ch10.html#weak">weak entity sets</a>.</p>
+      </details>
+    </div>
+
+    <!-- 11 -->
+    <div class="q" id="ch10-q11" data-title="Cities In Provinces: translation to relations">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=173">M7 L3 p.173</a></div>
+      <p>Same Cities–In–Provinces diagram. Convert it to relations, renaming the two "name" attributes sensibly. In the options, underlined = primary key, <strong>bold</strong> = foreign key. Which is the most reasonable translation?</p>
+      <ol class="opts">
+        <li>Cities(<u>name</u>, mayor), Provinces(<u>name</u>, premier)</li>
+        <li>Cities(<u><strong>cname</strong></u>, <u><strong>pname</strong></u>, mayor), Provinces(<u>pname</u>, premier)</li>
+        <li>Cities(<u>cname</u>, <u><strong>pname</strong></u>, mayor), Provinces(<u>pname</u>, premier)</li>
+        <li>Cities(<u>cname</u>, <strong>pname</strong>, mayor), In(<u>cname</u>, pname), Provinces(name, premier)</li>
+        <li>None of the above</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <ul>
+          <li><strong>A ✗</strong> City name alone is not a key of a weak entity set, and the link to the province is lost.</li>
+          <li><strong>B ✗</strong> cname is not a foreign key. Only pname references Provinces.</li>
+          <li><strong>C ✓</strong> Weak table = discriminator + owner key: PK (cname, pname), with pname an FK to Provinces.</li>
+          <li><strong>D ✗</strong> The identifying relationship needs no table, pname must be part of the Cities key, and Provinces has no key.</li>
+        </ul>
+        <p>See <a class="xref" href="ch10.html#map-weak">mapping weak entity sets</a>.</p>
+      </details>
+    </div>
+
+    <!-- 12 -->
+    <div class="q" id="ch10-q12" data-title="GATE 2020: supporting relationship of a weak entity set">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2020</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=250">M7 L3 p.250</a></div>
+      <p>Which one of the following is used to represent the supporting many-one relationships of a weak entity set in an entity-relationship diagram?</p>
+      <ol class="opts">
+        <li>Diamonds with double/bold border</li>
+        <li>Rectangles with double/bold border</li>
+        <li>Ovals with double/bold border</li>
+        <li>Ovals that contain underlined identifiers</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <p>The supporting (identifying) relationship is a double diamond. B is the weak entity set itself, C is a multivalued attribute, and D is a key attribute.</p>
+      </details>
+    </div>
+
+    <!-- 13 -->
+    <div class="q" id="ch10-q13" data-title="GATE 2012: ER vs relational, which is INCORRECT">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2012</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=246">M7 L3 p.246</a></div>
+      <p>Given the basic ER and relational models, which of the following is INCORRECT?</p>
+      <ol class="opts">
+        <li>An attribute of an entity can have more than one value.</li>
+        <li>An attribute of an entity can be composite.</li>
+        <li>In a row of a relational table, an attribute can have more than one value.</li>
+        <li>In a row of a relational table, an attribute can have exactly one value or a NULL value.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>A is true (multivalued attributes) and B is true (composite attributes), both in ER. Relational cells are atomic, so C is false and D is true. This gap is why a multivalued attribute gets its own table. See <a class="xref" href="ch10.html#where">what each model has</a>.</p>
+      </details>
+    </div>
+
+    <!-- 14 -->
+    <div class="q" id="ch10-q14" data-title="GATE IT 2005: where the rent attribute goes">
+      <div class="meta"><span class="t">MCQ</span><span>GATE IT 2005</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=118">M7 L3 p.118</a></div>
+      <p>Entities "hotel room" and "person" have a many-to-many relationship "lodging". To store information about the rent payment to be made by person(s) occupying different hotel rooms, the information should appear as an attribute of</p>
+      <ol class="opts"><li>Person</li><li>Hotel Room</li><li>Lodging</li><li>None of these</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>The payment is made by a particular person for a particular room, so it depends on the (room, person) pair. That makes it a descriptive attribute of the M:N relationship, stored in the Lodging table keyed by (room, person).</p>
+        <p>Variation: if the rent is fixed per room whoever stays, it depends on the room alone and becomes an attribute of Hotel Room (B). See <a class="xref" href="ch10.html#rel-attrs">descriptive attributes</a>.</p>
+      </details>
+    </div>
+
+    <!-- 15 -->
+    <div class="q" id="ch10-q15" data-title="Counting columns: composite, derived, multivalued">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=160">M7 L3 p.160</a></div>
+      <p>Entity set E has attributes A, B, C (all three underlined), a simple attribute S, a derived attribute D, a composite attribute F with components G and M, where G is itself composite with components H and I, and a multivalued attribute P. E is converted to relations with the minimum number of tables. What is the <strong>total number of columns summed over all the tables</strong>? (A column that appears in two tables counts twice.)</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 11</p>
+        <pre>E   (A, B, C, S, H, I, M)    PK (A,B,C)       7   (D derived; F, G composite heads: dropped)
+E_P (A, B, C, P)             PK (A,B,C,P)     4   (A,B,C) FK → E</pre>
+        <p>7 + 4 = 11. If the question asked for <em>distinct</em> attribute names, the answer would be 8: A, B, C, S, H, I, M, P. See <a class="xref" href="ch10.html#map-entities">mapping attributes</a>.</p>
+      </details>
+    </div>
+
+    <!-- 16 -->
+    <div class="q" id="ch10-q16" data-title="GATE 2005: one 1:M and one M:N between E1, E2">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2005</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=243">M7 L3 p.243</a></div>
+      <p>E1 and E2 are entities with simple single-valued attributes. R1 and R2 are two relationships between E1 and E2: R1 is one-to-many and R2 is many-to-many. Neither has attributes of its own. The minimum number of tables required to represent this situation in the relational model is</p>
+      <ol class="opts"><li>2</li><li>3</li><li>4</li><li>5</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>E1 and E2 give two tables. R1 (1:M) folds into the many side's table as an FK. R2 (M:N) always needs its own table (PK(E1), PK(E2)). Total 3.</p>
+        <p>Participation is not given, and the GATE convention allows a NULL FK. Under the strict "no NULLs" rule, R1 would also stay separate if its many side were partial, giving 4. See <a class="xref" href="ch10.html#min-tables">minimum tables</a>.</p>
+      </details>
+    </div>
+
+    <!-- 17 -->
+    <div class="q" id="ch10-q17" data-title="GATE 2008 Q82: M, N, P, R1, R2 minimum tables">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2008</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=244">M7 L3 p.244</a></div>
+      <p>ER diagram: <code>M(<u>M1</u>, M2, M3) ══ ◇R1 ──▶ P(<u>P1</u>, P2) ◀── ◇◇R2 ══ [[N]](<u>N1</u>, N2)</code>. M is total in R1, and R1 points at P. N is a weak entity set with identifying relationship R2 to P and total participation. The minimum number of tables needed to represent M, N, P, R1, R2 is</p>
+      <ol class="opts"><li>2</li><li>3</li><li>4</li><li>5</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <ul>
+          <li>R1 is many-to-one from M to P, and M is total, so R1 folds into M with no NULLs: <code>M(M1, M2, M3, P1)</code>.</li>
+          <li>P is partial in R1, so it keeps its own table <code>P(P1, P2)</code>. Folding it into M would lose Ps with no M.</li>
+          <li>The weak entity set N and its identifying relationship R2 form one table: <code>N(P1, N1, N2)</code>, PK (P1, N1).</li>
+        </ul>
+        <p>3 tables. The strict no-NULL rule gives the same answer here, because both merges are on total sides.</p>
+      </details>
+    </div>
+
+    <!-- 18 -->
+    <div class="q" id="ch10-q18" data-title="GATE 2008 Q83: attribute set of one table">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2008</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=245">M7 L3 p.245</a></div>
+      <p>For the diagram of <a class="xref" href="#ch10-q17">GATE 2008 Q82</a>, which of the following is a correct attribute set for one of the tables in the minimum-table design?</p>
+      <ol class="opts"><li>{M1, M2, M3, P1}</li><li>{M1, P1, N1, N2}</li><li>{M1, P1, N1}</li><li>{M1, P1}</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <p>A is M with R1 folded in. B and C link M to N, and no relationship connects them. D is a stand-alone R1 table, which the minimum design merges away.</p>
+      </details>
+    </div>
+
+    <!-- 19 -->
+    <div class="q" id="ch10-q19" data-title="GATE 2015: E1–E2 m:n, E1–E3 1:n, min relations in 3NF">
+      <div class="meta"><span class="t">NAT</span><span>GATE CSE 2015</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=247">M7 L3 p.247</a></div>
+      <p>Entity sets E1 and E2 are connected by an m:n relationship R12. E1 and E3 are connected by a 1:n relationship R13 (1 on the side of E1, n on the side of E3). E1 has single-valued attributes a11 (key) and a12, E2 has a21 (key) and a22, and E3 has a31 (key) and a32. The relationships have no attributes. If a relational model is derived from this ER model, what is the minimum number of relations that would be generated if all relations are in 3NF?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 4</p>
+        <pre>E1(a11, a12)   E2(a21, a22)   E3(a31, a32, a11)   R12(a11, a21)</pre>
+        <p>R13 folds into the n side, E3, with a11 as an FK. R12 (m:n) needs its own table, since merging it breaks 2NF. In every table each non-trivial FD has the table's key on its left (E3 has a31 → a32 and a31 → a11), so all are in 3NF.</p>
+        <p>Participation is not given, so the default convention applies: E3's FK a11 may be NULL. Under the strict no-NULL rule, R13 would keep its own table if E3 were partial, giving 5. See <a class="xref" href="ch10.html#min-tables">minimum tables</a>.</p>
+      </details>
+    </div>
+
+    <!-- 20 -->
+    <div class="q" id="ch10-q20" data-title="GATE 2017: when can R's table merge into A's">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2017</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=248">M7 L3 p.248</a></div>
+      <p>An ER model consists of entity types A and B connected by a relationship R that has no attribute of its own. Under which one of the following conditions can the relational table for R be merged with that of A?</p>
+      <p><em>Take "can be merged" to mean merged with no NULLs in the merged table. The options contrast total with partial participation, so this is the reading the question intends.</em></p>
+      <ol class="opts">
+        <li>R is one-to-many and the participation of A in R is total.</li>
+        <li>R is one-to-many and the participation of A in R is partial.</li>
+        <li>R is many-to-one and the participation of A in R is total.</li>
+        <li>R is many-to-one and the participation of A in R is partial.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>R merges into A only if each A has at most one B, i.e. R is many-to-one from A. Then R's key is A's key.</p>
+        <ul>
+          <li><strong>A ✗, B ✗</strong> One-to-many from A means one A has many Bs, so the merged row would need several B values.</li>
+          <li><strong>C ✓</strong> Each A has exactly one B, so the FK column is always filled.</li>
+          <li><strong>D ✗</strong> A is partial, so every A without a B would need NULL in the FK column, which the stated reading rules out. Under the minimum-tables convention (NULL FKs allowed) D would also merge, which is why the question needs that reading to have one answer.</li>
+        </ul>
+        <p>See <a class="xref" href="ch10.html#map-rel">where the FK goes</a>.</p>
+      </details>
+    </div>
+
+    <!-- 21 -->
+    <div class="q" id="ch10-q21" data-title="GATE IT 2004: 1:m with a multivalued attribute, 3NF tables">
+      <div class="meta"><span class="t">MCQ</span><span>GATE IT 2004</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=251">M7 L3 p.251</a></div>
+      <p>Diagram: <code>E1 —1— R —m— E2</code>. E1 has attributes A11 (key), A12, A13. E2 has A21 (key), A22 and A23, where A23 is multivalued. R has no attributes. A relational database with the minimum number of tables, each satisfying 3NF, is designed from this ERD. The number of tables is</p>
+      <ol class="opts"><li>2</li><li>3</li><li>5</li><li>4</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <pre>E1(A11, A12, A13)   E2(A21, A22, A11)   E2_A23(A21, A23)  PK (A21, A23)</pre>
+        <p>R folds into the many side E2. The multivalued attribute needs its own table.</p>
+        <p>E2's participation is not shown, so the default convention applies: A11 in E2 may be NULL. Under the strict no-NULL rule with E2 partial, R would keep its own table, giving 4 (option D), which is the trap here. See <a class="xref" href="ch10.html#min-tables">minimum tables</a>.</p>
+      </details>
+    </div>
+
+    <!-- 22 -->
+    <div class="q" id="ch10-q22" data-title="Ternary enroll with an arrow to faculty">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=238">M7 L3 p.238</a></div>
+      <p>Ternary relationship <code>enroll</code> among Student (key sid), Course (key cid) and Faculty (key fid), with a single arrow pointing at Faculty. Which statements are true?</p>
+      <ol class="opts">
+        <li>The primary key of the enroll table is (sid, cid).</li>
+        <li>Rows (s2, c2, f1) and (s2, c2, f2) can both exist.</li>
+        <li>The FD sid, cid → fid holds in enroll.</li>
+        <li>Rows (s1, c1, f1) and (s1, c2, f1) can both exist.</li>
+        <li>A second arrow, at Course, would make the meaning precise.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C, D</p>
+        <p>The arrow at Faculty means a given (student, course) pair has at most one faculty.</p>
+        <ul>
+          <li><strong>A ✓</strong> The key is the keys of the non-arrow entity sets.</li>
+          <li><strong>B ✗</strong> Same (s2, c2) with two faculties.</li>
+          <li><strong>C ✓</strong> That is the arrow restated as an FD.</li>
+          <li><strong>D ✓</strong> Different (sid, cid) pairs. Nothing stops them sharing a faculty.</li>
+          <li><strong>E ✗</strong> With two arrows it is ambiguous whether sid → cid, fid or {sid, fid} → cid and {sid, cid} → fid is meant. That is why n-ary relationships allow at most one arrow.</li>
+        </ul>
+        <p>See <a class="xref" href="ch10.html#nary">n-ary relationships</a>.</p>
+      </details>
+    </div>
+
+    <!-- 23 -->
+    <div class="q" id="ch10-q23" data-title="1:1 by participation: tables, UNIQUE, NOT NULL">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=176">M7 L3 p.176</a></div>
+      <p>E1(<u>a1</u>, a2) and E2(<u>b1</u>, b2) are related by a 1:1 relationship R with no attributes. For each case give the minimum tables (NULL FKs allowed), where the FK goes, and the constraints it needs: (i) both sides partial, (ii) E1 total and E2 partial, (iii) both total.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (i) 2 · (ii) 2 · (iii) 1</p>
+        <ol type="i">
+          <li><strong>2 tables.</strong> E1(a1, a2, b1) and E2(b1, b2), or the mirror image. b1 is an FK, <strong>UNIQUE</strong> (otherwise only M:1 is enforced), and nullable for an E1 with no partner. With no NULLs allowed it is 3 tables: E1, E2, R(a1, b1) with both a1 and b1 candidate keys. A single table fails: whichever key is made its primary key, the other side's unmatched entities would need NULL in it.</li>
+          <li><strong>2 tables.</strong> Put the FK on the total side: E1(a1, a2, b1) with b1 <strong>UNIQUE NOT NULL</strong>, E2(b1, b2). The FK is never NULL. One table T(b1, b2, a1, a2) keyed on b1 would avoid a NULL primary key, but every E2 without a partner would hold NULL in E1's own attributes, E1's key a1 included. Only foreign keys may be NULL under the convention, so the answer stays 2.</li>
+          <li><strong>1 table.</strong> E1RE2(a1, a2, b1, b2). The relationship gives a1 → b1 and b1 → a1, so with a1 → a2 and b1 → b2 both a1 and b1 are candidate keys (a1⁺ = b1⁺ = all attributes). Every determinant is a key, so the table is BCNF with no NULLs.</li>
+        </ol>
+        <p>See <a class="xref" href="ch10.html#map-rel">where the FK goes</a>.</p>
+      </details>
+    </div>
+    </section>
+
+    <section id="extra">
+    <h2 id="extra-set">Extra practice</h2>
+
+    <!-- e1 -->
+    <div class="q extra" id="ch10-q24" data-title="Kids–Toys: key of R with and without arrows">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=167">M7 L1–2 p.167</a></div>
+      <p>Kids(<u>kname</u>, DOB) — R(playtime) — Toys(<u>Tname</u>, price). Tuples of R look like (monu, camel, 10). Give the key of R (a) with no arrows, (b) with arrows to both Kids and Toys.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) (kname, Tname) · (b) kname or Tname</p>
+        <p>R(kname, Tname, playtime). (a) M:N, so both keys. (b) 1:1, so each key alone is a candidate key: pick one as PK and declare the other UNIQUE. playtime is descriptive and never part of the key.</p>
+      </details>
+    </div>
+
+    <!-- e2 -->
+    <div class="q extra" id="ch10-q25" data-title="Nested composite: number of columns">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=129">M7 L3 p.129</a></div>
+      <p>An entity set has underlined attributes A and B, simple attribute C, and composite attribute D with components E and H, where E is itself composite with components F and G. How many attributes does its relation have, and what is its primary key?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 6, PK (A, B)</p>
+        <p>Only the leaves survive: (A, B, C, F, G, H). The composites D and E disappear. A and B both underlined form one composite key (A, B), not two keys.</p>
+      </details>
+    </div>
+
+    <!-- e3 -->
+    <div class="q extra" id="ch10-q26" data-title="Country —Has— Capital, 1:1 partial">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=214">M7 L3 p.214</a></div>
+      <p><code>Country(<u>Name</u>) ──▶ ◇Has ◀── Capital(<u>Name</u>)</code>: both arrows point into the diamond, so the relationship is 1:1, and both lines are single. NULL values are allowed. Which option is a reasonable table for holding Has, folded into one entity's table? (The other entity keeps its own one-column table.)</p>
+      <ol class="opts">
+        <li>Country(<u>coName</u>, caName)</li>
+        <li>Country(name), Capital(name)</li>
+        <li>Capital(<u>caName</u>, coName)</li>
+        <li>Both A and C</li>
+        <li>All of A, B and C</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <p>In 1:1 the relationship can fold into either side, so A (caName inside Country) and C (coName inside Capital) are symmetric. Each FK must be UNIQUE (1:1) and nullable (both sides partial). B has no column linking a country to its capital, so it loses the relationship.</p>
+        <p>The full design is 2 tables, e.g. Country(<u>coName</u>, caName) + Capital(<u>caName</u>), the "1:1, both partial" row of the <a class="xref" href="ch10.html#min-tables">minimum-tables table</a>. A on its own would lose a capital with no country (and C on its own, a country with no capital).</p>
+      </details>
+    </div>
+
+    <!-- e4 -->
+    <div class="q extra" id="ch10-q27" data-title="A▶R—B▶S—C: translation, which tables appear">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=213">M7 L3 p.213</a></div>
+      <p>For <code>A(<u>a</u>, d) ──▶◇R ── B(<u>b</u>, e) ──▶◇S ── C(<u>c</u>, f)</code> (all partial), translate with the minimum number of tables, allowing NULL foreign keys. Which tables appear (underline = key, bold = FK)?</p>
+      <ol class="opts">
+        <li>AR(<u>a</u>, <strong>b</strong>, d)</li>
+        <li>BS(<u>b</u>, <strong>c</strong>, e)</li>
+        <li>S(<u>b</u>, <strong>c</strong>)</li>
+        <li>C(<u>c</u>, f)</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, D</p>
+        <p>Each A has ≤ 1 B, so R folds into A. Each B has ≤ 1 C, so S folds into B. C stays as it is. That gives 3 tables, and no separate S.</p>
+        <p>Could f move into BS and C be dropped? No. A C related to no B would be lost, and f would repeat for every B pointing at the same c (c → f, a transitive dependency).</p>
+        <p>With no NULLs allowed the answer is 5 tables instead: A, B, C, R(<u>a</u>, b) and S(<u>b</u>, c), with 4 FKs.</p>
+      </details>
+    </div>
+
+    <!-- e5 -->
+    <div class="q extra" id="ch10-q28" data-title="Recursive: prerequisite and marriage keys">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=65">M7 L3 p.65</a></div>
+      <p>(a) Subject has a recursive relationship <em>prerequisite</em>: a subject can have many prerequisites and be a prerequisite of many. State its key and its tables. (b) Users has a recursive 1:1 relationship <em>marriage</em> with roles husband and wife. State the candidate keys of the relationship set and the minimum number of tables (NULL FKs allowed).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) (subject, prereq), 2 tables · (b) husband, wife; 1 table</p>
+        <p>(a) M:N, so the key is both role-named copies: Prerequisite(<u>subject</u>, <u>prereq</u>), each an FK to Subject. The participation is partial (DBMS has no prerequisite here), which changes nothing for M:N. Tables: Subject and Prerequisite.</p>
+        <p>(b) marriage(husband, wife): each user is in at most one marriage in either role, so <em>husband</em> and <em>wife</em> are both candidate keys. It folds into Users as a self-referencing FK: Users(<u>uid</u>, …, spouse_id) with spouse_id UNIQUE and nullable, so 1 table.</p>
+      </details>
+    </div>
+
+    <!-- e6 -->
+    <div class="q extra" id="ch10-q29" data-title="StatusUpdate: PK of the WES and of the identifying relationship">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=198">M7 L1–2 p.198</a></div>
+      <p>RegularUser(<u>email</u>) owns the weak entity set StatusUpdate(discriminator DateAndTime) via the identifying relationship Posted. (a) What is the primary key of Posted? (b) Does StatusUpdate have a primary key? (c) Give its table.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) (email, DateAndTime) · (b) none of its own · (c) below</p>
+        <p>(a) Posted is many-to-one from StatusUpdate, so its key is the many side's identifier, owner key + discriminator. (b) In ER terms, no: it only has a discriminator, since 10:50 can be the post time of several users. A key is formed by borrowing the owner's key. (c) StatusUpdate(<u>email</u>, <u>DateAndTime</u>, …), with email an FK to RegularUser ON DELETE CASCADE. Posted gets no table.</p>
+      </details>
+    </div>
+
+    <!-- e7 -->
+    <div class="q extra" id="ch10-q30" data-title="Why not keep a multivalued attribute in the main table">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=135">M7 L3 p.135</a></div>
+      <p>Student(<u>sid</u>, sname) has a multivalued attribute phoneno. Someone proposes one table Student(sid, sname, phoneno) with key (sid, phoneno). Give two reasons this is a bad design.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: NULL in the key, and a 2NF violation</p>
+        <p>(1) A student with no phone needs phoneno = NULL inside the primary key, which entity integrity forbids. (2) sid → sname, with key (sid, phoneno), is a partial dependency of a non-prime attribute, so the table is in 1NF but not 2NF, and sname repeats once per phone.</p>
+        <p>Correct design: Student(<u>sid</u>, sname) and Student_phone(<u>sid</u>, <u>phoneno</u>), with sid an FK ON DELETE CASCADE.</p>
+      </details>
+    </div>
+
+    <!-- e8 -->
+    <div class="q extra" id="ch10-q31" data-title="1:M with both sides total: one table?">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=191">M7 L3 p.191</a></div>
+      <p>E1(<u>a1</u>, a2) —1— R —m— E2(<u>b1</u>, b2), with both sides total. Someone stores everything in one table E1RE2(a1, a2, b1, b2). What is its candidate key, and what is its highest normal form among 2NF and 3NF? What is the right design?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: CK b1; in 2NF, not 3NF; use 2 tables</p>
+        <p>Each E2 has exactly one E1, so b1 → a1, and also b1 → b2. With a1 → a2, b1⁺ is everything, so b1 is the only CK. No proper subset of the single-attribute key exists, so the table is 2NF. b1 → a1 → a2 with a1 not a superkey and a2 non-prime is a transitive dependency, so it is not 3NF: a2 repeats for every E2 of the same E1.</p>
+        <p>Right design: E1(a1, a2) and E2(b1, b2, a1), with a1 a NOT NULL FK.</p>
+      </details>
+    </div>
+
+    <!-- e9 -->
+    <div class="q extra" id="ch10-q32" data-title="GTOnline: what an ER diagram can and cannot say">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=107">M7 L3 p.107</a></div>
+      <p>Requirements: users are identified by email; each has a password (which must be present), a name made of first and last name, and any number of interests. Which of these can be expressed in the ER diagram itself?</p>
+      <ol class="opts">
+        <li>password is NOT NULL</li>
+        <li>name is composite (first name, last name)</li>
+        <li>interests is multivalued</li>
+        <li>email is the key</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, C, D</p>
+        <p>B uses sub-ovals, C a double oval, and D an underline. A is a relational/SQL constraint: the ER model has no notation for NOT NULL, just as it has none for FDs or FKs.</p>
+      </details>
+    </div>
+
+    <!-- e10 -->
+    <div class="q extra" id="ch10-q33" data-title="Schools attended with several graduation dates">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=113">M7 L3 p.113</a></div>
+      <p>A user can be associated with any number of schools (school names are unique) and can give a graduation year for each. It is possible for the same school to appear several times with different graduation years. Model this in ER and give the resulting tables.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: M:N relationship with a multivalued relationship attribute</p>
+        <p>RegularUser(<u>email</u>) —N— Attended —M— School(<u>SchoolName</u>). YearGraduated is an attribute of Attended, because it depends on the (user, school) pair. One pair can have several years, so it is drawn as a double oval on the relationship.</p>
+        <p>Tables: RegularUser, School, and Attended(<u>email</u>, <u>SchoolName</u>, <u>YearGraduated</u>). The multivalued value joins the key, exactly as a multivalued attribute's table always keys on owner + value.</p>
+      </details>
+    </div>
+
+    <!-- e11 -->
+    <div class="q extra" id="ch10-q34" data-title="borrower 1:1, loan total: which side absorbs R">
+      <div class="meta"><span class="t">Short</span><span>Textbook</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=233">M7 L3 p.233</a></div>
+      <p>customer(<u>cust_id</u>, name, street_address, city) —borrower— loan(<u>loan_id</u>, amount), where borrower is one-to-one and loan's participation is total. Into which table should borrower be merged, and with what constraints?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: into loan: loan(loan_id, cust_id, amount)</p>
+        <p>Merging into customer would need NULL loan_id for every customer without a loan. Every loan has a customer, so put the FK in loan: cust_id <strong>NOT NULL</strong> (total) and <strong>UNIQUE</strong> (1:1). customer stays unchanged, and the entity set's own PK never changes when a relationship is merged into it.</p>
+      </details>
+    </div>
+
+    <!-- e12 -->
+    <div class="q extra" id="ch10-q35" data-title="Weak entity with two owners">
+      <div class="meta"><span class="t">Short</span><span>Textbook</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=228">M7 L3 p.228</a></div>
+      <p>student(<u>username</u>) and assignment(<u>shortname</u>, due_date, url) both own the weak entity set submission (discriminator version; attributes submit_date, data). Give the submission table.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: submission(username, shortname, version, submit_date, data)</p>
+        <p>PK = both owners' keys + discriminator = (username, shortname, version). username is an FK to student and shortname an FK to assignment. Neither identifying relationship gets its own table.</p>
+      </details>
+    </div>
+
+    <!-- e13 -->
+    <div class="q extra" id="ch10-q36" data-title="1:1 with one side total: compare |E1| and |E2|">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/41%20-%20Module%207%20Lecture%201-2%20-%20ER%20Model.pdf#page=149">M7 L1–2 p.149</a></div>
+      <p>Diagram: <code>E1 ◀══ R ──▶ E2</code> (arrowheads touching both boxes, so R is 1:1; double line on E1's side, single line on E2's side). Which statements are necessarily true?</p>
+      <ol class="opts">
+        <li>|E1| ≤ |E2|</li>
+        <li>|E1| ≥ |E2|</li>
+        <li>If E2's line were also double, |E1| = |E2| would be forced.</li>
+        <li>Every entity of E2 is associated with exactly one entity of E1.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C</p>
+        <p>Each E1 has at most one E2 (1:1) and at least one (E1 total), so R is a total function f : E1 → E2. Each E2 has at most one E1, so no two E1s share an image: f is one-to-one.</p>
+        <ul>
+          <li><strong>A ✓</strong> A one-to-one total function needs |E2| ≥ |E1| distinct targets.</li>
+          <li><strong>B ✗</strong> E1 = {a1}, E2 = {b1, b2}, R = {(a1, b1)} is legal with 1 &lt; 2.</li>
+          <li><strong>C ✓</strong> With E2 total too, f is also onto, so it is a bijection.</li>
+          <li><strong>D ✗</strong> E2 is partial: b2 above has no E1. "At most one" is all that holds.</li>
+        </ul>
+        <p>Compare <a class="xref" href="#ch10-q04">the many-to-one version</a>, where onto gives the opposite inequality. See <a class="xref" href="ch10.html#instance-bounds">instance bounds</a>.</p>
+      </details>
+    </div>
+
+    <!-- e14 -->
+    <div class="q extra" id="ch10-q37" data-title="Counting tables in a mixed diagram, both conventions">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span><a class="src" href="../../GO%20Classes/07%20-%20ER%20Model/42%20-%20Module%207%20Lecture%203%20-%20ER%20to%20Relational%20Model.pdf#page=202">M7 L3 p.202</a></div>
+      <p>An ER diagram has strong entity sets Employee (key eid, with a multivalued attribute phone), Department (key did) and Project (key pid), and a weak entity set Dependent (discriminator dname) owned by Employee. Relationships, none with attributes of its own:</p>
+      <ul>
+        <li>works_in: many-to-one from Employee to Department; some employees have no department.</li>
+        <li>manages: 1:1 between Employee and Department, both sides partial.</li>
+        <li>works_on: M:N between Employee and Project.</li>
+        <li>supervises: recursive 1:M on Employee (one supervisor, many subordinates); the top boss has no supervisor.</li>
+      </ul>
+      <p>What is the minimum number of tables if NULL foreign keys are allowed? (Also give the count if no NULLs are allowed.)</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 6 (strict no-NULL rule: 9)</p>
+        <pre>Employee(<u>eid</u>, …, did, supervisor_eid)   did FK → Department, supervisor_eid FK → Employee, both nullable
+Department(<u>did</u>, …, mgr_eid)              mgr_eid FK → Employee, UNIQUE, nullable
+Project(<u>pid</u>, …)
+Emp_phone(<u>eid</u>, <u>phone</u>)                  eid FK → Employee
+Dependent(<u>eid</u>, <u>dname</u>, …)               eid FK → Employee, ON DELETE CASCADE
+Works_on(<u>eid</u>, <u>pid</u>)                     FKs to Employee and Project</pre>
+        <p>works_in folds into the many side (Employee), supervises folds into the subordinate's row as a self-referencing FK, and manages (1:1) folds into either side. The weak entity set absorbs its identifying relationship. Only the multivalued attribute and the M:N relationship add tables. 6.</p>
+        <p>With no NULLs allowed, each fold above that needs a NULL comes back as its own table: works_in (Employee partial), manages (both partial) and supervises (the top boss has no supervisor). 6 + 3 = 9. See <a class="xref" href="ch10.html#min-tables">the counting recipe</a>.</p>
+      </details>
+    </div>
+    </section>
+
+    <div class="pager">
+      <a href="ch10.html"><small>← Chapter</small>ER model</a>
+      <a href="ch11.html"><small>Next chapter →</small>Data &amp; data transformation</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>

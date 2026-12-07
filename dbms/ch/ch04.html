@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decomposition · DBMS & Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch04" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <span>04 · Decomposition</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch04-q.html">Practice →</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 04 · Lectures 7A–7D, 8A–8D</span>
+    <h1>Decomposition: split, <span class="hl">but lose nothing.</span></h1>
+    <p class="lede">Normal forms tell you a table is badly designed. Decomposition is the repair: replace it with smaller tables. This chapter is about judging a split (is it lossless? does it preserve the FDs?) and producing good ones (2NF, BCNF and 3NF algorithms). Almost every GATE question here is one of a handful of moves, and each of them is a closure computation underneath.</p>
+
+
+    <!-- ===================================================== -->
+    <h2 id="why-decompose">Why decompose at all</h2>
+    <p>Take R(Name, SSN, DOB, Grade, Salary) with key SSN and the FD Grade → Salary. Every employee of grade 2 repeats "grade 2 earns 80". That repetition is the problem, and it causes the three anomalies <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=55">L7A–C p.55</a>:</p>
+    <ul>
+      <li><strong>Update:</strong> change grade 2's salary in some rows but not all, and the table contradicts itself.</li>
+      <li><strong>Insertion:</strong> you cannot record "grade 1 earns 90" until someone of grade 1 is hired, because SSN (the primary key) cannot be NULL. And every new employee of grade 2 must repeat "80", consistent with the rows already there <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=45">L7A–C p.45</a>.</li>
+      <li><strong>Deletion:</strong> delete the only grade-3 employee and "grade 3 earns 70" is gone too.</li>
+    </ul>
+    <p>NULLs don't rescue this: they cannot remove the repeated storage, and a "grade-only" row would need a NULL primary key. The fix is to <strong>decompose</strong>: S(Name, SSN, DOB, Grade) and T(Grade, Salary). Now grade 1 → 90 is one row of T, a salary change is one update, and nothing is lost, because S ⋈ T rebuilds R exactly <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=59">L7A–C p.59</a>.</p>
+    <p>Every example in the lectures has the same shape. An FD X → Y whose left side X is <em>not a key</em> causes the repetition (Grade → Salary, rating → hourly_wages, dept_name → building, budget). The fix moves XY into its own table, where X <em>is</em> the key, and <strong>leaves X behind</strong> in the original table as the link. In the instructor table, that means Employee(<u>ID</u>, name, salary, <strong>dept_name</strong>) and Department(<u>dept_name</u>, building, budget). Drop dept_name from the first table and the two pieces can never be joined back. This "split off X⁺, keep X in both" move is exactly what the 2NF and BCNF algorithms do later.</p>
+    <p>The price: a single table never needs a join, while a decomposed database sometimes does, and joins are costly. So decompose only as far as needed. <em>How far</em> is decided by the normal forms (<a class="xref" href="ch03.html#hierarchy">Chapter 3</a>). <em>How</em> to split is judged by two properties <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=69">L7A–C p.69</a>:</p>
+    <div class="box blue">
+      <p><strong>Lossless join</strong>: any instance of R can be recovered from the pieces (by natural join). <em>Mandatory</em>.</p>
+      <p><strong>Dependency preservation</strong>: every FD of R can be enforced by checking the pieces one at a time, without joining them. <em>Desirable</em>: wanted whenever it is achievable.</p>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="natural-join" data-short="Natural join & spurious tuples">Natural join, projections and spurious tuples</h2>
+    <p>The natural join R ⋈ S equates <em>all</em> attributes with the same name, keeps the matching row pairs, and writes each common attribute once (full treatment in <a class="xref" href="ch05.html#equi-natural">Chapter 5</a>). Three facts carry this chapter:</p>
+    <ul>
+      <li>A row with no partner disappears. A common value occurring k times on one side and m times on the other gives k·m rows.</li>
+      <li><strong>No common attribute ⇒ the natural join is the cross product.</strong> It goes by attribute <em>name</em>, never by value.</li>
+      <li>Decompose r into projections and join them back: the result <strong>always contains r</strong>. Each original tuple t projects onto pieces that rejoin to t. So the join can only <em>add</em> rows. Those extra rows are <strong>spurious tuples</strong>.</li>
+    </ul>
+    <p>The lecture's first example <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=79">L7A–C p.79</a>. Split R(a,b,c) into R1(a,b) and R2(b,c):</p>
+    <div class="tables">
+      <table class="rel"><caption>R</caption><tr><th>a</th><th>b</th><th>c</th></tr>
+        <tr><td>1</td><td>2</td><td>3</td></tr><tr><td>2</td><td>2</td><td>3</td></tr><tr><td>3</td><td>2</td><td>2</td></tr></table>
+      <table class="rel"><caption>R1 = π_ab(R)</caption><tr><th>a</th><th>b</th></tr>
+        <tr><td>1</td><td>2</td></tr><tr><td>2</td><td>2</td></tr><tr><td>3</td><td>2</td></tr></table>
+      <table class="rel"><caption>R2 = π_bc(R)</caption><tr><th>b</th><th>c</th></tr>
+        <tr><td>2</td><td>3</td></tr><tr><td>2</td><td>2</td></tr></table>
+      <table class="rel"><caption>R1 ⋈ R2 (6 rows)</caption><tr><th>a</th><th>b</th><th>c</th></tr>
+        <tr><td>1</td><td>2</td><td>3</td></tr><tr><td class="no">1</td><td class="no">2</td><td class="no">2</td></tr>
+        <tr><td>2</td><td>2</td><td>3</td></tr><tr><td class="no">2</td><td class="no">2</td><td class="no">2</td></tr>
+        <tr><td class="no">3</td><td class="no">2</td><td class="no">3</td></tr><tr><td>3</td><td>2</td><td>2</td></tr></table>
+    </div>
+    <p>All three R1 rows have b = 2 and both R2 rows have b = 2, so the join has 3 × 2 = 6 rows. Three are spurious (pink). Ask "which a has c = 2?": R says 3, the join says 1, 2 or 3. The common attribute b repeats on both sides; it is a key of neither piece. Split the same R into R1(a,b) and R2(a,c) instead, and every a meets exactly one partner, so the join gives back R.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="what-is-decomposition">What counts as a decomposition</h2>
+    <div class="box blue">
+      <p>A <strong>decomposition</strong> of R is a collection {R1, …, Rk} of subsets of R's attributes with <strong>R1 ∪ … ∪ Rk = R</strong>. The pieces may overlap. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=73">L7A–C p.73</a></p>
+    </div>
+    <p>Covering every attribute ("attribute preservation") is <em>part of the definition</em>, not a property to test. For R(a,b,c,d,e): {ab, cd, e} is a decomposition. {ab, cd} is not (e is missing). {ab, cde, af} is not (f is not in R) <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=75">L7A–C p.75</a>. Two pieces make a <strong>binary</strong> decomposition; three or more make a <strong>non-binary</strong> one. The distinction matters because the quick lossless test below works for two pieces only.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="lossless">Lossless join</h2>
+    <div class="box blue">
+      <p>{R1, …, Rk} is <strong>lossless</strong> (also called <em>non-additive</em>) w.r.t. F if <strong>for every instance r of R that satisfies F</strong>, π<sub>R1</sub>(r) ⋈ … ⋈ π<sub>Rk</sub>(r) = r. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=176">L7A–C p.176</a></p>
+      <p>It is <strong>lossy</strong> if, for <strong>at least one</strong> legal instance, the join is a <strong>strict superset</strong> of r.</p>
+    </div>
+
+    <h3 id="lossy-meaning">What "lossy" loses</h3>
+    <div class="box pink">
+      <p><strong>Lossy never means rows go missing.</strong> The join always contains every original tuple. A lossy decomposition gives <em>more</em> rows than r, the spurious ones, and you can no longer tell real combinations from fake ones. What is lost is information, not tuples. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=82">L7A–C p.82</a></p>
+    </div>
+    <p>So, for any decomposition and any instance: join ⊇ r. Lossless means "=" on every legal instance. Lossy means "⊃" on some legal instance.</p>
+
+    <h3 id="schema-not-instance">A schema property, never an instance property</h3>
+    <p>R(a,b,c) with F = {a → b, a → c}, split into (a,b) and (b,c) <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=114">L7A–C p.114</a>. With the single tuple (2,3,4), the pieces join back to exactly that tuple. Is the split lossless? <strong>No.</strong> The legal instance {(2,3,4), (3,3,5), (4,3,5)} satisfies F (all a values distinct), yet its pieces rejoin to 6 rows, adding 235, 334 and 434. Split on the key instead, (a,b) and (a,c), and it is lossless: a → ab <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=119">L7A–C p.119</a>. Lossless is a claim about <em>all</em> legal instances, so only F can decide it. One instance can <em>show</em> lossy (if it is legal and the join grows), but it can never prove lossless. Keys, FDs, normal forms and dependency preservation are all schema properties in the same way.</p>
+
+    <h3 id="binary-test">The binary test</h3>
+    <div class="box green">
+      <p><strong>A binary decomposition {R1, R2} is lossless iff the common attributes are a superkey of at least one side:</strong></p>
+      <p style="text-align:center"><strong>(R1 ∩ R2) → R1 &nbsp;or&nbsp; (R1 ∩ R2) → R2 &nbsp;&nbsp;(in F⁺)</strong></p>
+      <p>To apply it, compute (R1 ∩ R2)⁺ (<a class="xref" href="ch02.html#closure">attribute closure</a>) <strong>under the full F of R</strong> and check whether it contains all of R1 or all of R2. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=93">L7A–C p.93</a></p>
+    </div>
+    <ul>
+      <li>The common attributes need to be a superkey of <em>one piece</em>, not of R.</li>
+      <li>Compute the closure with all of F, not just the FDs that "fit" in R1 or R2. FDs are properties of the database, not of a table: passport_no → name holds in whichever table both columns land <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=109">L7A–C p.109</a>.</li>
+      <li>R1 ∩ R2 = ∅ ⇒ lossy (the join is a cross product).</li>
+      <li>Some books write it as (R1 ∩ R2) → (R1 − R2) or (R1 ∩ R2) → (R2 − R1). It is the same test <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=183">L7A–C p.183</a>.</li>
+      <li>Why it works: if X = R1 ∩ R2 determines R1, the rows of r with a given X-value all agree on R1. So each R2-row meets exactly one R1-row in the join, and that pair is a real tuple of r.</li>
+    </ul>
+    <p><strong>The running example of the course</strong> (Korth 7.2; it returns for dependency preservation, BCNF and 3NF): R(A,B,C,D,E), F = {A → BC, CD → E, B → D, E → A} <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=110">L7A–C p.110</a>.</p>
+    <ul>
+      <li>{ABC, ADE}: common attribute A. A⁺ = A → BC → D (B → D) → E (CD → E) = ABCDE ⊇ ABC. <strong>Lossless.</strong></li>
+      <li>{ABC, CDE}: common attribute C. C⁺ = C (no FD fires). It determines neither side. <strong>Lossy.</strong></li>
+    </ul>
+    <p>Keys of this R, needed again and again below: <strong>A, E, BC, CD</strong> (B⁺ = BD, C⁺ = C, D⁺ = D).</p>
+
+    <!-- ===================================================== -->
+    <h2 id="non-binary">Three or more pieces</h2>
+    <p>For k ≥ 3 pieces there is no single "common part" to test. Two methods are used.</p>
+
+    <h3 id="successive-combining">Successive combining (one-sided)</h3>
+    <p>Pick two pieces whose binary test passes, merge them into one relation, and repeat with the merged relation and the rest. If you can merge everything back into R, the decomposition is lossless <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/16%20-%20Lecture%207D%20-%20Non-Binary%20Decomposition%20and%20Chase%20Test.pdf#page=36">L7D p.36</a>.</p>
+    <p>GATE IT 2008: R(A,B,C,D), F = {A → B, B → C, C → D, D → B}, pieces AB, BC, BD. AB ∩ BC = B and B → C, so B is a key of BC: merge into ABC. ABC ∩ BD = B and B⁺ = BCD ⊇ BD: merge into ABCD. <strong>Lossless.</strong></p>
+    <div class="box pink">
+      <p><strong>The method only answers one way.</strong> "Merged everything" ⇒ lossless, for sure. "Got stuck" ⇒ <em>no conclusion</em>: the decomposition may still be lossless. Never report lossy from a failed combining attempt; run the chase. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/16%20-%20Lecture%207D%20-%20Non-Binary%20Decomposition%20and%20Chase%20Test.pdf#page=59">L7D p.59</a></p>
+    </div>
+    <p>One failed pair is not "stuck": try the other pairs. R = ABCD, F = {A → B, B → C}, pieces ACD, AB, BC. ACD ∩ BC = C and C⁺ = C, so that pair fails. But ACD ∩ AB = A and A⁺ = ABC ⊇ AB, giving ABCD, and everything merges.</p>
+    <p>Getting stuck can also depend on the order of the merges you make. R = ABCD, F = {A → D, C → B}, pieces AB, AC, AD, BCD. Merge AC with AD (A⁺ = AD) to get ACD; ACD ∩ BCD = CD and (CD)⁺ = BCD, giving ABCD, which already contains AB: lossless. But merge AB with AD first and you get ABD, after which no pair passes (ABD ∩ AC = A with A⁺ = AD; ABD ∩ BCD = BD with (BD)⁺ = BD; AC ∩ BCD = C with C⁺ = BC). The deeper problem is that a decomposition can be lossless even when <em>every</em> order gets stuck. That example comes after the chase.</p>
+
+    <h3 id="chase">The chase test</h3>
+    <p>The chase (tableau) test decides lossless or lossy for any decomposition, binary or not, and it is fast by hand <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/16%20-%20Lecture%207D%20-%20Non-Binary%20Decomposition%20and%20Chase%20Test.pdf#page=74">L7D p.74</a>.</p>
+    <div class="box green">
+      <ol>
+        <li>Draw a table: <strong>one column per attribute of R, one row per piece Ri</strong>.</li>
+        <li>In row Ri, put <strong>a</strong> under every attribute Ri contains. Every other cell is its own unknown value (shown "·" here; the textbook writes b<sub>ij</sub>).</li>
+        <li>Split every FD to a single attribute on the right. For each FD X → Y: wherever two rows <strong>agree on all of X</strong>, make their Y entries equal. If either entry is <strong>a</strong>, both become a. If both are unknowns, give them the same unknown (written b, b′, …). When a symbol changes, change it <strong>everywhere it appears in that column</strong>.</li>
+        <li>Repeat over all FDs, again and again, until nothing changes. One pass is often not enough.</li>
+        <li><strong>Some row is all a ⇒ lossless</strong> (stop as soon as one appears). <strong>No change possible and no all-a row ⇒ lossy.</strong> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/16%20-%20Lecture%207D%20-%20Non-Binary%20Decomposition%20and%20Chase%20Test.pdf#page=84">L7D p.84</a></li>
+      </ol>
+    </div>
+    <p><strong>Why it works.</strong> The all-a row stands for a tuple t of the join π<sub>R1</sub>(r) ⋈ … ⋈ π<sub>Rk</sub>(r). Row i stands for a tuple of r that agrees with t on Ri (t's Ri-part came from somewhere in r). The FDs force equalities among these tuples. If they force some row to become t, then t was in r all along, so no spurious tuple is possible. If the chase stops without an all-a row, the final table is itself a legal instance (it satisfies F) whose pieces rejoin to (a, a, …, a), a tuple it does not contain. <strong>The final table is a ready-made counter-example.</strong> That is how you answer "give an instance that shows it is lossy".</p>
+    <p>Two equal unknowns count as "agreeing". That is why the b's matter, as the first example shows.</p>
+
+    <h3 id="chase-examples">Chase, worked</h3>
+    <p><strong>1. A b–b match makes the difference.</strong> R(A,B,C,D), F = {A → B, B → C, CD → A}, pieces AD, AC, BCD <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/16%20-%20Lecture%207D%20-%20Non-Binary%20Decomposition%20and%20Chase%20Test.pdf#page=110">L7D p.110</a>.</p>
+    <div class="tables">
+      <table class="rel"><caption>start</caption><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+        <tr><th>AD</th><td>a</td><td>·</td><td>·</td><td>a</td></tr>
+        <tr><th>AC</th><td>a</td><td>·</td><td>a</td><td>·</td></tr>
+        <tr><th>BCD</th><td>·</td><td>a</td><td>a</td><td>a</td></tr></table>
+      <table class="rel"><caption>end</caption><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+        <tr><th>AD</th><td>a</td><td class="hi">b</td><td class="hi">a</td><td>a</td></tr>
+        <tr><th>AC</th><td>a</td><td class="hi">b</td><td>a</td><td>·</td></tr>
+        <tr><th>BCD</th><td class="hi">a</td><td>a</td><td>a</td><td>a</td></tr></table>
+    </div>
+    <ul>
+      <li>A → B: rows AD and AC agree on A, so their B entries become the same unknown b.</li>
+      <li>B → C: AD and AC now agree on B (both b), and AC has C = a, so AD gets C = a.</li>
+      <li>CD → A: AD and BCD agree on C and D (a, a), and AD has A = a, so BCD gets A = a. Row BCD is all a: <strong>lossless</strong>.</li>
+    </ul>
+
+    <p><strong>2. A lossy one, with its counter-example.</strong> R(A,B,C,D), F = {B → AD}, pieces AB, BC, CD <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/16%20-%20Lecture%207D%20-%20Non-Binary%20Decomposition%20and%20Chase%20Test.pdf#page=117">L7D p.117</a>. Split the FD into B → A and B → D.</p>
+    <div class="tables">
+      <table class="rel"><caption>end (no more changes)</caption><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+        <tr><th>AB</th><td>a</td><td>a</td><td>·</td><td class="hi">b</td></tr>
+        <tr><th>BC</th><td class="hi">a</td><td>a</td><td>a</td><td class="hi">b</td></tr>
+        <tr><th>CD</th><td>·</td><td>·</td><td>a</td><td>a</td></tr></table>
+    </div>
+    <p>AB and BC agree on B: BC gets A = a, and their D entries become the same b. Row CD agrees with nobody on B, the only left side, so it never changes. No all-a row: <strong>lossy</strong>. Put numbers in the final table, say (1,1,5,2), (1,1,1,2), (6,7,1,1). It satisfies B → AD, and its projections rejoin to include (1,1,1,1), which is not in it.</p>
+
+    <p><strong>3. Successive combining gets stuck, the chase says lossless.</strong> R(A,B,C,D,E), F = {A → C, B → C, C → D, DE → C, CE → A}, pieces R1 = AD, R2 = AB, R3 = BE, R4 = CDE, R5 = AE <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/16%20-%20Lecture%207D%20-%20Non-Binary%20Decomposition%20and%20Chase%20Test.pdf#page=61">L7D p.61</a>.</p>
+    <p>Closures: A⁺ = ACD, B⁺ = BCD, C⁺ = CD, D⁺ = D, E⁺ = E, (DE)⁺ = ACDE, (CE)⁺ = ACDE. Of the ten pairs, only R1+R2 (on A, since A⁺ ⊇ AD) and R1+R5 (also on A) merge. R1R2 = ABD then merges with nothing. R1R5 = ADE merges with R4 (on DE, since (DE)⁺ ⊇ ADE) to give ACDE, and then nothing more: B never comes in. Every order is stuck <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/16%20-%20Lecture%207D%20-%20Non-Binary%20Decomposition%20and%20Chase%20Test.pdf#page=69">L7D p.69</a>. Now the chase <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/16%20-%20Lecture%207D%20-%20Non-Binary%20Decomposition%20and%20Chase%20Test.pdf#page=101">L7D p.101</a>:</p>
+    <div class="tables">
+      <table class="rel"><caption>start</caption><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+        <tr><th>AD</th><td>a</td><td>·</td><td>·</td><td>a</td><td>·</td></tr>
+        <tr><th>AB</th><td>a</td><td>a</td><td>·</td><td>·</td><td>·</td></tr>
+        <tr><th>BE</th><td>·</td><td>a</td><td>·</td><td>·</td><td>a</td></tr>
+        <tr><th>CDE</th><td>·</td><td>·</td><td>a</td><td>a</td><td>a</td></tr>
+        <tr><th>AE</th><td>a</td><td>·</td><td>·</td><td>·</td><td>a</td></tr></table>
+      <table class="rel"><caption>end</caption><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+        <tr><th>AD</th><td>a</td><td>·</td><td class="hi">a</td><td>a</td><td>·</td></tr>
+        <tr><th>AB</th><td>a</td><td>a</td><td class="hi">a</td><td class="hi">a</td><td>·</td></tr>
+        <tr><th>BE</th><td class="hi">a</td><td>a</td><td class="hi">a</td><td class="hi">a</td><td>a</td></tr>
+        <tr><th>CDE</th><td class="hi">a</td><td>·</td><td>a</td><td>a</td><td>a</td></tr>
+        <tr><th>AE</th><td>a</td><td>·</td><td class="hi">a</td><td class="hi">a</td><td>a</td></tr></table>
+    </div>
+    <ol>
+      <li>A → C: AD, AB, AE agree on A; their C entries become one unknown b.</li>
+      <li>B → C: AB and BE agree on B, so BE's C becomes that same b.</li>
+      <li>C → D: AD, AB, BE, AE all have C = b, and AD has D = a, so all four get D = a.</li>
+      <li>DE → C: BE, CDE, AE now all have D = a and E = a; CDE has C = a, so b becomes a, everywhere in column C.</li>
+      <li>CE → A: BE, CDE, AE agree on C and E; AE has A = a, so BE and CDE get A = a. <strong>Row BE is all a: lossless.</strong></li>
+    </ol>
+    <p>Notice CE → A, an FD whose left side spans two pieces, did the final work. Pairwise merging only ever uses the closure of one intersection at a time, which is why it misses cases like this.</p>
+    <div class="box green">
+      <p><strong>Shortcuts.</strong></p>
+      <ul>
+        <li>Two pieces: use the binary test. The chase always agrees with it.</li>
+        <li>A piece that shares no attribute with any other piece ⇒ <strong>lossy</strong> at a glance. Its row can never agree with another row, and no other row can ever get an a in its columns. (GATE 2021: (T,X) in D2.)</li>
+        <li>Try successive combining first. If it finishes, you are done. If it sticks, chase.</li>
+        <li>An attribute that sits in only one piece and is on no FD's right side can only ever be a in that piece's row. So that row is the only one that can fill up: watch it. (GATE 2021 D1: S is only in PQST, so row PQST must become all a.)</li>
+      </ul>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="dep-pres">Dependency preservation</h2>
+
+    <h3 id="dp-why">What it buys: checking FDs without joins</h3>
+    <p>An FD is a constraint, so it must be checked whenever a tuple is inserted or modified. Deletions can never violate an FD (removing rows cannot create two rows that agree on X and differ on Y). In one big table the check is local. After decomposition, an FD whose attributes are scattered can only be checked by <strong>joining</strong> tables first, on every insertion <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=215">L8B–C p.215</a>.</p>
+    <p>The clean example <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=223">L8B–C p.223</a>: R(A,B,C), F = {AB → C, C → B}, decomposed into AC and BC.</p>
+    <div class="tables">
+      <table class="rel"><caption>AC</caption><tr><th>A</th><th>C</th></tr><tr><td>1</td><td>3</td></tr><tr><td>1</td><td>4</td></tr></table>
+      <table class="rel"><caption>BC (C → B holds)</caption><tr><th>B</th><th>C</th></tr><tr><td>2</td><td>3</td></tr><tr><td>2</td><td>4</td></tr></table>
+      <table class="rel"><caption>AC ⋈ BC</caption><tr><th>A</th><th>B</th><th>C</th></tr><tr><td class="no">1</td><td class="no">2</td><td>3</td></tr><tr><td class="no">1</td><td class="no">2</td><td>4</td></tr></table>
+    </div>
+    <p>Each table is fine on its own, but the joined data has AB = (1,2) with two different C values, so AB → C is violated. No single table can catch it. That is a <strong>non-dependency-preserving</strong> decomposition: some FD needs a join to be enforced.</p>
+    <p>Compare R(A,B,C), F = {A → B, B → C, A → C}, split into AB and BC. A → C lies in neither table, yet checking A → B on AB and B → C on BC already guarantees it (by transitivity). No join is ever needed: <strong>dependency preserving</strong> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=218">L8B–C p.218</a>.</p>
+    <p>And "losing" an FD does not make it false. In the running example (ABC, ADE below), B → D is not preserved, but the split is lossless, so ABC ⋈ ADE = R and B → D still holds on the data. What is lost is the ability to <em>enforce</em> it without a join <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=133">L7A–C p.133</a>. That join rescue needs a lossless split. If the split is lossy as well, joining the pieces does not give back R, so a lost FD cannot be checked properly even with a join <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=145">L7A–C p.145</a>.</p>
+
+    <h3 id="projected-fds">Projected FDs come from F⁺, not F</h3>
+    <div class="box blue">
+      <p>For a piece Ri, <strong>Fi = all FDs in F⁺ that use only attributes of Ri</strong> (the projection of F⁺ onto Ri). The decomposition is <strong>dependency preserving iff (F1 ∪ … ∪ Fk)⁺ = F⁺</strong>, i.e. F1 ∪ … ∪ Fk covers F. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=160">L7A–C p.160</a></p>
+    </div>
+    <p>Each Fi is drawn from F⁺, so the union can never imply anything F doesn't: <strong>always (∪Fi)⁺ ⊆ F⁺</strong>. Decomposition never creates new FDs. Preserving means equality; not preserving means proper subset <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=159">L7A–C p.159</a>.</p>
+    <p><strong>How to compute Fi:</strong> for each subset X of Ri, compute X⁺ under the full F, intersect with Ri, and write X → (X⁺ ∩ Ri) − X when it is non-empty. Two time-savers: once a set's closure covers all of Ri (a key of Ri), skip its supersets; and drop FDs implied by those you already have.</p>
+    <p>Running example, F = {A → BC, CD → E, B → D, E → A}, pieces ABC and ADE <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=127">L7A–C p.127</a>:</p>
+    <ul>
+      <li><strong>F1 on ABC:</strong> A⁺ = ABCDE gives A → BC. B⁺ = BD and C⁺ = C give nothing inside ABC. (BC)⁺ = ABCDE gives <strong>BC → A</strong>. So F1 = {A → BC, BC → A}.</li>
+      <li><strong>F2 on ADE:</strong> A⁺ gives A → DE. D⁺ = D. E⁺ = ABCDE gives E → AD. So F2 = {A → DE, E → A} (E → D follows).</li>
+    </ul>
+    <div class="box pink">
+      <p><strong>Never just pick the FDs of F whose attributes fit inside Ri.</strong> BC → A is not in F, but it holds on ABC. Projecting only the given FDs misses FDs like this, and then you misjudge both dependency preservation and the normal form of the piece. Easy ones to miss: BC → A on ABC under {B → E, CE → A}; AC → E on ACE under {A → D, CD → E, E → D}; MN → LP on LMNP under {M → O, NO → P, P → L, L → MN}; and B → A, C → B, D → C in the cyclic example below. Always go through closures.</p>
+    </div>
+
+    <h3 id="dp-test">Testing ∪Fi against F</h3>
+    <p>For each FD X → Y of F, compute X⁺ using only F1 ∪ … ∪ Fk. If Y ⊆ X⁺ for every FD, the decomposition is dependency preserving. This is the same "does G cover F" check from <a class="xref" href="ch02.html#cover">Chapter 2</a>.</p>
+    <p>Running example, G = F1 ∪ F2 = {A → BC, BC → A, A → DE, E → A} <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=130">L7A–C p.130</a>: A → BC ✓ and E → A ✓ are in G. B → D: B⁺ under G is B, so ✗. CD → E: (CD)⁺ under G is CD, so ✗. <strong>Lossless but not dependency preserving.</strong> B → D and CD → E are lost.</p>
+    <p><strong>An FD can be preserved even when no piece contains all its attributes.</strong> R(A,B,C,D), F = {A → B, B → C, C → D, D → A}, pieces AB, BC, CD. Is D → A lost? Every attribute is a key here, so F1 = {A → B, B → A}, F2 = {B → C, C → B}, F3 = {C → D, D → C}. The reverse FDs come from F⁺. Under their union, D⁺ = DCBA ∋ A. <strong>Preserved</strong> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=181">L7A–C p.181</a>. It is lossless too: AB and BC merge on B (a key), then ABC and CD merge on C <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/16%20-%20Lecture%207D%20-%20Non-Binary%20Decomposition%20and%20Chase%20Test.pdf#page=38">L7D p.38</a>.</p>
+    <div class="box green">
+      <p><strong>Fast test for one FD X → Y, without listing any Fi.</strong> Start with Z = X. Repeat over the pieces until Z stops growing: for each Ri, Z := Z ∪ ((Z ∩ Ri)⁺ ∩ Ri), with the closure taken under the full F. The FD is preserved iff Y ⊆ Z at the end. (It computes the closure of X under ∪Fi directly.)</p>
+      <p>D → A over AB, BC, CD: Z = D → (via CD) CD → (via BC) BCD → (via AB) ABCD ∋ A. Preserved.<br>
+      B → D over ABC, ADE: Z = B; (B)⁺ ∩ ABC = B; B ∩ ADE = ∅. Z stays B. Lost.</p>
+    </div>
+
+    <h3 id="dp-quick" data-short="Quick check: direct, chain, or lost">Quick check: directly, through a chain, or not at all</h3>
+    <p>In the exam, most FDs settle in seconds:</p>
+    <ol>
+      <li><strong>Directly:</strong> all of X → Y's attributes sit inside one piece. Preserved.</li>
+      <li><strong>Through an intermediate:</strong> X → W is preserved in one piece and W → Y in another, as A → C via A → B (on AB) and B → C (on BC). Preserved.</li>
+      <li><strong>No intermediate:</strong> if the only sets that determine Y are those containing X (or Y itself), nothing can carry X to Y. Then X ∪ Y must sit together in a single piece, or the FD is lost. AB → C under {AB → C, C → B} is the standard case: only sets containing AB or C determine C, so A, B, C must share a piece <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/19%20-%20Lecture%208D%20-%20GATE%20Questions%20on%20Decomposition.pdf#page=97">L8D p.97</a>.</li>
+    </ol>
+    <p>Two more fully worked cases, from the same R(A,B,C) with F = {A → B, B → C, A → C} (key A) <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=161">L7A–C p.161</a>:</p>
+    <ul>
+      <li>AB, AC: lossless (A is a key of both). F1 = {A → B}, F2 = {A → C}; under them B⁺ = B, so <strong>B → C is lost</strong>.</li>
+      <li>AB, BC: lossless (B is a key of BC). F1 = {A → B}, F2 = {B → C}; A → C follows. <strong>Preserved.</strong></li>
+    </ul>
+    <p>Same R, same F; only the choice of pieces changed. Split along the FDs (B → C gets the table BC), not just along the key.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="independent" data-short="The two properties are independent">Lossless and dependency preservation are independent</h2>
+    <p>Neither property implies the other. All four combinations happen:</p>
+    <table>
+      <tr><th></th><th>Dependency preserving</th><th>Not dependency preserving</th></tr>
+      <tr><th>Lossless</th><td>R(A,B,C), {A → B, B → C}: <strong>AB, BC</strong></td><td>Same R, F: <strong>AB, AC</strong> (B → C lost). Also ABC, ADE in the running example.</td></tr>
+      <tr><th>Lossy</th><td>R(A,B,C,D), {A → B, C → D}: <strong>AB, CD</strong> (no common attribute) <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=171">L7A–C p.171</a></td><td>R(A,B,C), {AB → C, C → B}: <strong>AB, BC</strong> (B⁺ = B; AB → C lost) <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=179">L7A–C p.179</a></td></tr>
+    </table>
+    <p>On that last R, {AC, BC} is lossless (C⁺ = CB ⊇ BC) but loses AB → C, and {AB, AC} is lossy (A⁺ = A) and loses both FDs. Remember R(A,B,C), {AB → C, C → B}: it comes back below as the relation that has no good BCNF decomposition.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="nf-decomp">Decomposing into a normal form</h2>
+    <p>"R is not in X-NF; decompose it" (X = 2, 3 or BC). First be clear which of two different questions you are being asked <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=120">L8B–C p.120</a>:</p>
+    <div class="grid2">
+      <div class="box blue">
+        <p><strong>"Is D an X-NF decomposition?"</strong></p>
+        <p>Check each piece on its own (with its projected FDs). Every piece in X-NF ⇒ yes. Lossless and dependency preservation are <em>not part of this question</em>.</p>
+      </div>
+      <div class="box blue">
+        <p><strong>"Give an X-NF decomposition."</strong></p>
+        <p>Every piece in X-NF, <strong>lossless: must</strong>, dependency preserving: must <em>if possible</em>. Use the algorithms below.</p>
+      </div>
+    </div>
+    <p>Why lossless has to be demanded explicitly: <strong>every relation with at most two attributes is in BCNF</strong>. For R(A,B), the only possible non-trivial FDs are A → B and B → A, and in every case the left side is a key <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=97">L8B–C p.97</a>. So if losslessness didn't matter, "BCNF decomposition" would be trivial: chop R into pairs.</p>
+    <p>R(A,B,C,D), F = {A → B, C → D} (key AC). Is {AB, CD} a BCNF decomposition? <strong>Yes</strong>: both pieces have two attributes. It is even dependency preserving. But it is lossy (AB ∩ CD = ∅), so it is useless <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/19%20-%20Lecture%208D%20-%20GATE%20Questions%20on%20Decomposition.pdf#page=27">L8D p.27</a>. The good answer adds the key: {AB, CD, AC} is BCNF, lossless (AC ⋈ AB on A, then ⋈ CD on C) and dependency preserving. Adding a key table is exactly step 4 of 3NF synthesis.</p>
+
+    <figure>
+      <svg viewBox="0 0 620 170" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif">
+        <rect x="40" y="60" width="110" height="44" fill="#C3F07A" stroke="#141414" stroke-width="2"/>
+        <rect x="150" y="60" width="200" height="44" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+        <rect x="350" y="60" width="230" height="44" fill="#FFF4D9" stroke="#141414" stroke-width="2"/>
+        <text x="95" y="88" text-anchor="middle" font-size="16" font-weight="700">X</text>
+        <text x="250" y="88" text-anchor="middle" font-size="15">X⁺ − X</text>
+        <text x="465" y="88" text-anchor="middle" font-size="15">R − X⁺ (the rest)</text>
+        <path d="M40 50 V36 H350 V50" fill="none" stroke="#141414" stroke-width="2"/>
+        <text x="195" y="28" text-anchor="middle" font-size="14" font-weight="700" font-family="Space Mono, monospace">R1 = X⁺</text>
+        <path d="M40 114 V128 H150 M350 128 H580 V114" fill="none" stroke="#141414" stroke-width="2"/>
+        <path d="M150 128 H350" fill="none" stroke="#141414" stroke-width="2" stroke-dasharray="5 5"/>
+        <text x="310" y="152" text-anchor="middle" font-size="14" font-weight="700" font-family="Space Mono, monospace">R2 = X ∪ (R − X⁺)</text>
+      </svg>
+      <figcaption>The split used by both the 2NF and the BCNF algorithm, for a violating FD X → … . The two pieces share exactly X, and X → X⁺ = R1, so the binary test passes: always lossless.</figcaption>
+    </figure>
+
+    <h3 id="twonf-decomp">2NF decomposition</h3>
+    <p>A 2NF violation is X → A with X a <em>proper</em> subset of some candidate key and A non-prime (<a class="xref" href="ch03.html#2nf">Chapter 3</a>). Separate it out <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/17%20-%20Lecture%208A%20-%202NF%20Decomposition.pdf#page=11">L8A p.11</a>:</p>
+    <pre>R1 = (R − X⁺) ∪ X        R2 = X⁺        (X stays in R1 so the join is lossless)</pre>
+    <p>Then re-check each piece for 2NF with its projected FDs, and repeat.</p>
+    <p><strong>Example</strong> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/17%20-%20Lecture%208A%20-%202NF%20Decomposition.pdf#page=14">L8A p.14</a>: R(a,b,c,d,e,f), F = {a → bc, d → e, ad → f}. Key ad; non-prime b, c, e, f. a⁺ = abc and d⁺ = de, so a → b, a → c and d → e are partial. Split on a: (adef) and (abc). In adef, d → e is still partial: split into (adf) and (de). Final <strong>(adf), (abc), (de)</strong>, the same as removing all violations at once with R − a⁺ − d⁺ + a + d. Lossless, and each FD sits in one piece.</p>
+    <div class="box pink">
+      <p><strong>Trap 1: find every candidate key first</strong> (<a class="xref" href="ch02.html#find-ck">how</a>). R(a,b,c,d), F = {abc → d, acd → b, d → c, bcd → a}. It is tempting to take keys ad, bd, call c non-prime and "fix" d → c. But abc⁺ = abcd and no proper subset of abc is a key, so <strong>abc is a key too</strong>. All four attributes are prime, so d → c violates nothing. R is already in 2NF (indeed 3NF) and needs no decomposition <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/17%20-%20Lecture%208A%20-%202NF%20Decomposition.pdf#page=25">L8A p.25</a>. The "fix" (abd, dc) would also lose abc → d.</p>
+      <p><strong>Trap 2: the X⁺ split is always lossless, but not always dependency preserving.</strong> R(a,b,c,d), F = {a → b, bc → d}, key ac. a → b is partial; splitting on a⁺ = ab gives (acd) and (ab). The projected FDs are ac → d and a → b, and bc → d is lost.</p>
+    </div>
+    <p>It is still true that <strong>a lossless, dependency-preserving 2NF decomposition always exists</strong> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/17%20-%20Lecture%208A%20-%202NF%20Decomposition.pdf#page=23">L8A p.23</a>. 3NF synthesis (below) produces one, and 3NF implies 2NF. It just isn't guaranteed to come out of the mechanical X⁺ split. For a → b, bc → d, synthesis gives (ab), (bcd), (ac).</p>
+
+    <h3 id="bcnf-decomp">BCNF decomposition algorithm</h3>
+    <p>Guarantees a lossless decomposition into BCNF pieces <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=125">L8B–C p.125</a>:</p>
+    <div class="box green">
+      <ol>
+        <li>If R is in BCNF, stop.</li>
+        <li>Otherwise pick <em>a</em> violation X → A (non-trivial, X not a superkey). Compute X⁺ (under the FDs of R).</li>
+        <li>Split: <strong>R1 = X⁺</strong>, <strong>R2 = (R − X⁺) ∪ X</strong>.</li>
+        <li>Compute the projected FDs of R1 and R2, and repeat on any piece not in BCNF.</li>
+      </ol>
+    </div>
+    <p>Lossless at every step for the reason in the figure. Use the whole closure X⁺, not just XA: it gets more done in one split. And do step 4 properly. R1 = X⁺ can itself violate BCNF, and only the projected FDs show it.</p>
+    <p><strong>Example: the movie schema</strong> (Ullman 3.19) <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=142">L8B–C p.142</a>. R(T, Y, S, P, A) = (title, year, studioName, president, presAddr), F = {TY → S, S → P, P → A}. The only key is TY; S → P and P → A violate BCNF.</p>
+    <ul>
+      <li>Take S → P: S⁺ = SPA. Pieces SPA and TYS. TYS (TY → S) is BCNF. SPA has S → P and P → A with key S, so P → A still violates. Split on P⁺ = PA: PA and SP.</li>
+      <li>Final: <strong>TYS, SP, PA</strong>. Starting with P → A instead gives PA and TYSP, then TYS and SP: the same three tables.</li>
+    </ul>
+    <p><strong>The result can depend on which violation you take first</strong> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=141">L8B–C p.141</a>. R(A,B,C), F = {A → B, C → B}, key AC, both FDs violate. Taking A → B gives AB, AC (C → B lost). Taking C → B gives CB, AC (A → B lost). Both are lossless BCNF decompositions; they differ, and each loses a different FD.</p>
+    <p><strong>BCNF can lose FDs.</strong> Running example R(A,B,C,D,E), F = {A → BC, CD → E, B → D, E → A}, keys A, E, BC, CD <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=153">L8B–C p.153</a>. The only violation is B → D (B⁺ = BD). Split: <strong>BD</strong> and <strong>ABCE</strong>. ABCE projects to A → BCE, E → A, BC → A (keys A, E, BC), so it is BCNF. Lossless, but CD → E is lost: no piece holds C, D and E together, and nothing else carries CD to E.</p>
+
+    <h3 id="abc-case" data-short="The AB → C, C → B case">The R(A,B,C), AB → C, C → B case</h3>
+    <p>This one relation answers a whole family of GATE questions <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=156">L8B–C p.156</a>.</p>
+    <ul>
+      <li>Keys: AB and AC. Every attribute is prime, so R is in <strong>3NF</strong>. C → B has a non-superkey left side, so R is <strong>not in BCNF</strong> (<a class="xref" href="ch03.html#3nf-not-bcnf">definitions</a>), and C → B is exactly the FD that <a class="xref" href="ch03.html#which-fds">repeats data</a> in it.</li>
+      <li>Lossless BCNF decomposition: C⁺ = CB, giving <strong>CB, AC</strong>. It loses AB → C.</li>
+      <li><strong>No</strong> BCNF decomposition preserves AB → C. Only sets containing AB or C determine C, so AB → C has no intermediate, and some piece must contain A, B and C. That piece is R itself, which is not BCNF.</li>
+      <li>So for this R you get BCNF + lossless (CB, AC, losing AB → C) or lossless + preserving (keep R, which is only 3NF), never all three <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=160">L8B–C p.160</a>. BCNF + preserving is impossible even if you accept a lossy split, because AB → C alone forces A, B, C into one piece.</li>
+    </ul>
+    <div class="box yellow">
+      <p><strong>Spot the shape:</strong> an FD <strong>non-superkey → prime attribute</strong> (C → B), next to a key FD that needs all three attributes (AB → C). 3NF allows the first; BCNF forbids it. Wherever it appears, BCNF + dependency preservation is impossible. It shows up as: Z(Q,R,S) with QR → S, S → Q in GATE 2019; AB → C, C → AD in GATE 2001; (city, street) → zip, zip → city.</p>
+    </div>
+
+    <h3 id="threenf-synthesis">3NF synthesis</h3>
+    <p>Running the BCNF algorithm also gives a lossless 3NF decomposition (BCNF ⇒ 3NF), but it may lose FDs. The <strong>3NF synthesis algorithm</strong> (Bernstein) guarantees <strong>lossless + dependency preserving + every piece in 3NF</strong>, for every relation <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=170">L8B–C p.170</a>. It works differently from the 2NF and BCNF algorithms: instead of splitting R on violations, it <em>builds</em> tables from the FDs.</p>
+    <div class="box green">
+      <ol>
+        <li>Find a <strong>minimal cover</strong> Fc of F (<a class="xref" href="ch02.html#mc-procedure">Chapter 2</a>).</li>
+        <li>Merge FDs in Fc with the same left side: X → A1, X → A2 become X → A1A2.</li>
+        <li>For every FD X → A1A2… make a table (X A1 A2 …).</li>
+        <li>If <strong>no</strong> table contains a candidate key of R, add one table holding <strong>any one</strong> candidate key.</li>
+        <li>Delete any table whose attributes are a subset of another table's.</li>
+      </ol>
+      <p><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=174">L8B–C p.174</a></p>
+    </div>
+    <ul>
+      <li><strong>Dependency preserving:</strong> every FD of the cover sits whole inside its own table.</li>
+      <li><strong>Lossless:</strong> because of the key table. In the chase, the key table's row picks up every attribute through the cover FDs and becomes all a. Skip step 4 and it can go wrong: {A → B, C → D} gives AB, CD (lossy); the key table AC repairs it.</li>
+    </ul>
+    <p><strong>Example</strong> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=176">L8B–C p.176</a>: R(A,B,C,D,E), F = {AB → C, C → B, A → D}. Keys: A and E are on no right side, so both are in every key; (ACE)⁺ = ABCDE and (ABE)⁺ = ABCDE, so the keys are ACE and ABE. Prime attributes A, B, C, E; D is non-prime, so A → D breaks 3NF.</p>
+    <ol>
+      <li>F is already a minimal cover (A⁺ = AD and B⁺ = B, so AB → C has no extraneous attribute; no FD is redundant).</li>
+      <li>No common left sides.</li>
+      <li>Tables ABC, CB, AD.</li>
+      <li>None contains ACE or ABE: add ACE.</li>
+      <li>CB ⊆ ABC: drop CB.</li>
+    </ol>
+    <p>Result: <strong>ABC, AD, ACE</strong>. ABE instead of ACE is equally correct <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=188">L8B–C p.188</a>. Note that ABC is in 3NF but <em>not</em> BCNF: it is the AB → C, C → B relation again. Synthesis guarantees 3NF, not BCNF.</p>
+    <p>Things worth knowing about synthesis:</p>
+    <ul>
+      <li><strong>Not unique.</strong> The answer depends on the minimal cover (there can be several: <a class="xref" href="ch02.html#not-unique">example</a>), the key you add, and whether you merge.</li>
+      <li><strong>No need to test 3NF first.</strong> Testing 3NF needs every candidate key; synthesis needs one minimal cover and one key. Just run it <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=185">L8B–C p.185</a>. It may split a relation that was already in 3NF, which is allowed.</li>
+      <li><strong>If R is already in BCNF, every table synthesis produces is BCNF</strong> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=187">L8B–C p.187</a>. Any non-trivial FD holding in a piece is in F⁺, so its left side is a superkey of R, hence of the piece.</li>
+      <li><strong>The cover must really be minimal.</strong> Left-reduce every FD using closures under the full F. With A → BCD, BC → DE, B → D, D → A, B⁺ already contains E, so BC → E must become B → E. Getting this wrong still gives a valid 3NF answer, but not the one the algorithm produces. That question is on the <a class="xref" href="ch04-q.html#ch04-q13">practice page</a>.</li>
+    </ul>
+
+    <!-- ===================================================== -->
+    <h2 id="every-some" data-short="“Every” vs “some” statements">"Every" vs "some": the true/false statements</h2>
+    <p>A "BCNF decomposition" is <em>any</em> decomposition whose pieces are all in BCNF; likewise for 3NF <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/19%20-%20Lecture%208D%20-%20GATE%20Questions%20on%20Decomposition.pdf#page=32">L8D p.32</a>. The name says nothing about lossless or preserving. Splitting R(A,B,C,D,E) into five single-attribute tables puts every piece in every normal form, and it is lossy and loses all FDs. So statements about <em>every</em> such decomposition are false, while the algorithms guarantee that <em>some</em> good one exists. For an arbitrary relation R <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/19%20-%20Lecture%208D%20-%20GATE%20Questions%20on%20Decomposition.pdf#page=33">L8D p.33</a>:</p>
+    <table>
+      <tr><th>Statement</th><th>3NF</th><th>BCNF</th></tr>
+      <tr><td><strong>Every</strong> X-NF decomposition of R is lossless</td><td class="no">False</td><td class="no">False</td></tr>
+      <tr><td><strong>Every</strong> X-NF decomposition of R is lossless and dependency preserving</td><td class="no">False</td><td class="no">False</td></tr>
+      <tr><td><strong>Some</strong> X-NF decomposition of R is lossless (always exists)</td><td class="ok">True</td><td class="ok">True</td></tr>
+      <tr><td><strong>Some</strong> X-NF decomposition of R is lossless and dependency preserving (always exists)</td><td class="ok">True</td><td class="no">False</td></tr>
+    </table>
+    <p>The last row is the whole point. It is false for BCNF <em>as a claim about every R</em> (R(A,B,C), AB → C, C → B has none). Many relations do have one: any relation already in BCNF, or {A → B, C → D} with AB, CD, AC.</p>
+    <div class="box pink">
+      <p><strong>Reading the wording in an exam.</strong> "BCNF decomposition is always lossless" in an option usually means "the decomposition the BCNF algorithm produces". If the options only make sense that way, answer by the algorithm: <strong>3NF (synthesis) = lossless + preserving; BCNF (algorithm) = lossless, preservation not guaranteed.</strong> If the wording says <em>every</em> or <em>any</em>, apply the table above. NIELIT 2017 (S1–S4) is the standard case; its official answer follows the algorithm reading <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/19%20-%20Lecture%208D%20-%20GATE%20Questions%20on%20Decomposition.pdf#page=104">L8D p.104</a>.</p>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="summary">What is always possible</h2>
+    <div class="box yellow">
+      <ul>
+        <li>For <strong>every</strong> R: a lossless, dependency-preserving decomposition into <strong>3NF</strong> exists (synthesis). Hence also into 2NF.</li>
+        <li>For <strong>every</strong> R: a lossless decomposition into <strong>BCNF</strong> exists (BCNF algorithm). It may or may not preserve dependencies.</li>
+        <li>For <strong>some</strong> R, no decomposition is BCNF + lossless + preserving at once (R(A,B,C), AB → C, C → B).</li>
+        <li>BCNF is strictly stronger than 3NF; the gap is exactly the FD "non-superkey → prime attribute".</li>
+      </ul>
+      <p><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/19%20-%20Lecture%208D%20-%20GATE%20Questions%20on%20Decomposition.pdf#page=61">L8D p.61</a></p>
+    </div>
+    <table>
+      <tr><th></th><th>3NF (by synthesis)</th><th>BCNF</th></tr>
+      <tr><td>Lose FDs?</td><td>No</td><td>Possible</td></tr>
+      <tr><td>Redundancy caused by FDs?</td><td>Possible</td><td>None</td></tr>
+    </table>
+    <p>BCNF removes <em>all</em> redundancy caused by FDs. Every non-trivial FD in each piece has a superkey on the left, so no FD forces a value to repeat (GATE 2002 asks exactly this) <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=78">L8B–C p.78</a>. BCNF is not free of all redundancy, though: a table holding two independent many-to-many facts (sid, course, movie) has no non-trivial FD, is in BCNF, and still repeats data. That is multivalued-dependency redundancy, which 4NF handles and GATE doesn't test (<a class="xref" href="ch03.html#bcnf-facts">Chapter 3</a>).</p>
+    <p>So which target is used in practice? <strong>3NF.</strong> When BCNF and dependency preservation conflict, designers keep dependency preservation and accept 3NF. 3NF is the minimal relaxation of BCNF that always allows a dependency-preserving design, and it is "considered adequate for normal relational database design" (GATE 1998) <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/19%20-%20Lecture%208D%20-%20GATE%20Questions%20on%20Decomposition.pdf#page=110">L8D p.110</a>.</p>
+
+    <div class="pager">
+      <a href="ch03.html"><small>← Previous</small>Normal forms</a>
+      <a href="ch04-q.html"><small>Practice →</small>Questions for this chapter</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>

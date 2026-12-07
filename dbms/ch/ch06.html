@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuple relational calculus · DBMS & Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch06" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <span>06 · Tuple relational calculus</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch06-q.html">Practice →</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 06 · Module 3, Lectures 1–4</span>
+    <h1>Tuple relational calculus: <span class="hl">say what, not how.</span></h1>
+    <p class="lede">TRC is first-order logic over tuples. GATE asks two things about it: what does this expression return, and is it the same as this RA or SQL query? Both come down to two habits: unpack the quantifiers carefully, and check that every output value really comes from the database.</p>
+
+    <h2 id="declarative">Declarative: the logic, not the procedure</h2>
+    <p>An RA expression fixes an order of operations. <code>π<sub>A</sub>(σ<sub>C</sub>(R ⋈ S))</code> joins, then selects. <code>π<sub>A</sub>(σ<sub>C</sub>(R) ⋈ S)</code> selects first. When C mentions only R's attributes, both give the same answer by different procedures, so RA is a <strong>procedural</strong> language: a recipe. A TRC query only states the condition a result tuple must satisfy and says nothing about the order of evaluation. That makes it <strong>declarative</strong> (non-procedural), like SQL, which grew out of it. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=16">M3 L1–3 p.16</a></p>
+    <p>TRC has no join, projection or division operators. The logic does their work: <span class="sym">∧ ∨ ¬ ⇒</span> and the quantifiers <span class="sym">∃ ∀</span>. In particular, division turns into a plain <span class="sym">∀</span>, which is the main reason this chapter exists.</p>
+    <p>Like RA, TRC works on <strong>sets</strong>: no relation (input, intermediate or output) contains a duplicate row. SQL works on <strong>bags</strong>. So when you compare a TRC answer with an SQL query, a value that TRC shows once may appear several times in SQL unless the query says <code>DISTINCT</code> (<a class="xref" href="ch07.html#bags">bags in SQL</a>). Questions that count rows often turn on this. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=64">M3 L4 p.64</a></p>
+
+    <h2 id="anatomy" data-short="Anatomy of { t | P(t) }">Anatomy of { t | P(t) }</h2>
+    <p>A query <code>{ t | P(t) }</code> is the set of all tuples <code>t</code> for which the formula <code>P(t)</code> is true. <code>t</code> is a <strong>tuple variable</strong>. Just as <code>x</code> in <code>x + y = 5</code> holds one integer at a time, <code>t</code> holds one tuple at a time. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=22">M3 L1–3 p.22</a></p>
+    <ul>
+      <li><code>t ∈ r</code> (also written <code>r(t)</code>): <code>t</code> ranges over the tuples of <code>r</code>.</li>
+      <li><code>t.A</code> (also written <code>t[A]</code>): the value of <code>t</code> on attribute <code>A</code>. Always qualify it: write <code>t.B = 17</code>, never a bare <code>B = 17</code>.</li>
+      <li>Atoms are <code>t ∈ r</code>, <code>t.A op x.B</code> and <code>t.A op constant</code>, with op one of <code>= ≠ &lt; ≤ &gt; ≥</code>. Formulas combine atoms with <span class="sym">∧ ∨ ¬ ⇒</span> and <span class="sym">∃ ∀</span>.</li>
+      <li><code>=</code> is a condition, not an assignment. Still, it helps to read <code>t.A = x.A</code> as "<code>x</code> <em>supplies</em> the value of <code>t.A</code>".</li>
+    </ul>
+
+    <h3 id="free-bound">Free and bound variables</h3>
+    <div class="box blue">
+      <span class="tag">Rule</span>
+      <p>The variable(s) to the left of the bar are <strong>free</strong>. Every other variable on the right must be <strong>bound</strong> by an <span class="sym">∃</span> or <span class="sym">∀</span>. Only the output variable may be free. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=72">M3 L4 p.72</a></p>
+    </div>
+    <p>For example, take "names of sailors who reserved boat 103":</p>
+<pre>✓ { t.sname | t ∈ Sailors ∧ ∃x∈Reserves ( x.sid = t.sid ∧ x.bid = 103 ) }
+
+✗ { t.sname | t ∈ Sailors ∧ x ∈ Reserves ∧ x.sid = t.sid ∧ x.bid = 103 }
+      x is free but is not an output variable
+
+✗ { t.sname | t ∈ Sailors ∧ ∃x∈Reserves ( x.sid = t.sid ) ∧ x.bid = 103 }
+      the last x is outside the ∃'s parentheses: a new, free x</pre>
+    <p><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=71">M3 L4 p.71</a> A bound variable exists only inside its quantifier's parentheses. That is also why the same name can be reused: <code>∃x P(x) ∨ ∃x Q(x)</code> means exactly <code>∃x P(x) ∨ ∃y Q(y)</code>. The two x's are independent placeholders, and textbook answers reuse names like this all the time. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=83">M3 L1–3 p.83</a></p>
+    <p>When the free variable is not ranged over a relation (no <code>t ∈ r</code>), its <strong>schema is exactly the set of its attributes that appear in the formula</strong>. In <code>{ t | ∃x∈r ( t.A = x.A ) }</code>, only <code>t.A</code> appears, so <code>t</code> has schema (A). <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=54">M3 L1–3 p.54</a></p>
+
+    <h3 id="bounded" data-short="∃ with ∧, ∀ with ⇒">Range-restricted quantifiers: ∃ goes with ∧, ∀ goes with ⇒</h3>
+    <p><code>∃x∈r</code> and <code>∀x∈r</code> are shorthand. Unpacked into plain first-order logic they look different, and that difference is the most common trap in TRC questions. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=47">M3 L4 p.47</a></p>
+<pre>∃x∈r P(x)  ≡  ∃x ( x ∈ r ∧ P(x) )
+∀x∈r P(x)  ≡  ∀x ( x ∈ r ⇒ P(x) )  ≡  ∀x ( x ∉ r ∨ P(x) )
+
+p ⇒ q  ≡  ¬p ∨ q          ¬∃x P  ≡  ∀x ¬P          ¬∀x P  ≡  ∃x ¬P
+so   ∀x∈r P(x)  ≡  ¬∃x∈r ¬P(x)</pre>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p>Swap the connectives and the meaning collapses. <code>∀x ( x ∈ r ∧ P(x) )</code> claims that every tuple in the universe is in <code>r</code>, so it is false. <code>∃x ( x ∈ r ⇒ P(x) )</code> is true as soon as any tuple outside <code>r</code> exists. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=165">M3 L1–3 p.165</a></p>
+      <p>The same rule applies <em>inside</em> a restricted <span class="sym">∀</span>. "For every red boat, …" is <code>∀b∈Boats ( b.color = 'red' ⇒ … )</code>. Writing <code>∧</code> there demands that every boat be red.</p>
+    </div>
+    <p><strong>Vacuous truth.</strong> If <code>r</code> is empty, <code>∀x∈r P(x)</code> is <em>true</em> and <code>∃x∈r P(x)</code> is <em>false</em>. Most of the "looks right, but…" expressions later in this chapter fail exactly here.</p>
+
+    <h2 id="two-ways">Two ways to write the same query</h2>
+    <p>Every query in this module is written two ways. The names "Way 1" and "Way 2" are the course's own. Navathe uses only Way 1, Korth and Ramakrishnan mostly Way 2, and GATE options use both, so you need to read both fluently. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=33">M3 L1–3 p.33</a></p>
+    <table>
+      <tr><th></th><th>Way 1: relation + logic → result</th><th>Way 2: result → logic</th></tr>
+      <tr><td><strong>Free variable</strong></td><td>ranges over an input relation: <code>t ∈ r</code></td><td><em>is</em> the result tuple; it has no range</td></tr>
+      <tr><td><strong>Output attributes</strong></td><td>listed in the head: <code>{ t.A, t.C | t ∈ r }</code></td><td>the attributes of <code>t</code> that appear, each pinned by <code>t.A = x.A</code> to a bound <code>x</code></td></tr>
+      <tr><td><strong>Seen in</strong></td><td>Navathe: <code>{ t.FNAME | EMPLOYEE(t) ∧ … }</code></td><td>Korth: <code>t[A] = p[A]</code>; Ramakrishnan: <code>{ P | ∃S∈Sailors (… P.sname = S.sname) }</code></td></tr>
+      <tr><td><strong>Feel</strong></td><td>short and close to RA; you may list several free variables (<code>{ t1, t2 | … }</code>)</td><td>exactly one free variable; you describe the answer itself and every other variable is bound</td></tr>
+    </table>
+    <p>When the output is a <em>whole tuple of one relation</em>, the two ways say the same thing. <code>{ t | t ∈ R ∧ t.A = 10 }</code> and <code>{ t | ∃x∈R ( t = x ∧ x.A = 10 ) }</code> are equal, where <code>t = x</code> is shorthand for equality on every attribute. They differ only when the output is <em>some</em> attributes of a relation, or attributes from several relations. Both ways are equally powerful. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=108">M3 L4 p.108</a></p>
+    <div class="box green">
+      <span class="tag">Method</span>
+      <p><strong>Writing Way 2: ask where each value of the result tuple comes from.</strong> <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=61">M3 L4 p.61</a></p>
+      <ol>
+        <li>Draw the result table. Its columns are <code>t</code>'s schema.</li>
+        <li>For each column, name the source tuple with <span class="sym">∃</span> and equate: <code>t.sname = x.sname</code>.</li>
+        <li>Add the conditions on the sources: join conditions (<code>x.sid = y.sid</code>) and selections (<code>y.bid = 103</code>).</li>
+      </ol>
+      <p>Every attribute of <code>t</code> that you mention must end up equal to an attribute of some bound tuple. A condition on <code>t</code> alone (like <code>t.B = 17</code> or <code>t.sal ≥ x.sal</code>) does not supply a value.</p>
+    </div>
+    <figure>
+      <svg viewBox="0 0 660 230" xmlns="http://www.w3.org/2000/svg" font-family="Space Mono, monospace" font-size="14">
+        <defs><marker id="ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#141414"/></marker></defs>
+        <text x="30" y="30" font-weight="700">r (A, B, C)</text>
+        <g stroke="#141414" stroke-width="2">
+          <rect x="30" y="40" width="150" height="28" fill="#141414"/>
+          <rect x="30" y="68" width="150" height="28" fill="#C3F07A"/>
+          <rect x="30" y="96" width="150" height="28" fill="#C3F07A"/>
+          <rect x="30" y="124" width="150" height="28" fill="#C3F07A"/>
+          <rect x="30" y="152" width="150" height="28" fill="#C3F07A"/>
+          <line x1="80" y1="40" x2="80" y2="180"/><line x1="130" y1="40" x2="130" y2="180"/>
+        </g>
+        <g text-anchor="middle">
+          <text x="55" y="59" fill="#fff">A</text><text x="105" y="59" fill="#fff">B</text><text x="155" y="59" fill="#fff">C</text>
+          <text x="55" y="87">α</text><text x="105" y="87">10</text><text x="155" y="87">1</text>
+          <text x="55" y="115">α</text><text x="105" y="115">20</text><text x="155" y="115">1</text>
+          <text x="55" y="143">β</text><text x="105" y="143">30</text><text x="155" y="143">1</text>
+          <text x="55" y="171">β</text><text x="105" y="171">40</text><text x="155" y="171">2</text>
+        </g>
+        <text x="450" y="30" font-weight="700">result t (A, C)</text>
+        <g stroke="#141414" stroke-width="2">
+          <rect x="450" y="40" width="100" height="28" fill="#141414"/>
+          <rect x="450" y="68" width="100" height="28" fill="#C3F07A"/>
+          <rect x="450" y="96" width="100" height="28" fill="#C3F07A"/>
+          <rect x="450" y="124" width="100" height="28" fill="#C3F07A"/>
+          <rect x="450" y="152" width="100" height="28" fill="#F6A8D6"/>
+          <line x1="500" y1="40" x2="500" y2="180"/>
+          <line x1="455" y1="166" x2="545" y2="166"/>
+        </g>
+        <g text-anchor="middle">
+          <text x="475" y="59" fill="#fff">A</text><text x="525" y="59" fill="#fff">C</text>
+          <text x="475" y="87">α</text><text x="525" y="87">1</text>
+          <text x="475" y="115">β</text><text x="525" y="115">1</text>
+          <text x="475" y="143">β</text><text x="525" y="143">2</text>
+          <text x="475" y="171">α</text><text x="525" y="171">3</text>
+        </g>
+        <g stroke="#141414" stroke-width="2" fill="none" marker-end="url(#ar1)">
+          <path d="M182,82 L446,82"/>
+          <path d="M182,110 C300,110 330,86 446,84" stroke-dasharray="5 4"/>
+          <path d="M182,138 C300,138 330,110 446,110"/>
+          <path d="M182,166 C300,166 330,138 446,138"/>
+        </g>
+        <text x="200" y="74" font-size="12">∃x∈r : t.A = x.A ∧ t.C = x.C</text>
+        <text x="560" y="171" font-size="12">no x has</text>
+        <text x="560" y="186" font-size="12">(α, _, 3)</text>
+        <text x="30" y="215" font-size="12">{ t | ∃x∈r ( t.A = x.A ∧ t.C = x.C ) }   (dashed: a second supplier of (α,1))</text>
+      </svg>
+      <figcaption>Way 2 for π<sub>A,C</sub>(r): stand at the result and accept a candidate only if some tuple of r supplies all of its values. Rows 1 and 2 both supply (α,1), and the set keeps it once. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=58">M3 L1–3 p.58</a></figcaption>
+    </figure>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p>Strictly, <code>π σ ⋈ ×</code> are not allowed inside a TRC formula. Some textbooks still write things like <code>t ∈ π<sub>R−S</sub>(r)</code>. If a question does that, don't reject the option on syntax. Read what it means. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=133">M3 L1–3 p.133</a></p>
+    </div>
+
+    <h2 id="ra-to-trc">Every RA operator in TRC</h2>
+    <p>Here is the whole translation in one table. Then come the three ideas in it that questions actually test. The set operations need union-compatible operands (<a class="xref" href="ch05.html#union-compat">union compatibility</a>).</p>
+    <table>
+      <tr><th>RA</th><th>Way 1</th><th>Way 2</th></tr>
+      <tr><td><code>σ<sub>B=17</sub>(r)</code>, r(A,B)</td><td><code>{ t | t ∈ r ∧ t.B = 17 }</code></td><td><code>{ t | ∃x∈r ( t.A = x.A ∧ t.B = x.B ∧ x.B = 17 ) }</code></td></tr>
+      <tr><td><code>π<sub>A</sub>(r)</code></td><td><code>{ t.A | t ∈ r }</code></td><td><code>{ t | ∃x∈r ( t.A = x.A ) }</code></td></tr>
+      <tr><td><code>π<sub>A</sub>(σ<sub>B=17</sub>(r))</code></td><td><code>{ t.A | t ∈ r ∧ t.B = 17 }</code></td><td><code>{ t | ∃x∈r ( x.B = 17 ∧ t.A = x.A ) }</code></td></tr>
+      <tr><td><code>r ∪ s</code></td><td><code>{ t | t ∈ r ∨ t ∈ s }</code></td><td><code>{ t | ∃x∈r ( t.A = x.A ∧ t.B = x.B ) ∨ ∃x∈s ( t.A = x.A ∧ t.B = x.B ) }</code></td></tr>
+      <tr><td><code>r ∩ s</code></td><td><code>{ t | t ∈ r ∧ t ∈ s }</code></td><td><code>{ t | ∃x∈r ( … ) ∧ ∃x∈s ( … ) }</code></td></tr>
+      <tr><td><code>r − s</code></td><td><code>{ t | t ∈ r ∧ t ∉ s }</code></td><td><code>{ t | ∃x∈r ( … ) ∧ ¬∃x∈s ( … ) }</code></td></tr>
+      <tr><td><code>r(A,B) × s(C,D)</code></td><td><code>{ t1, t2 | t1 ∈ r ∧ t2 ∈ s }</code></td><td><code>{ t | ∃p∈r ∃q∈s ( t.A = p.A ∧ t.B = p.B ∧ t.C = q.C ∧ t.D = q.D ) }</code></td></tr>
+      <tr><td><code>r(A,B) ⋈ s(A,D)</code></td><td><code>{ x, y.D | x ∈ r ∧ y ∈ s ∧ x.A = y.A }</code></td><td><code>{ t | ∃x∈r ∃y∈s ( t.A = x.A ∧ t.B = x.B ∧ t.A = y.A ∧ t.D = y.D ) }</code></td></tr>
+      <tr><td><code>r ÷ s</code></td><td colspan="2"><a class="xref" href="#for-all">its own section below</a></td></tr>
+    </table>
+    <p><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=22">M3 L4 p.22–43</a> In Way 1, a selection on two attributes of the same tuple is just <code>t.A = t.B</code>. For example, <code>σ<sub>A=B ∧ D&gt;5</sub>(r)</code> is <code>{ t | t ∈ r ∧ t.A = t.B ∧ t.D &gt; 5 }</code>. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=43">M3 L1–3 p.43</a></p>
+
+    <h3 id="one-supplier">σ and π: one supplier for the whole output tuple</h3>
+    <div class="tables">
+      <table class="rel"><caption>r(A, B, C)</caption>
+        <tr><th>A</th><th>B</th><th>C</th></tr>
+        <tr><td>α</td><td>10</td><td>1</td></tr><tr><td>α</td><td>20</td><td>1</td></tr>
+        <tr><td>β</td><td>30</td><td>1</td></tr><tr><td>β</td><td>40</td><td>2</td></tr>
+      </table>
+    </div>
+    <p>Take <code>π<sub>A,B</sub>(σ<sub>C=1</sub>(r))</code> written as <code>{ t | ∃x∈r ( x.C = 1 ∧ t.A = x.A ∧ t.B = x.B ) }</code>. Read <code>x.C = 1</code> as the σ part (a condition on the supplier) and the equalities as the π part (what the supplier hands to <code>t</code>). The result is {(α,10), (α,20), (β,30)}. A candidate like <strong>(β,10)</strong> is rejected: β occurs in row 3 and 10 in row 1, but a single <code>x</code> must supply <em>both</em> values. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=74">M3 L1–3 p.74</a></p>
+    <p>The same reasoning explains why the Way 2 selection lists every attribute. Take R(A,B) = {(16,17), (16,18), (17,17)} and <code>{ t | ∃x∈R ( t.A = x.A ∧ t.B = x.B ∧ x.B = 17 ) }</code>. The candidate (20,17) has B = 17 and is still rejected, because no <code>x</code> has A = 20. Drop <code>t.A = x.A</code> but keep mentioning <code>t.A</code> somewhere, and nothing ties <code>t.A</code> down: (20,17), (999,17), … all qualify. That is an unsafe expression (<a class="xref" href="#safety">safety</a>). <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=63">M3 L1–3 p.63</a></p>
+
+    <h3 id="set-ops">∪, ∩, −: the connectives do the work</h3>
+    <div class="tables">
+      <table class="rel"><caption>r(A, B)</caption><tr><th>A</th><th>B</th></tr><tr><td>α</td><td>1</td></tr><tr><td>α</td><td>2</td></tr><tr><td>β</td><td>1</td></tr></table>
+      <table class="rel"><caption>s(A, B)</caption><tr><th>A</th><th>B</th></tr><tr><td>α</td><td>2</td></tr><tr><td>β</td><td>3</td></tr></table>
+    </div>
+    <p>∪ is <span class="sym">∨</span>, ∩ is <span class="sym">∧</span>, and − is <span class="sym">∧ ¬</span>. Here <code>r ∪ s</code> = {(α,1), (α,2), (β,1), (β,3)}, <code>r ∩ s</code> = {(α,2)}, and <code>r − s</code> = {(α,1), (β,1)}. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=82">M3 L1–3 p.82</a></p>
+    <p>Difference is often written with <span class="sym">∀</span> instead of <span class="sym">¬∃</span>. Push the negation in, and you get "every tuple of s differs from t in at least one attribute": <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=99">M3 L1–3 p.99</a></p>
+<pre>¬∃x∈s ( x.A = t.A ∧ x.B = t.B )   ≡   ∀x∈s ( x.A ≠ t.A ∨ x.B ≠ t.B )</pre>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p><strong><span class="sym">∃</span> supplies values; <span class="sym">∀</span> does not.</strong> Replace both <span class="sym">∃</span>'s in the Way 2 union by <span class="sym">∀</span>: <code>{ t | ∀x∈r ( t.A = x.A ∧ t.B = x.B ) ∨ ∀x∈s ( … ) }</code>. Now <code>t</code> must equal <em>every</em> tuple of r at once, or every tuple of s. With at least two distinct tuples in each, that is impossible, so the result is <strong>empty</strong>. If a relation had exactly one tuple, you would get that tuple. If one were empty, its <span class="sym">∀</span> would be vacuously true and <code>t</code> would be unconstrained. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=88">M3 L1–3 p.88</a></p>
+    </div>
+
+    <h3 id="product-join" data-short="×, ⋈ and the output schema">×, ⋈, and why the output schema decides the operator</h3>
+    <p>A cross product is <strong>two independent <span class="sym">∃</span></strong>, each supplying its own part of <code>t</code>. If both relations use the same attribute names, rename <code>t</code>'s columns. For r(A,B) × s(A,B) the result is t(A1, B1, A2, B2): <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=112">M3 L1–3 p.112</a></p>
+<pre>{ t | ∃x∈r ( t.A1 = x.A ∧ t.B1 = x.B ) ∧ ∃x∈s ( t.A2 = x.A ∧ t.B2 = x.B ) }</pre>
+    <p>Now keep the same prefix but give <code>t</code> only <strong>one</strong> copy of the columns, and make both tuples supply it:</p>
+<pre>R(A,B), S(C,D), t has schema (A,B) only:
+{ t | ∃p∈R ∃q∈S ( t.A = p.A ∧ t.B = p.B ∧ t.A = q.C ∧ t.B = q.D ) }</pre>
+    <p>Now <code>p</code> and <code>q</code> must agree with the same <code>t</code>, so this is <strong>R ∩ S</strong> (matching R's (A,B) against S's (C,D) by position), not a product. On the instance above, × gives 3 × 2 = 6 tuples and this gives 1, namely (α,2). In Way 2, <strong>the schema you give <code>t</code> decides the operator.</strong> <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=117">M3 L1–3 p.117</a></p>
+    <p>A natural join is the product plus equality on the common attributes, with each output attribute copied once. Korth's version for R(A,B,C,D) ⋈ S(B,D,E): <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=154">M3 L1–3 p.154</a></p>
+<pre>{ t | ∃p∈R ∃q∈S ( t.A = p.A ∧ t.B = p.B ∧ t.C = p.C ∧ t.D = p.D ∧ t.E = q.E
+                  ∧ p.B = q.B ∧ p.D = q.D ) }</pre>
+    <p>In Way 2 you can leave out the explicit join condition if you pin a common attribute of <code>t</code> from both sides. <code>t.A = x.A ∧ t.A = y.A</code> already forces <code>x.A = y.A</code>, which is how the r(A,B) ⋈ s(A,D) row of the table works. The Way 1 head <code>{ x, y.D | … }</code> is a "complex tuple": all of <code>x</code> followed by <code>y.D</code>. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=150">M3 L1–3 p.150</a></p>
+
+    <h2 id="for-all">For all: division in TRC</h2>
+    <p>In RA, division needed its own operator, plus a derivation from basic operators to compute it (<a class="xref" href="ch05.html#division">division in RA</a>). In TRC, "for all" is just <span class="sym">∀</span>.</p>
+    <div class="tables">
+      <table class="rel"><caption>R(A, B)</caption><tr><th>A</th><th>B</th></tr>
+        <tr><td>1</td><td>a</td></tr><tr><td>1</td><td>b</td></tr><tr><td>1</td><td>c</td></tr><tr><td>2</td><td>d</td></tr><tr><td>2</td><td>a</td></tr><tr><td>3</td><td>a</td></tr><tr><td>3</td><td>b</td></tr></table>
+      <table class="rel"><caption>S(B)</caption><tr><th>B</th></tr><tr><td>a</td></tr><tr><td>b</td></tr></table>
+      <table class="rel"><caption>R ÷ S: is (t.A, x.B) in R?</caption><tr><th>t.A</th><th>x = a</th><th>x = b</th><th>out?</th></tr>
+        <tr><td>1</td><td class="ok">(1,a) ✓</td><td class="ok">(1,b) ✓</td><td class="ok">1</td></tr>
+        <tr><td>2</td><td class="ok">(2,a) ✓</td><td class="no">(2,b) ✗</td><td class="no">—</td></tr>
+        <tr><td>3</td><td class="ok">(3,a) ✓</td><td class="ok">(3,b) ✓</td><td class="ok">3</td></tr></table>
+    </div>
+    <p><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=120">M3 L1–3 p.120</a> In words: <code>t</code> is in the result if, <strong>for every</strong> tuple <code>x</code> of S, <strong>there is</strong> a tuple <code>y</code> of R that equals <code>t</code> followed by <code>x</code>. That is <code>∀x∈S ∃y∈R ( y = tx )</code>, written out attribute by attribute.</p>
+
+    <h3 id="div-way2" data-short="Way 2: result first">Way 2: start from the answer</h3>
+<pre>looks right, unsafe when S = ∅:
+{ t | ∀x∈S ∃y∈R ( y.A = t.A ∧ y.B = x.B ) }
+
+safe Way 2:
+{ t | ∃p∈R ( t.A = p.A ) ∧ ∀x∈S ∃y∈R ( y.A = t.A ∧ y.B = x.B ) }</pre>
+    <p>This is the "core idea" reading of division: a candidate <code>t</code> qualifies when <code>{t} × S ⊆ R</code>. The first form works whenever S has at least one tuple, because then the inner <span class="sym">∃y</span> forces <code>t.A</code> to be an A-value of R. If S is empty, though, <code>∀x∈S (…)</code> is vacuously true for <em>every</em> <code>t</code>, and nothing else ties <code>t</code> to R, so every possible value comes out. RA says <code>R ÷ ∅ = π<sub>A</sub>(R)</code> (<a class="xref" href="ch05.html#div-edge">empty divisor in RA</a>). The range conjunct <code>∃p∈R ( t.A = p.A )</code> ("t.A is an A-value of R") fixes it. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=123">M3 L1–3 p.123</a></p>
+
+    <h3 id="div-way1" data-short="Way 1: walk over R">Way 1: walk over R</h3>
+<pre>{ t.A | t ∈ R ∧ ∀x∈S ∃y∈R ( y.A = t.A ∧ y.B = x.B ) }</pre>
+    <p>This is the "pairs with every value of S" reading. <code>t</code> is the main actor and walks over R one row at a time. <code>x</code> is the side actor and sweeps S. For each <code>x</code>, you look back into R for <code>(t.A, x.B)</code>. Only <code>t.A</code> is used, so even the row (1, c) produces 1, although c is not in S. Because <code>t ∈ R</code> is the range, this form is <strong>already safe</strong>: with S = ∅ it returns π<sub>A</sub>(R), exactly as RA does. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=127">M3 L1–3 p.127</a></p>
+    <figure>
+      <svg viewBox="0 0 660 150" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" font-size="14">
+        <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#141414"/></marker></defs>
+        <g stroke="#141414" stroke-width="2">
+          <rect x="16" y="30" width="180" height="70" fill="#FBE04B"/>
+          <rect x="246" y="30" width="170" height="70" fill="#86D3FA"/>
+          <rect x="466" y="30" width="180" height="70" fill="#C3F07A"/>
+        </g>
+        <g font-weight="700"><text x="28" y="56">① candidate t</text><text x="258" y="56">② ∀x ∈ S</text><text x="478" y="56">③ ∃y ∈ R</text></g>
+        <g font-family="Space Mono, monospace" font-size="12">
+          <text x="28" y="80">Way 2: t from result</text><text x="28" y="94">Way 1: t walks over R</text>
+          <text x="258" y="80">every divisor tuple</text><text x="258" y="94">(side actor)</text>
+          <text x="478" y="80">y.A = t.A</text><text x="478" y="94">y.B = x.B</text>
+        </g>
+        <g stroke="#141414" stroke-width="2" marker-end="url(#ar2)"><line x1="198" y1="65" x2="242" y2="65"/><line x1="418" y1="65" x2="462" y2="65"/></g>
+        <text x="16" y="130" font-family="Space Mono, monospace" font-size="12">Keep range ① outside the ∀, or S = ∅ makes it unsafe.</text>
+      </svg>
+      <figcaption>The reading order of every division in TRC: candidate, then all of S, then a witness back in R.</figcaption>
+    </figure>
+    <p>The textbook writes it as <code>r ÷ s = { t | t ∈ π<sub>R−S</sub>(r) ∧ ∀u∈s ( tu ∈ r ) }</code>, where <code>tu</code> is <code>t</code> concatenated with <code>u</code>. It mixes a π into TRC, but its meaning is the safe Way 2 above. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=134">M3 L1–3 p.134</a></p>
+
+    <h3 id="sailors">The Sailors database</h3>
+    <p>The practice queries use Ramakrishnan's sailors schema and the same instances as the RA chapter (<a class="xref" href="ch05.html#sailors-db">sailors queries in RA</a>). Note that there are two sailors named Horatio, which matters whenever you project on <code>sname</code>. <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=96">M2 L6–8 p.96</a></p>
+    <div class="tables">
+      <table class="rel"><caption>Sailors S3</caption><tr><th>sid</th><th>sname</th><th>rating</th><th>age</th></tr>
+        <tr><td>22</td><td>Dustin</td><td>7</td><td>45.0</td></tr><tr><td>29</td><td>Brutus</td><td>1</td><td>33.0</td></tr>
+        <tr><td>31</td><td>Lubber</td><td>8</td><td>55.5</td></tr><tr><td>32</td><td>Andy</td><td>8</td><td>25.5</td></tr>
+        <tr><td>58</td><td>Rusty</td><td>10</td><td>35.0</td></tr><tr><td>64</td><td>Horatio</td><td>7</td><td>35.0</td></tr>
+        <tr><td>71</td><td>Zorba</td><td>10</td><td>16.0</td></tr><tr><td>74</td><td>Horatio</td><td>9</td><td>35.0</td></tr>
+        <tr><td>85</td><td>Art</td><td>3</td><td>25.5</td></tr><tr><td>95</td><td>Bob</td><td>3</td><td>63.5</td></tr></table>
+      <table class="rel"><caption>Reserves R2</caption><tr><th>sid</th><th>bid</th><th>day</th></tr>
+        <tr><td>22</td><td>101</td><td>10/10/98</td></tr><tr><td>22</td><td>102</td><td>10/10/98</td></tr>
+        <tr><td>22</td><td>103</td><td>10/8/98</td></tr><tr><td>22</td><td>104</td><td>10/7/98</td></tr>
+        <tr><td>31</td><td>102</td><td>11/10/98</td></tr><tr><td>31</td><td>103</td><td>11/6/98</td></tr>
+        <tr><td>31</td><td>104</td><td>11/12/98</td></tr><tr><td>64</td><td>101</td><td>9/5/98</td></tr>
+        <tr><td>64</td><td>102</td><td>9/8/98</td></tr><tr><td>74</td><td>103</td><td>9/8/98</td></tr></table>
+      <table class="rel"><caption>Boats B1</caption><tr><th>bid</th><th>bname</th><th>color</th></tr>
+        <tr><td>101</td><td>Interlake</td><td>blue</td></tr><tr><td>102</td><td>Interlake</td><td>red</td></tr>
+        <tr><td>103</td><td>Clipper</td><td>green</td></tr><tr><td>104</td><td>Marine</td><td>red</td></tr></table>
+    </div>
+    <p>Keys: Sailors(<u>sid</u>), Boats(<u>bid</u>), Reserves(<u>sid, bid, day</u>); Reserves.sid and Reserves.bid are foreign keys to Sailors and Boats. Start every query the same way: <strong>decide which tables you need</strong>. <code>sid</code> already lives in Reserves, so "sids of sailors who reserved…" never needs Sailors. (Queries about sailors who did <em>not</em> reserve something, or who reserved <em>all</em> of a set that may be empty, do need it: a sailor with no reservations is only in Sailors.) A name needs Sailors, and a colour needs Boats. Here is the ladder, each in Way 2, with Way 1 where it teaches something: <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=66">M3 L4 p.66–89</a></p>
+<pre>sids, boat 103                                                  → 22, 31, 74
+  { t | ∃x∈Reserves ( t.sid = x.sid ∧ x.bid = 103 ) }
+  Way 1: { t.sid | t ∈ Reserves ∧ t.bid = 103 }
+
+names, boat 103                                    → Dustin, Lubber, Horatio
+  { t | ∃x∈Sailors ∃y∈Reserves ( t.sname = x.sname ∧ x.sid = y.sid
+                                 ∧ y.bid = 103 ) }
+  Way 1: { t.sname | t ∈ Sailors ∧ ∃x∈Reserves ( x.sid = t.sid ∧ x.bid = 103 ) }
+
+sids, a red boat                                                → 22, 31, 64
+  { t | ∃x∈Reserves ∃y∈Boats ( t.sid = x.sid ∧ x.bid = y.bid ∧ y.color = 'red' ) }
+
+names, a red boat                                  → Dustin, Lubber, Horatio
+  { t | ∃x∈Sailors ∃y∈Reserves ∃z∈Boats ( t.sname = x.sname ∧ x.sid = y.sid
+                                          ∧ y.bid = z.bid ∧ z.color = 'red' ) }
+
+names, at least 2 boats                            → Dustin, Lubber, Horatio
+  { t | ∃x∈Sailors ∃y∈Reserves ∃z∈Reserves ( t.sname = x.sname ∧ x.sid = y.sid
+                                             ∧ y.sid = z.sid ∧ y.bid ≠ z.bid ) }</pre>
+    <ul>
+      <li><strong>Nested or flat <span class="sym">∃</span>: same thing.</strong> <code>∃S ∃R ( … ∧ ∃B ( … ) )</code> equals <code>∃S ∃R ∃B ( … )</code>, because an <span class="sym">∃</span> can be pulled out past conjuncts that don't mention its variable. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=83">M3 L4 p.83</a></li>
+      <li><strong>"At least two" needs <code>y.bid ≠ z.bid</code>, not <code>y ≠ z</code>.</strong> Reserves' key includes <code>day</code>, so the same boat reserved on two days gives two distinct tuples. "At least k" means k copies with pairwise ≠ on the attribute being counted. This is the TRC form of the RA self-join with ρ. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=85">M3 L4 p.85</a></li>
+      <li><strong>The Horatio in the answers is not always the same sailor.</strong> For boat 103 it is sid 74. For red boats and ≥ 2 boats it is sid 64. A name-level answer can't tell them apart.</li>
+    </ul>
+
+    <h3 id="all-boats">All boats, all red boats</h3>
+    <p>"Names of sailors who reserved <strong>all</strong> boats" is division (π<sub>sid,bid</sub>(Reserves) ÷ π<sub>bid</sub>(Boats)). On this instance only sid 22 reserved 101–104, so the answer is <strong>Dustin</strong>. Write it with the sailor and the output fixed <em>outside</em> the <span class="sym">∀</span>: <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=94">M3 L4 p.94</a></p>
+<pre>{ t | ∃x∈Sailors ( t.sname = x.sname
+                   ∧ ∀y∈Boats ∃z∈Reserves ( z.sid = x.sid ∧ z.bid = y.bid ) ) }</pre>
+    <p>Two variants look the same and give the same answer on this instance. Each one breaks in one specific situation:</p>
+    <table>
+      <tr><th>Variant</th><th>Breaks when</th></tr>
+      <tr><td><code>{ t | ∃x∈Sailors ∀y∈Boats ∃z∈Reserves ( t.sname = x.sname ∧ z.sid = x.sid ∧ z.bid = y.bid ) }</code><br><small>output equality moved inside the ∀ (a commonly printed form)</small></td><td><strong>Boats is empty.</strong> The ∀ is vacuously true and <code>t.sname</code> is pinned to nothing, so the expression is unsafe. The form above stays safe and returns every sailor's name (a vacuous "all").</td></tr>
+      <tr><td><code>{ t | ∀y∈Boats ∃z∈Reserves ∃x∈Sailors ( z.bid = y.bid ∧ x.sid = z.sid ∧ t.sname = x.sname ) }</code><br><small>sailor chosen inside the ∀</small></td><td><strong>Two sailors share a name.</strong> A different sailor may cover each boat, so the two Horatios pool their reservations. Here 64 has {101, 102} and 74 has {103}, still missing 104. If 74 also reserved 104, this variant would wrongly output Horatio. It is also unsafe when Boats is empty.</td></tr>
+    </table>
+    <p>"Sailors who reserved all <strong>red</strong> boats" outputs the whole sailor tuple, so Way 1 with <code>t ∈ Sailors</code> is natural. The colour restriction goes in with <span class="sym">⇒</span>: <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=103">M3 L4 p.103</a></p>
+<pre>{ t | t ∈ Sailors ∧ ∀z∈Boats ( z.color = 'red'
+                              ⇒ ∃y∈Reserves ( y.sid = t.sid ∧ y.bid = z.bid ) ) }
+
+without ⇒ ("every boat is either not red, or reserved by t"):
+      ∀z∈Boats ( z.color ≠ 'red' ∨ ∃y∈Reserves ( … ) )
+
+Way 2:
+{ t | ∃x∈Sailors ( t = x ∧ ∀z∈Boats ( z.color = 'red'
+                              ⇒ ∃y∈Reserves ( y.sid = x.sid ∧ y.bid = z.bid ) ) ) }</pre>
+    <p>The red boats are 102 and 104. Sid 22 has both, 31 has both, and 64 has 102 but not 104, so the answer is <strong>sids 22 and 31</strong>. Writing <code>z.color = 'red' ∧ ∃y…</code> would demand that every boat be red, which gives the empty set here. If there were no red boats at all, every sailor would qualify (vacuous truth).</p>
+
+    <h3 id="three-ways">"For all", three ways</h3>
+    <p>The same question can be written in RA (<a class="xref" href="ch05.html#all-division">“all” means division</a>), in TRC and in SQL. When each entity has its <em>own</em> set to cover (each course's own prerequisites, every company <em>this</em> student interviewed with), the TRC shape is the same <code>∀z ( z belongs to t ⇒ ∃y … )</code> with the ⇒ condition mentioning <code>t</code>; in RA that is not ÷ by one fixed divisor but all − the entities with a counter-example (<a class="xref" href="ch05.html#per-entity-all">per-entity “all” in RA</a>), and an entity with an empty set qualifies, just as the vacuous ∀ lets it through. In SQL you write it by turning <span class="sym">∀</span> into a double negation: <code>∀z ( red(z) ⇒ ∃y … ) ≡ ¬∃z ( red(z) ∧ ¬∃y … )</code>, read as "there is no red boat that this sailor has not reserved".</p>
+    <div class="grid3">
+      <div class="box purple"><span class="tag">RA · ch05</span>
+        <p><code>π<sub>sid,bid</sub>(Reserves) ÷ π<sub>bid</sub>(σ<sub>color='red'</sub>(Boats))</code></p></div>
+      <div class="box orange"><span class="tag">TRC · here</span>
+        <p><code>{ t.sid | t ∈ Sailors ∧ ∀z∈Boats ( z.color = 'red' ⇒ ∃y∈Reserves ( y.sid = t.sid ∧ y.bid = z.bid ) ) }</code></p></div>
+      <div class="box yellow"><span class="tag">SQL · ch07</span>
+<pre style="margin:0;font-size:.72rem;padding:.6rem;box-shadow:none">SELECT S.sid FROM Sailors S
+WHERE NOT EXISTS (
+  SELECT * FROM Boats B
+  WHERE B.color = 'red'
+    AND NOT EXISTS (
+      SELECT * FROM Reserves R
+      WHERE R.sid = S.sid
+        AND R.bid = B.bid ))</pre></div>
+    </div>
+    <p>All three agree whenever there is at least one red boat. With no red boats they split, and the reason is where the candidates come from. The TRC and SQL forms above range their outer variable over Sailors, so the vacuous ∀ lets every sailor in Sailors through, including those who reserved nothing. RA division takes its candidates from the dividend, so it returns π<sub>sid</sub>(Reserves), every sid in Reserves (<a class="xref" href="ch05.html#div-edge">R ÷ ∅ = π<sub>A</sub>(R)</a>). Range the outer variable over Reserves instead (<code>t ∈ Reserves</code> in TRC, <code>SELECT DISTINCT … FROM Reserves</code> in SQL) and all three agree on every instance, the empty divisor included (<a class="xref" href="ch06-q.html#ch06-q29">practice q29</a>). The SQL side, including the <code>EXCEPT</code> version, is worked out in <a class="xref" href="ch07.html#division">division in SQL</a>. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=104">M3 L4 p.104</a></p>
+
+    <h2 id="max-min">Max and min with ∀</h2>
+    <p>Take <code>salary(emp, sal)</code> = {(e1,10), (e2,20), (e3,20), (e4,30)}. "The maximum salary" is a value <code>≥</code> every salary, and it must <em>be</em> a salary: <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=160">M3 L1–3 p.160</a></p>
+<pre>Way 1   { t.sal | t ∈ salary ∧ ∀x∈salary ( t.sal ≥ x.sal ) }                → {30}
+
+Way 2   { t | ∀x∈salary ( t.sal ≥ x.sal ) }                    looks right; unsafe
+        { t | ∃y∈salary ( t.sal = y.sal ) ∧ ∀x∈salary ( t.sal ≥ x.sal ) } → {30}
+        { t | ∃y∈salary ( t.sal = y.sal ∧ ¬∃x∈salary ( x.sal &gt; y.sal ) ) } → {30}</pre>
+    <ul>
+      <li>The bare Way 2 form is satisfied by 31, by 1000, by every number ≥ 30. <code>t.sal</code> appears only in a <code>≥</code> comparison and never in an equality with a bound tuple, so it is not range-restricted. The commonly printed <code>{ t | ∀p∈salary ( p.sal ≤ t.sal ) }</code> has the same shape and the same problem. The <code>∃y∈salary ( t.sal = y.sal )</code> conjunct is what makes it safe. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=167">M3 L1–3 p.167</a></li>
+      <li>If two employees both earn 30, the answer is still the single value 30, because the result is a set.</li>
+      <li>Replace <code>≥</code> by <code>&gt;</code> in a range-restricted form and the result is <strong>empty</strong>: when <code>x</code> is <code>t</code>'s own tuple, <code>t.sal &gt; t.sal</code> fails. (In the bare form, 31 &gt; every salary, so the result would not be empty.) <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=163">M3 L1–3 p.163</a></li>
+      <li>For the minimum, flip the comparison: <code>{ t.sal | t ∈ salary ∧ ∀x∈salary ( t.sal ≤ x.sal ) }</code> → {10}. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=48">M3 L4 p.48</a></li>
+    </ul>
+    <div class="box purple">
+      <span class="tag">Connects</span>
+      <p>Max without aggregates appears in every language. In RA you subtract the "beaten" values from all values (<a class="xref" href="ch05.html#max-min">max/min in RA</a>). In SQL you write <code>WHERE S.sal &gt;= ALL (SELECT …)</code> or <code>NOT EXISTS (… x.sal &gt; S.sal)</code> (<a class="xref" href="ch07.html#max-without-agg">ALL and ANY in SQL</a>). <code>ALL</code> behaves like <span class="sym">∀</span>, so <code>&gt; ALL</code> over an empty subquery is true.</p>
+    </div>
+
+    <h2 id="safety">Safe and unsafe expressions</h2>
+    <div class="box blue">
+      <span class="tag">Definition</span>
+      <p>A TRC expression is <strong>unsafe</strong> if it can output data that is not in the database, and <strong>safe</strong> if everything it outputs comes from the database. Treat an expression as unsafe if <em>some</em> instance makes it output a value from outside the database. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=116">M3 L4 p.116</a></p>
+      <p>Precisely (Korth, Ullman): <code>{ t | P(t) }</code> is safe if, on every instance, every value in its answer lies in dom(P), the values stored in the relations P mentions plus the constants written in P. Their full definition adds two conditions on quantified subformulas: an <span class="sym">∃</span> must find its witnesses inside dom(P), and a <span class="sym">∀</span> must hold automatically for values outside it. Both hold by construction when every quantifier ranges over, or is guarded by, a stored relation (<code>∃x∈R</code>, <code>∀x∈R</code>, <code>∀x ( x ∈ R ⇒ … )</code>), as here. So the answer condition is all you need to check, and it is the same as saying the answer does not change when the domain is enlarged (<strong>domain independence</strong>). This strict sense is what "safe" and "unsafe" mean everywhere in this chapter and its practice page. GATE's answer keys use a looser test (<a class="xref" href="#safety-gate">below</a>).</p>
+    </div>
+    <ul>
+      <li><strong>Infinite result ⇒ unsafe, always.</strong> The database is finite, so an infinite answer must contain outside data.</li>
+      <li><strong>Unsafe ⇏ infinite.</strong> If every domain were finite, an answer drawn from outside the database would be finite and still unsafe. In practice unsafe answers are usually infinite, which is why Navathe defines "safe" as "guaranteed finite". <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=119">M3 L4 p.119</a></li>
+      <li>The textbook example: <code>{ t | t ∉ S }</code> = <code>{ t | ¬(t ∈ S) }</code>, "all tuples that are not in S". On the other hand, <code>{ t | t ∈ R ∧ t ∉ S }</code> is <strong>safe</strong> (it is R − S): the <code>t ∈ R</code> anchors <code>t</code>. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=121">M3 L4 p.121</a></li>
+    </ul>
+    <p>Hardly anyone writes <code>{ t | t ∉ S }</code> by accident. Unsafe expressions in exam options usually come from one of these shapes, all met above. The last column is what GATE's test says about the same shape (<a class="xref" href="#safety-gate">below</a>):</p>
+    <table>
+      <tr><th>Shape</th><th>Unsafe (strict) when</th><th>Fix</th><th>GATE's test</th></tr>
+      <tr><td>Negation with nothing anchoring <code>t</code>: <code>{ t | ¬(t ∈ S) }</code></td><td>always</td><td>add <code>t ∈ R</code> or <code>∃x∈R ( t = x )</code></td><td>unsafe</td></tr>
+      <tr><td>No attribute of <code>t</code> is ever equal to a bound tuple; it appears only in <code>≥ ≤ ≠ &lt; &gt;</code>: <code>{ t | ∀x∈salary ( t.sal ≥ x.sal ) }</code></td><td>always</td><td>add <code>∃y∈salary ( t.sal = y.sal )</code></td><td>unsafe</td></tr>
+      <tr><td>One attribute of <code>t</code> is pinned, another appears only in <code>≠ &lt; &gt; …</code>: <code>{ t | ∃x∈R ( t.A = x.A ) ∧ ∀y∈S ( t.B ≠ y.B ) }</code></td><td>whenever R is non-empty (any B value not in S)</td><td>pin <code>t.B</code> too</td><td>safe</td></tr>
+      <tr><td>The only pin on <code>t</code> sits inside a <span class="sym">∀</span>: division Way 2, "all boats" with <code>t.sname = x.sname</code> inside the ∀, or inside the consequent of <code>∀z∈Boats ( z.color = 'red' ⇒ … t.sname = … )</code></td><td>the ∀ has nothing to check: its relation is empty, or no tuple satisfies the ⇒ condition (no red boats)</td><td>pin <code>t</code> outside the <span class="sym">∀</span></td><td>safe</td></tr>
+      <tr><td><span class="sym">∀</span> used where <span class="sym">∃</span> should supply: <code>{ t | ∀x∈r ( t = x ) }</code></td><td><code>r</code> is empty (otherwise wrong: empty, or r's single tuple)</td><td>use <span class="sym">∃</span></td><td>safe</td></tr>
+    </table>
+    <div class="box green">
+      <span class="tag">Method</span>
+      <p><strong>Strict safety check.</strong> Look for a range on <code>t</code> that holds no matter what: <code>t ∈ R</code>, or every attribute of <code>t</code> equated to an <span class="sym">∃</span>-bound tuple (or to a constant) <em>outside</em> every <span class="sym">∀</span> and every <span class="sym">¬</span>. (<code>{ t | ¬∃x∈R ( t.A = x.A ) }</code> has the equality, but under a <span class="sym">¬</span>, so it anchors nothing.) It must be a top-level conjunct, or appear in every disjunct (as in <code>t ∈ r ∨ t ∈ s</code>). If you find one, the expression is safe. <code>{ t | t ∈ R ∨ ¬(t ∈ S) }</code> fails this test: the <code>¬</code> branch is unanchored. If <code>t</code> is tied down only by a <span class="sym">¬</span>, by an inequality, or by a <span class="sym">∀</span> that may have nothing to check (empty relation, or no tuple meeting its ⇒ condition), the expression is unsafe.</p>
+    </div>
+
+    <h3 id="safety-gate" data-short="Safety in GATE's keys">How GATE's answer keys judge safety</h3>
+    <p>Two GATE CSE keys cannot be reached with the strict check. In 2001 (Q2.24, "which is not safe?", one answer) it finds two unsafe options. In 2017 (Q41, "which are safe?") it finds only III safe, and no option says "III only". Both keys follow one looser, purely syntactic test:</p>
+    <div class="box blue">
+      <span class="tag">GATE's test</span>
+      <p>First normalise as in <a class="xref" href="#reading">reading a TRC option</a>: push every <span class="sym">¬</span> inward (so <code>¬∃x¬</code> becomes <code>∀x</code>) and write <code>¬p ∨ q</code> inside a quantifier back as <code>p ⇒ q</code>. Then the free <code>t</code> is <strong>tied</strong> to the database if the formula contains <code>t ∈ R</code>, or an equality <code>t.X = u.Y</code> with <code>u</code> bound to a stored relation (or <code>t.X</code> = a constant), and that atom is <em>not</em> under a <span class="sym">¬</span> and not in the "if" part of a <span class="sym">⇒</span>. <strong>Tied ⇒ safe; not tied ⇒ unsafe.</strong> If the whole condition is an <span class="sym">∨</span> of alternatives for <code>t</code> (<code>t ∈ r ∨ t ∈ s</code>), each alternative needs its own tie; no key covers that case, so this is simply the strict rule. Anything the strict check passes is safe under this test too.</p>
+      <p>Two things the strict check holds against an expression are ignored: another attribute of <code>t</code> that appears only in <code>≠ &lt; ≥ …</code>, and a tie that sits inside a <span class="sym">∀</span> (or in the "then" part of its <span class="sym">⇒</span>) and so needs the ∀ to have something to check. "Unsafe" in this sense means the free variable is constrained only by negation or by comparisons, or not at all.</p>
+    </div>
+    <table>
+      <tr><th>Expression</th><th>Strict</th><th>GATE's test</th></tr>
+      <tr><td><code>{ t | ¬(t ∈ R1) }</code> (2001, C)</td><td>unsafe</td><td>unsafe: <code>t</code> appears only under ¬</td></tr>
+      <tr><td><code>{ t | ∃u∈R1 ( t[A] = u[A] ) ∧ ¬∃s∈R2 ( t[A] = s[A] ) }</code> (2001, A)</td><td>safe: π<sub>A</sub>(R1) − π<sub>A</sub>(R2)</td><td>safe: the first conjunct ties <code>t</code>; the tie under ¬ doesn't count, and one is enough</td></tr>
+      <tr><td><code>{ t | ∀u∈R1 ( u[A] = "x" ⇒ ∃s∈R2 ( t[A] = s[A] ∧ s[A] = u[A] ) ) }</code> (2001, B)</td><td>unsafe: if no R1 tuple has A = "x", every <code>t</code> qualifies</td><td>safe: tied to R2 in the "then" part</td></tr>
+      <tr><td><code>{ t | ∃u∈EMP ( t[EmpName] = u[EmpName] ∧ ∀v∈DEPT ( t[DeptId] ≠ v[DeptId] ) ) }</code> (2017, I)</td><td>unsafe: <code>t[DeptId]</code> is any value not in DEPT</td><td>safe: tied through EmpName</td></tr>
+      <tr><td><code>{ t | ∀x∈salary ( t.sal ≥ x.sal ) }</code></td><td>unsafe</td><td>unsafe: no tie at all (this follows from the test; no key covers it)</td></tr>
+    </table>
+    <div class="box green">
+      <span class="tag">Method</span>
+      <p><strong>Answering a GATE safety question.</strong></p>
+      <ol>
+        <li><strong>Is it a classification?</strong> "Which is safe / not safe?" is: use GATE's test, unless the stem itself defines safe ("on every instance", "finite result"), in which case use the strict check. "What does it return?", "are these equal on every instance?" or "what if S is empty?" is an evaluation: work it out honestly, and the convention doesn't matter.</li>
+        <li>Normalise each option (¬ inward, <code>¬p ∨ q</code> as <code>p ⇒ q</code>), then look for a tie of the free <code>t</code>: <code>t ∈ R</code> or <code>t.X = u.Y</code> with <code>u</code> over a stored relation, not under ¬ and not in an "if" part.</li>
+        <li>No tie: unsafe. <code>{ t | ¬(t ∈ R) }</code> is the archetype, and it is what GATE's "not safe" options look like.</li>
+        <li>A tie: safe, even if another attribute of <code>t</code> appears only in ≠, and even if the tie sits inside a ∀.</li>
+      </ol>
+      <p>This reproduces both keys: 2001 → C only (<a class="xref" href="ch06-q.html#ch06-q30">practice q30</a>), 2017 → I, II and III (<a class="xref" href="ch06-q.html#ch06-q31">q31</a>).</p>
+    </div>
+    <p>Treat it as a keying habit, not a second definition. 2017's query I returns infinitely many tuples and is still keyed safe. "Infinite ⇒ unsafe", Codd's theorem below, and every other "unsafe" in this chapter use the strict definition.</p>
+
+    <h2 id="power">Expressive power</h2>
+    <ul>
+      <li>Every RA query (built from the basic operators σ, π, ×, ∪, −, ρ) has an equivalent <strong>safe</strong> TRC query. The translation table above (plus renaming t's attributes, as in r × s) is the proof by construction. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=127">M3 L4 p.127</a></li>
+      <li>Every safe TRC query has an equivalent RA query. This is Codd's theorem. <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=128">M3 L4 p.128</a></li>
+      <li>Unrestricted TRC is "bigger" than RA <em>only</em> because of unsafe queries. <code>{ t | t ∉ S }</code> has no RA equivalent, since RA cannot produce an unsafe query.</li>
+    </ul>
+    <div class="box yellow">
+      <p style="font-size:1.15rem;font-weight:700;margin:0">Relational algebra ≡ safe TRC ≡ safe DRC.</p>
+      <p>So "RA has the same power as relational calculus" is false, and "RA has the same power as <em>safe</em> relational calculus" is true. A language that can express every RA query is <strong>relationally complete</strong>. SQL is, and it can do more (aggregates, bags). <a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=132">M3 L4 p.132</a></p>
+    </div>
+    <p>Domain relational calculus (DRC) is the same logic with variables that range over attribute values instead of tuples. GATE needs only the equivalence above.</p>
+
+    <h2 id="reading">Reading a TRC option in the exam</h2>
+    <div class="box green">
+      <span class="tag">Method</span>
+      <ol>
+        <li><strong>Find the free variable and its schema.</strong> If it is ranged (<code>t ∈ r</code> or <code>r(t)</code>), it has r's schema. Otherwise its schema is the attributes of <code>t</code> that appear.</li>
+        <li><strong>Unpack the restricted quantifiers.</strong> <span class="sym">∃</span> goes with <span class="sym">∧</span> and <span class="sym">∀</span> with <span class="sym">⇒</span>. Turn <code>¬p ∨ ¬q ∨ r</code> back into <code>(p ∧ q) ⇒ r</code>.</li>
+        <li><strong>Push <span class="sym">¬</span> inward</strong> (<code>¬∃ = ∀¬</code>, <code>¬∀ = ∃¬</code>) until you can say it in one English sentence.</li>
+        <li><strong>Match the shape:</strong> <span class="sym">∀…∃</span> is "all", i.e. division. <span class="sym">∃ ∧ ¬∃</span> is a difference. <code>∀x ( t.a ≥ x.a )</code> is the max. Two <span class="sym">∃</span> copies with ≠ is "at least two".</li>
+        <li><strong>Check the edges:</strong> safety (for a "which is safe?" option, <a class="xref" href="#safety-gate">GATE's test</a>), and what happens when the relation under a <span class="sym">∀</span> is empty.</li>
+      </ol>
+    </div>
+    <p>The 2007 "male subordinates" question in the practice set is exactly steps 2–3. The 2008 question tests <code>∀x∈r P ≡ ¬∃x∈r ¬P</code>.</p>
+
+    <div class="pager">
+      <a href="ch05.html"><small>← Previous</small>Relational algebra</a>
+      <a href="ch06-q.html"><small>Practice →</small>Questions for this chapter</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>

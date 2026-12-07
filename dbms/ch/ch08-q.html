@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice · File organization &amp; indexing · DBMS & Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch08" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <a href="ch08.html">08 · File organization &amp; indexing</a> / <span>Practice</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch08.html">← Chapter</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 8 · Practice</span>
+    <h1>File organization &amp; indexing: <span class="hl">questions.</span></h1>
+    <p class="lede">The main set covers every move GATE asks for here: blocking factor and block counts, heap vs sorted vs hashed costs, naming the index type, single-level and multilevel index sizes and block accesses, ISAM, and which index (hash or B+ tree, dense or sparse) can serve a query. Extra practice repeats those moves on other numbers.</p>
+    <p>Two conventions run through the answers. Unspanned, fixed-length records and no header bytes unless stated. Binary search over n blocks costs ⌈log₂ n⌉. Several questions reuse Elmasri's 300,000-record file (B = 4,096 B, R = 100 B, so bfr = 40 and b = 7,500), and the chapter's running example is the 30,000-record EMPLOYEE file (<a class="xref" href="ch08.html#running-example">set-up</a>).</p>
+
+    <section id="main">
+    <h2 id="main-set">Main set</h2>
+
+    <div class="q" id="ch08-q01" data-title="bfr and #blocks, spanned vs unspanned (9999 × 240 B)">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/32%20-%20Module%205%20Lecture%201A%20-%20File%20Organization.pdf#page=70">M5 L1A p.70</a></div>
+      <p>A file has 9,999 fixed-length records of 240 bytes each, and the disk block size is 1,024 bytes. Find (a) the blocking factor if records may not span blocks, (b) the blocking factor if they may, (c) the number of blocks needed when unspanned, (d) the number needed when spanned.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 4 (b) 4.27 (c) 2,500 (d) 2,344</p>
+        <ul>
+          <li>(a) A whole number of records per block: N × 240 ≤ 1024 ⇒ N ≤ 4.27 ⇒ bfr = ⌊4.27⌋ = 4. Each block wastes 1024 − 960 = 64 B.</li>
+          <li>(b) Spanned uses the tail of each block for part of the next record: bfr = 1024/240 = 4.27 (no floor).</li>
+          <li>(c) ⌈9999/4⌉ = ⌈2499.75⌉ = 2,500.</li>
+          <li>(d) No waste, so total bytes / block size: ⌈9999 × 240 / 1024⌉ = ⌈2,399,760/1024⌉ = ⌈2343.5⌉ = 2,344. The same formula applied to (c) would be wrong, because it ignores the 64 B wasted in every unspanned block.</li>
+        </ul>
+        <p><a class="xref" href="ch08.html#blocking">Blocking factor</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q02" data-title="Variable-length records, average bfr 4.5">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/32%20-%20Module%205%20Lecture%201A%20-%20File%20Organization.pdf#page=97">M5 L1A p.97</a></div>
+      <p>For variable-length records using spanned organization, let the blocking factor bfr be the average number of records per block. A file contains 2,750 records and bfr = 4.5. What is the minimum number of blocks required?</p>
+      <ol class="opts"><li>600</li><li>611</li><li>612</li><li>613</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>b = ⌈r / bfr⌉ = ⌈2750 / 4.5⌉ = ⌈611.1⌉ = 612. 611 blocks hold only 611 × 4.5 = 2,749.5 records on average, so 611 is not enough. 600 and 613 come from no calculation. <a class="xref" href="ch08.html#blocking">Blocking factor</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q03" data-title="WHERE A = 10 on 100 blocks: heap / sorted on A / sorted on B">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=104">M5 L7–8 p.104</a></div>
+      <p>R(A, B, C, D) has key A and occupies 100 blocks. There is no index. How many block accesses does <code>SELECT * FROM R WHERE A = 10;</code> need if (i) R is a heap file, (ii) R is sorted on A, (iii) R is sorted on B?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (i) 50 on average, 100 worst (ii) 7 (iii) 50 on average, 100 worst</p>
+        <ul>
+          <li>(i) Linear scan. A is a key, so at most one record matches and the scan can stop there: b/2 = 50 on average (if it exists), b = 100 worst case (or if it doesn't exist).</li>
+          <li>(ii) Binary search over the blocks: ⌈log₂ 100⌉ = 7 (2⁶ = 64 &lt; 100 ≤ 128).</li>
+          <li>(iii) The sort order is on B, which is useless for a condition on A. It is the heap case again: 50 / 100.</li>
+        </ul>
+        <p><a class="xref" href="ch08.html#sorted">Sorted file</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q04" data-title="GATE 2024: I/O-efficient for scan">
+      <div class="meta"><span class="t">MSQ</span><span>GATE CSE 2024 Set 2</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/33%20-%20Module%205%20Lecture%201B%20-%20File%20Organization%20Types.pdf#page=105">M5 L1B p.105</a></div>
+      <p>Which of the following file organizations is/are I/O efficient for the scan operation in DBMS?</p>
+      <ol class="opts"><li>Sorted</li><li>Heap</li><li>Unclustered tree index</li><li>Unclustered hash index</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B</p>
+        <p>A scan reads every record, and b block reads is the minimum possible.</p>
+        <ul>
+          <li>A. Sorted: reads each of the b blocks once. Efficient.</li>
+          <li>B. Heap: same, b. Efficient.</li>
+          <li>C. Unclustered tree index: going through the records via the index means following each entry to a data block that is not in index order, roughly one block read per record, plus the index pages. Far more than b. Not efficient.</li>
+          <li>D. Unclustered hash index: the same one-read-per-record problem; and hashed pages are only about 80% full, so even a direct scan of a hashed file costs 1.25 b. Not efficient.</li>
+        </ul>
+        <p><a class="xref" href="ch08.html#hashed">Cost table</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q05" data-title="Elmasri 300,000 records: sorted file and primary index">
+      <div class="meta"><span class="t">NAT</span><span>Textbook (Elmasri Ex. 1)</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/35%20-%20Module%205%20Lecture%204-6%20-%20Ordered%20Indexes.pdf#page=133">M5 L4–6 p.133</a></div>
+      <p>An ordered file has r = 300,000 fixed-length records of R = 100 bytes on a disk with block size B = 4,096 bytes, unspanned. The file is ordered on a key field V of 9 bytes; a block pointer is 6 bytes.</p>
+      <p>(a) Worst-case block accesses to find V = 7 with no index. (b) Worst case to find a record by a different field A (not the ordering field). (c) Number of blocks of a primary index on V. (d) Worst-case block accesses to find V = 7 using that primary index.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 13 (b) 7,500 (c) 28 (d) 6</p>
+        <ul>
+          <li>Data file: bfr = ⌊4096/100⌋ = 40; b = ⌈300,000/40⌉ = 7,500.</li>
+          <li>(a) Binary search over the blocks: ⌈log₂ 7500⌉ = 13 (2¹² = 4,096 &lt; 7,500 ≤ 8,192).</li>
+          <li>(b) The file isn't ordered on A, so binary search is impossible; a linear scan reads all 7,500 in the worst case (3,750 on average if A is a key and the record exists).</li>
+          <li>(c) Entry = 9 + 6 = 15 B; fo = ⌊4096/15⌋ = 273. A primary index is sparse: one entry per data block = 7,500 entries. Blocks = ⌈7500/273⌉ = ⌈27.5⌉ = 28.</li>
+          <li>(d) ⌈log₂ 28⌉ + 1 = 5 + 1 = 6.</li>
+        </ul>
+        <p><a class="xref" href="ch08.html#single-level-cost">Single-level index cost</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q06" data-title="Elmasri 300,000 records: secondary index on a key, then multilevel">
+      <div class="meta"><span class="t">NAT</span><span>Textbook (Elmasri Ex. 3)</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=89">M5 L7–8 p.89</a></div>
+      <p>Same file as the previous question (7,500 blocks, ordered on V). A secondary index is built on a non-ordering key field of 9 bytes, using 6-byte block pointers. (a) How many blocks does the index need? (b) Worst-case block accesses to find a record through it, counting the data block? (c) Average accesses without it? (d) If the index is made multilevel, how many levels, total index blocks, and block accesses (again counting the data block)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 1,099 (b) 12 (c) 3,750 (d) 3 levels, 1,105 blocks, 4 accesses</p>
+        <ul>
+          <li>(a) A secondary index on a key is dense: 300,000 entries of 9 + 6 = 15 B, fo = 273. Blocks = ⌈300,000/273⌉ = 1,099 (273 × 1,098 = 299,754 &lt; 300,000).</li>
+          <li>(b) ⌈log₂ 1099⌉ + 1 = 11 + 1 = 12. That is worse than the primary index's 6, because the dense index has 40 times as many entries.</li>
+          <li>(c) The field is not the ordering field, so linear search: b/2 = 3,750. The secondary index helps far more than a primary index does, because without it there is no binary search to fall back on.</li>
+          <li>(d) Level 2: ⌈1099/273⌉ = 5 blocks; level 3: 1. So 3 levels, 1,099 + 5 + 1 = 1,105 blocks, and 3 + 1 = 4 accesses.</li>
+        </ul>
+        <p><a class="xref" href="ch08.html#secondary">Secondary index</a> · <a class="xref" href="ch08.html#multilevel">Multilevel</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q07" data-title="Zipcode clustering index: entries, blocks, all records of one zip">
+      <div class="meta"><span class="t">NAT</span><span>Textbook (Elmasri Ex. 2) + GO Classes</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=32">M5 L7–8 p.32</a></div>
+      <p>The same 300,000-record file (R = 100 B, B = 4,096 B) is instead ordered on Zipcode, with 1,000 distinct zip codes and 300 records per zip code. Zipcode is 5 bytes; a block pointer is 6 bytes. An index is built on Zipcode.</p>
+      <p>(a) Type of index, number of entries, index blocking factor, index blocks. (b) Maximum block accesses to fetch <em>all</em> records of one zip code: without the index, with the index on disk, and with the index already in memory.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) clustering; 1,000; 372; 3 (b) 21, 11, 9</p>
+        <ul>
+          <li>(a) The file is sorted on a non-key field, so this is a clustering index: one entry per distinct value = 1,000 entries of 5 + 6 = 11 B. fo = ⌊4096/11⌋ = 372. Blocks = ⌈1000/372⌉ = 3.</li>
+          <li>Data: 40 records per block, 7,500 blocks. In the worst case the first record of the zip code is the <em>last</em> record of its block. The other 299 then need ⌈299/40⌉ = 8 more blocks, so the cluster spans 9 blocks.</li>
+          <li>Without the index: binary search on the data reaches the first block of the cluster in ⌈log₂ 7500⌉ = 13 accesses, then 8 more: 21.</li>
+          <li>With the index: ⌈log₂ 3⌉ = 2 index blocks, then the 9 data blocks: 11. Reaching just the first record would be 2 + 1 = 3.</li>
+          <li>Index in memory (it is only 11 KB): only the 9 data blocks.</li>
+        </ul>
+        <p><a class="xref" href="ch08.html#clustering">Clustering index</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q08" data-title="R(A,B,C,D), A and B keys: name every index (sorted on C; heap)">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=129">M5 L7–8 p.129</a></div>
+      <p>R(A, B, C, D) has two keys, A and B. Using single-attribute search keys, how many indexes can exist at the same time, and of what type, if (i) R is sequentially ordered on C, (ii) R is a heap file?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 4 in both cases. (i) A: SI on key, B: SI on key, C: clustering, D: SI on non-key. (ii) all four secondary: A, B on key; C, D on non-key.</p>
+        <p>For each attribute ask whether the file is sorted on it, and whether it is a key. (i) C is the ordering field and not a key, so C gets a clustering index. No primary index is possible, because the ordering field isn't a key. A and B are keys but unordered, so they get SIs on a key. D is unordered and a non-key. (ii) A heap has no ordering field, so neither primary nor clustering is possible; every index is secondary. (If R were sorted on A instead: A primary, B SI on key, C and D SI on non-key.) <a class="xref" href="ch08.html#which-index">Which indexes a file can have</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q09" data-title="True statements about which indexes can exist">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes (recast)</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=150">M5 L7–8 p.150</a></div>
+      <p>Which of the following are true?</p>
+      <ol class="opts">
+        <li>An index on the primary key of a relation is always a primary index.</li>
+        <li>A secondary index can be built on a heap file.</li>
+        <li>A file can have a primary index and a clustering index at the same time.</li>
+        <li>A relation with at least two attributes can always be given at least one secondary index.</li>
+        <li>Every file, as it is stored, has at least one field on which a clustered index can be built.</li>
+        <li>An index can be built only on a candidate key.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, D</p>
+        <ul>
+          <li>A. False. If the file is a heap, or sorted on another field, an index on the primary key is secondary. "Primary" is about physical order.</li>
+          <li>B. True. A secondary index only needs the field to be unordered, and in a heap every field is.</li>
+          <li>C. False. Primary needs the file sorted on a key and clustering needs it sorted on a non-key, but a file has one physical order.</li>
+          <li>D. True. A sorted file is sorted on one attribute, so another is unordered; in a heap all are.</li>
+          <li>E. False. A heap file has no ordering field, so no primary or clustering (clustered) index is possible on it as stored.</li>
+          <li>F. False. Clustering indexes and secondary indexes on non-keys index non-key fields.</li>
+        </ul>
+        <p><a class="xref" href="ch08.html#which-index">Which indexes a file can have</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q10" data-title="GATE 2008: clustering index is on fields of type…">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2008</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=140">M5 L7–8 p.140</a></div>
+      <p>A clustering index is defined on the fields which are of type</p>
+      <ol class="opts"><li>non-key and ordering</li><li>non-key and non-ordering</li><li>key and ordering</li><li>key and non-ordering</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <p>Elmasri's terms: an index on the ordering non-key field is the clustering index (A). Key and ordering (C) is the primary index. Non-ordering fields, key (D) or non-key (B), get secondary indexes. <a class="xref" href="ch08.html#terminology">Terminology</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q11" data-title="GATE 2013: an index is clustered if…">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2013</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=142">M5 L7–8 p.142</a></div>
+      <p>An index is clustered, if</p>
+      <ol class="opts">
+        <li>it is on a set of fields that form a candidate key.</li>
+        <li>it is on a set of fields that include the primary key.</li>
+        <li>the data records of the file are organized in the same order as the data entries of the index.</li>
+        <li>the data records of the file are organized not in the same order as the data entries of the index.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>"Clustered" here is the Ramakrishnan meaning: the data is stored in the index's order (C). A and B are about key-ness, which says nothing about order. An index on a candidate key, or on fields that include the primary key, is primary if the file is sorted on it and secondary if not. D describes an unclustered (secondary) index. <a class="xref" href="ch08.html#terminology">Terminology</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q12" data-title="GATE 2015: same order as data → clustered (and the sparse variant)">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2015 Set 1</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=143">M5 L7–8 p.143</a></div>
+      <p>A file is organized so that the ordering of the data records is the same as or close to the ordering of data entries in some index. Then that index is called</p>
+      <ol class="opts"><li>Dense</li><li>Sparse</li><li>Clustered</li><li>Unclustered</li></ol>
+      <p>Variant on the same options: "an index that has an entry for only some records of the data file is called…"</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C (variant: B)</p>
+        <p>Same order as the data (or close to it, which allows a clustering index's duplicate runs) is the definition of clustered: a primary or clustering index. Unclustered = secondary. Dense and sparse answer a different question, how many entries the index has. That is what the variant asks: entries for only some records = sparse. <a class="xref" href="ch08.html#dense-sparse">Dense and sparse</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q13" data-title="Unclustered index for a range vs a file scan">
+      <div class="meta"><span class="t">Short</span><span>Textbook (Ramakrishnan Ex. 8.3) + GO Classes</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=174">M5 L7–8 p.174</a></div>
+      <p>(i) A relation is stored as a heap file, and its only index is an unclustered (secondary) index on <code>sal</code>. To retrieve all records with <code>sal &gt; 20</code>, is using the index always the best alternative? (ii) True or false: processing a range query using an unclustered index is always faster than using a file scan.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (i) No (ii) False</p>
+        <p>The index is sorted on sal but the file isn't, so the qualifying records are scattered: each index entry can point to a different data block, costing about one block read per matching record, plus the index blocks. If many records have sal &gt; 20, that is more reads than scanning the b blocks once. Even a modest fraction of matches can touch nearly every block of an unordered file. Secondary indexes pay off for point queries and highly selective conditions, not wide ranges. <a class="xref" href="ch08.html#when-index-hurts">When an index does not help</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q14" data-title="GATE 2008: multilevel secondary index, first and second level blocks">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2008</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=111">M5 L9–10 p.111</a></div>
+      <p>Consider a file of 16,384 records. Each record is 32 bytes long and its key field is of size 6 bytes. The file is ordered on a non-key field, and the file organization is unspanned. The file is stored in a file system with block size 1,024 bytes, and the size of a block pointer is 10 bytes. If the secondary index is built on the key field of the file, and a multi-level index scheme is used to store the secondary index, the number of first-level and second-level blocks in the multi-level index are respectively</p>
+      <ol class="opts"><li>8 and 0</li><li>128 and 6</li><li>256 and 4</li><li>512 and 5</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>The file is ordered on a non-key field, so the key field is unordered: a secondary index on a key, dense, one entry per <em>record</em>. Entry = 6 + 10 = 16 B at every level (only a block pointer is given); fo = 1024/16 = 64.</p>
+        <ul>
+          <li>Level 1: 16,384 entries / 64 = 256 blocks.</li>
+          <li>Level 2: 256 entries / 64 = 4 blocks. (Level 3: 1 block.)</li>
+        </ul>
+        <p>A's 8 is the sparse-index mistake: one entry per data block gives 512 entries / 64 = 8 first-level blocks (and then 1 second-level block, so even that reading does not give 0). A secondary index on a key cannot be sparse. B (128 and 6) fits no consistent reading. D's 512 is the data file's own block count (16,384 / (1024/32) = 512), i.e. the number of entries a sparse index would have, not the number of blocks at any level. The record size matters only for these distractors. <a class="xref" href="ch08.html#multilevel">Multilevel indexes</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q15" data-title="GATE 1993: ISAM file, data and index blocks, levels">
+      <div class="meta"><span class="t">Short</span><span>GATE CSE 1993</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=95">M5 L9–10 p.95</a></div>
+      <p>An ISAM (indexed sequential) file consists of records of size 64 bytes each, including a key field of size 14 bytes. An address of a disk block takes 2 bytes. If the disk block size is 512 bytes and there are 16K records, compute the size of the data and index areas in terms of number of blocks. How many levels of tree do you have for the index?</p>
+      <p><em>Assume 16K = 16,384 records (K = 2¹⁰).</em></p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: data 2,048 blocks; index 67 blocks; 3 levels</p>
+        <p>ISAM = file sorted on the key + multilevel primary index, so level 1 has one entry per data block.</p>
+        <ul>
+          <li>Data: bfr = 512/64 = 8; 16K = 16,384 records → 16,384/8 = 2,048 blocks.</li>
+          <li>Index entry = 14 + 2 = 16 B; fo = 512/16 = 32.</li>
+          <li>Level 1: 2,048 entries → 64 blocks. Level 2: 64 → 2 blocks. Level 3: 2 entries → 1 block.</li>
+          <li>Index area = 64 + 2 + 1 = 67 blocks; 3 levels.</li>
+        </ul>
+        <p>Reading 16K as 16,000 instead gives 2,000 data blocks and 63 + 2 + 1 = 66 index blocks, still 3 levels. <a class="xref" href="ch08.html#isam">ISAM</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q16" data-title="GATE 1990: 1 GB indexed-sequential file, levels and master index">
+      <div class="meta"><span class="t">Short</span><span>GATE CSE 1990</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=103">M5 L9–10 p.103</a></div>
+      <p>One gigabyte of data is to be organized as an indexed-sequential file with a uniform blocking factor 8. Assuming a block size of 1 kilobyte and a block-referencing pointer size of 32 bits, find the number of levels of indexing that would be required and the size of the index at each level. Determine also the size of the master index. The referencing capability (fan-out ratio) per block of index storage may be considered to be 32.</p>
+      <p><em>Assume 1 GB = 2³⁰ B and 1 KB = 2¹⁰ B, and take the master index to be the top level of the index.</em></p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 4 levels: 2¹⁵, 2¹⁰, 2⁵ and 1 blocks (32 MB, 1 MB, 32 KB, 1 KB); master index 1 block</p>
+        <ul>
+          <li>Data: 1 GB / 1 KB = 2²⁰ blocks (records are 1 KB/8 = 128 B). Indexed-sequential means a multilevel primary index, so level 1 has 2²⁰ entries.</li>
+          <li>Fan-out 32 is given, so use it directly. Level 1: 2²⁰/2⁵ = 2¹⁵ blocks (32 MB). Level 2: 2¹⁰ blocks (1 MB). Level 3: 2⁵ blocks (32 KB). Level 4: 1 block (1 KB).</li>
+          <li>The <strong>master index</strong> is the top level: 1 block of 32 entries. If "size of the master index" is read as the whole index: 2¹⁵ + 2¹⁰ + 2⁵ + 1 = 33,825 blocks ≈ 33 MB.</li>
+        </ul>
+        <p><a class="xref" href="ch08.html#isam">ISAM</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q17" data-title="Ex. 17.18 variant: secondary index on SSN, record size changes">
+      <div class="meta"><span class="t">NAT</span><span>University exam (recast of Elmasri 17.18)</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=62">M5 L9–10 p.62</a></div>
+      <p>B = 512 B, block pointer 6 B, record pointer 7 B. A file of 30,000 EMPLOYEE records of fixed length with fields Name 30, SSN 9, Department_code 9, Address 40, Phone 9, Birth_date 8, Sex 1, Job_code 4, Salary 5 (no deletion marker). The file is not ordered on SSN; build a multilevel secondary index on SSN, with record pointers at the first level and block pointers at higher levels. Find (a) record size, (b) bfr and file blocks, (c) fan-out at each level, (d) first-level entries and blocks, (e) number of levels, (f) total index blocks, (g) block accesses to retrieve a record by SSN.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 115 (b) 4, 7,500 (c) 32 at level 1, 34 above (d) 30,000, 938 (e) 3 (f) 967 (g) 4</p>
+        <ul>
+          <li>(a) 30+9+9+40+9+8+1+4+5 = 115 B. (b) ⌊512/115⌋ = 4; ⌈30,000/4⌉ = 7,500.</li>
+          <li>(c) Level 1: 9 + 7 = 16 B → 32. Levels 2+: 9 + 6 = 15 B → 34.</li>
+          <li>(d) Dense: one entry per record = 30,000 → ⌈30,000/32⌉ = 938 blocks.</li>
+          <li>(e), (f) 938 → ⌈938/34⌉ = 28 → 1. Three levels, 938 + 28 + 1 = 967 blocks.</li>
+          <li>(g) 3 + 1 = 4.</li>
+        </ul>
+        <p>The point: the index answers are identical to the chapter's running example (d), even though the record size changed. A secondary index on a key depends on the number of records, not their size. <a class="xref" href="ch08.html#multilevel">Running example (d)</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q18" data-title="Multilevel index concepts (RID, why multilevel, sparse upper levels)">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes (recast)</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=24">M5 L9–10 p.24</a></div>
+      <p>Which of the following are true?</p>
+      <ol class="opts">
+        <li>Fetching a record whose record id (RID) is known takes one block access.</li>
+        <li>We build a multilevel index because a single-level index does not fit in one block.</li>
+        <li>In a multilevel index, every level above the first is a sparse primary index on the level below.</li>
+        <li>Making the second level dense on the first level would shrink the index faster.</li>
+        <li>In a multilevel secondary index whose first level uses record pointers and higher levels block pointers (with different pointer sizes), every level has the same fan-out.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C</p>
+        <ul>
+          <li>A. True. RID = block id + offset: read that one block, and the offset is used in memory.</li>
+          <li>B. False. A 3-block index doesn't fit in one block but could simply be kept in memory. The reason is that binary search over a large on-disk index costs ⌈log₂ b₁⌉ reads; a multilevel index cuts that to one read per level.</li>
+          <li>C. True. Level 1 has distinct, sorted search-key values, so it can carry a primary index; that index is sparse, one entry per block.</li>
+          <li>D. False. A dense level 2 has as many entries as level 1: a copy that never shrinks to one block.</li>
+          <li>E. False. Level 1 entries are key + record pointer, higher ones key + block pointer, so the fan-outs differ (32 vs 34 in Ex. 17.18).</li>
+        </ul>
+        <p><a class="xref" href="ch08.html#multilevel">Multilevel indexes</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q29" data-title="GATE DA 2024: which indexes speed up a movie/genre join query">
+      <div class="meta"><span class="t">MSQ</span><span>GATE DA 2024 (Q55)</span></div>
+      <p>An OTT company keeps a large disk-based relational database of movies with the schema Movie(ID, CustomerRating), Genre(ID, Name), Movie_Genre(MovieID, GenreID). Consider the query</p>
+<pre>SELECT *
+FROM Movie, Genre, Movie_Genre
+WHERE Movie.CustomerRating &gt; 3.4
+  AND Genre.Name = 'Comedy'
+  AND Movie_Genre.MovieID = Movie.ID
+  AND Movie_Genre.GenreID = Genre.ID;</pre>
+      <p>This SQL query can be sped up using which of the following indexing options?</p>
+      <ol class="opts">
+        <li>B+ tree on all attributes.</li>
+        <li>Hash index on Genre.Name and B+ tree on the remaining attributes.</li>
+        <li>Hash index on Movie.CustomerRating and B+ tree on the remaining attributes.</li>
+        <li>Hash index on all attributes.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B</p>
+        <p>List the conditions and what each needs: CustomerRating &gt; 3.4 is a <strong>range</strong> (needs an ordered index); Name = 'Comedy' is an <strong>equality</strong> (hash or B+ tree); the two join conditions are <strong>equality joins</strong> on the ID attributes (an index on a join attribute lets each tuple of one side look up its matches, so hash or B+ tree). Then judge each option by the index it gives each attribute.</p>
+        <ul>
+          <li>A ✓. B+ trees serve all three kinds. One plan: find the Comedy row through Genre.Name, its Movie_Genre rows through GenreID, each movie through Movie.ID, and check the rating. Or start from the rating range.</li>
+          <li>B ✓. The hash index answers Name = 'Comedy' in one bucket; the B+ trees serve the rating range and the joins.</li>
+          <li>C ✗. A hash index on CustomerRating cannot find the ratings above 3.4: 3.5, 4.0 and 4.8 sit in unrelated buckets, so that condition still needs a scan. The option names an index that does nothing for its condition.</li>
+          <li>D ✗. The same useless hash index on CustomerRating. Its hash indexes on Name and the IDs would help the equalities, but the option as a whole prescribes a wrong index for the range.</li>
+        </ul>
+        <p>Read literally, C and D still contain some useful indexes, so “any index helps” would make all four correct. The official key (A, B) uses the reading in the chapter: the indexes the option names must serve the conditions on their attributes. <a class="xref" href="ch08.html#index-for-query">Which index speeds up which query</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q30" data-title="GATE 2026: hash index must be dense; B+ tree can be sparse">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2026 Set 2</span></div>
+      <p>An index is <em>dense</em> if an index entry appears for every search-key value in the indexed file, and <em>sparse</em> otherwise. S1: A hash index must be a dense index. S2: A B+ tree index can be a sparse index. Which is correct?</p>
+      <ol class="opts"><li>Both S1 and S2 are true.</li><li>Both S1 and S2 are false.</li><li>S1 is true and S2 is false.</li><li>S1 is false and S2 is true.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <ul>
+          <li><strong>S1 true.</strong> A sparse index skips values and relies on order: to find k you take the largest entry ≤ k and read on from that block. A hash index has no order, so a value without its own entry could never be found. Every search-key value needs an entry: dense.</li>
+          <li><strong>S2 true.</strong> Over a file sorted on the key, a B+ tree's leaves can hold one ⟨first key, block pointer⟩ entry per data block, as ISAM's first level does. That B+ tree is a sparse (primary) index. Over an unsorted file it would have to be dense, which is why “can be” is the right wording.</li>
+        </ul>
+        <p>So A. B, C and D each call one of the two true statements false. <a class="xref" href="ch08.html#dense-sparse">Which indexes can be sparse</a> · <a class="xref" href="ch09.html#bplus">B+ leaf level</a></p>
+      </details>
+    </div>
+    </section>
+
+    <section id="extra">
+    <h2 id="extra-set">Extra practice</h2>
+
+    <div class="q extra" id="ch08-q19" data-title="C struct EMPLOYEE: fixed or variable, field addresses">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/32%20-%20Module%205%20Lecture%201A%20-%20File%20Organization.pdf#page=54">M5 L1A p.54</a></div>
+      <p>An EMPLOYEE record type is <code>struct employee { char name[30]; char ssn[9]; int salary; int job_code; char department[20]; };</code> with 4-byte ints. Is it a fixed or a variable-length record? If the record address is R, find the address of each field.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: fixed, 67 B; name R, ssn R+30, salary R+39, job_code R+43, department R+47</p>
+        <p>Every field has a fixed size, so the record is fixed-length: 30 + 9 + 4 + 4 + 20 = 67 B. Each field starts after the lengths of the fields before it: 30, 30+9 = 39, 39+4 = 43, 43+4 = 47. (A textbook figure counting byte positions from 1 shows 1, 31, 40, 44, 48: the same thing.) <a class="xref" href="ch08.html#record-format">Record formats</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch08-q20" data-title="STUDENT file: fixed size, then variable-length spanned blocks">
+      <div class="meta"><span class="t">NAT</span><span>Textbook (Elmasri 16.35–16.36, recast)</span><a class="src" href="../../GO%20Classes/09%20-%20Anonymous%20Topper%20Handwritten%20Notes/49%20-%20Anonymous%20-%20File%20Organization.pdf#page=26">Topper p.26</a></div>
+      <p>B = 512 B. A file has 20,000 STUDENT records with fields Name 30, SSN 9, Address 40, Phone 10, Birth_date 8, Sex 1, Major_dept_code 4, Minor_dept_code 4, Class_code 4, Degree_program 3, plus a 1-byte deletion marker.</p>
+      <p>(a) Record size, bfr and number of blocks (fixed length, unspanned). (b) Now only 80% of records have a Phone, 85% a Major_dept_code, 15% a Minor_dept_code and 90% a Degree_program. A variable-length format stores, for each field present, a 1-byte field type plus the value; each record also has a 1-byte deletion marker and a 1-byte end-of-record marker. With spanned organization and a 5-byte next-block pointer in each block, find the average record size and the number of blocks.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 114 B, 4, 5,000 (b) 117.4 B, 4,632</p>
+        <ul>
+          <li>(a) 30+9+40+10+8+1+4+4+4+3+1 = 114 B; ⌊512/114⌋ = 4; 20,000/4 = 5,000 blocks.</li>
+          <li>(b) Always present, each + 1 type byte: Name 31, SSN 10, Address 41, Birth_date 9, Sex 2, Class_code 5 = 98. Optional, weighted: 0.80 × 11 + 0.85 × 5 + 0.15 × 5 + 0.90 × 4 = 8.8 + 4.25 + 0.75 + 3.6 = 17.4. Markers: 2. Average R = 117.4 B.</li>
+          <li>Spanned, so no waste; each block gives 512 − 5 = 507 B to data. Blocks = ⌈20,000 × 117.4 / 507⌉ = ⌈4631.2⌉ = 4,632.</li>
+        </ul>
+        <p><a class="xref" href="ch08.html#blocking">Blocking factor</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch08-q21" data-title="9,500-block ordered file: primary index, single vs multilevel">
+      <div class="meta"><span class="t">NAT</span><span>NPTEL (IIT Madras) slide</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/35%20-%20Module%205%20Lecture%204-6%20-%20Ordered%20Indexes.pdf#page=125">M5 L4–6 p.125</a></div>
+      <p>A data file of b = 9,500 blocks is ordered on a key field of 15 bytes; block size 4 KB (4,096 B); block pointer 6 bytes. For a primary index on that field find the number of index entries, entry size, index blocking factor and index blocks; the maximum block accesses (including the data block) with the single-level index and without any index; and with a multilevel index.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 9,500; 21 B; 195; 49 blocks; 7 with the index, 14 without; 3 multilevel</p>
+        <ul>
+          <li>Sparse: one entry per data block = 9,500. Entry = 15 + 6 = 21 B. fo = ⌊4096/21⌋ = 195. Blocks = ⌈9500/195⌉ = ⌈48.7⌉ = 49.</li>
+          <li>Single level: ⌈log₂ 49⌉ + 1 = 6 + 1 = 7. No index, but the file is sorted: ⌈log₂ 9500⌉ = 14.</li>
+          <li>Multilevel: 49 entries fit in one block, so 2 levels and 2 + 1 = 3.</li>
+        </ul>
+        <p><a class="xref" href="ch08.html#multilevel">Multilevel indexes</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch08-q22" data-title="90,000 records: secondary index on a key, single vs multilevel">
+      <div class="meta"><span class="t">NAT</span><span>NPTEL (IIT Madras) slide</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=79">M5 L7–8 p.79</a></div>
+      <p>A file of 90,000 records of 100 bytes, block size 4 KB (4,096 B). A secondary index is built on a non-ordering key field of 15 bytes with 7-byte record pointers. Find the data blocks, index blocking factor, index blocks, block accesses through the single-level index (counting the data block), the average accesses without it, and the accesses if the index is made multilevel (assume 22-byte entries at every level).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 2,250; 186; 484; 10; 1,125; 4</p>
+        <ul>
+          <li>bfr = ⌊4096/100⌋ = 40 → 2,250 data blocks.</li>
+          <li>Entry 15 + 7 = 22 B → fo = ⌊4096/22⌋ = 186. Dense: 90,000 entries → ⌈90000/186⌉ = 484 blocks.</li>
+          <li>Single level: ⌈log₂ 484⌉ + 1 = 9 + 1 = 10. Without: linear search, 2,250/2 = 1,125 on average (2,250 worst).</li>
+          <li>Multilevel: 484 → ⌈484/186⌉ = 3 → 1: three levels, 3 + 1 = 4.</li>
+        </ul>
+        <p><a class="xref" href="ch08.html#single-level-cost">Single-level index cost</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch08-q23" data-title="Sparse index search: 60, 90, 85">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/35%20-%20Module%205%20Lecture%204-6%20-%20Ordered%20Indexes.pdf#page=95">M5 L4–6 p.95</a></div>
+      <p>A sparse primary index has three blocks: [10, 30, 50, 70], [90, 110, 130, 150], [170, 190, 210, 230], each entry pointing to a data block of two records (10, 20), (30, 40), … . Binary search on the index probes the middle index block first. How many block accesses to search for 60, for 90, and for 85?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 3, 2, 3</p>
+        <ul>
+          <li>60: middle block starts at 90 &gt; 60, so read block 1; the largest entry ≤ 60 is 50, so read data block (50, 60). 2 + 1 = 3.</li>
+          <li>90: found in the middle block; read data block (90, 100). 1 + 1 = 2.</li>
+          <li>85: middle block, then block 1; the largest entry ≤ 85 is 70, so read data block (70, 80). 85 isn't there, and you only learn that by reading the block: 2 + 1 = 3.</li>
+        </ul>
+        <p>The formula ⌈log₂ 3⌉ + 1 = 3 is the worst case. <a class="xref" href="ch08.html#dense-sparse">Dense and sparse</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch08-q24" data-title="Instructor file in ID order vs dept_name order: which indexes">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/35%20-%20Module%205%20Lecture%204-6%20-%20Ordered%20Indexes.pdf#page=69">M5 L4–6 p.69</a></div>
+      <p>The Silberschatz <code>instructor(ID, name, dept_name, salary)</code> file has 12 records; ID is the key and departments repeat. (i) The records are stored in ID order. Can a primary index be built, and on what? Which single-attribute secondary indexes are possible? (ii) The records are stored in dept_name order. Same questions, and is a clustering index possible?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (i) primary on ID; secondary on name, dept_name, salary (ii) no primary index; clustering on dept_name; secondary on ID, name, salary</p>
+        <p>(i) ID is a key and the ordering field, so it gets the primary index; the other three fields are unordered, so they can carry 3 secondary indexes at once. (ii) The ordering field dept_name is not a key, so no primary index is possible (ID is a key but no longer the order). The index on dept_name is a clustering index, with 7 entries, one per department. ID (a secondary index on a key), name and salary get secondary indexes. <a class="xref" href="ch08.html#primary">Primary index</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch08-q25" data-title="Clustered vs unclustered index for a range: 'always faster'?">
+      <div class="meta"><span class="t">Short</span><span>GO Classes (recast)</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=170">M5 L7–8 p.170</a></div>
+      <p>The same relation is stored in two ways: (I) sorted on salary, with a clustered index on salary; (II) as a heap file, with an unclustered (secondary) index on salary. True or false: for <em>every</em> range query on salary (e.g. salary BETWEEN 10000 AND 20000), (I) needs strictly fewer block accesses than (II).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: False (but for ranges with many matches (I) wins by a wide margin)</p>
+        <p>With the clustered index the qualifying records are in consecutive blocks: index blocks + about ⌈matches / bfr⌉ data blocks. With the unclustered index they are scattered: index blocks + up to one data block per match. For any range with many matches (I) is far cheaper, and that is the lesson of the question. But "strictly fewer for every range" fails when the range matches no record or one record, or a few records that happen to share a block: both then read about the same number of blocks. If a question asks only "which is better for range queries?", the answer is the clustered index. <a class="xref" href="ch08.html#when-index-hurts">When an index does not help</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch08-q26" data-title="Heap / sorted / hashed cost table">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/33%20-%20Module%205%20Lecture%201B%20-%20File%20Organization%20Types.pdf#page=101">M5 L1B p.101</a></div>
+      <p>Assume search conditions are on the ordering field of a sorted file and on the hash field of a hashed file, with no overflow chains, and that a hashed file is loaded with its blocks 80% full. Which are true?</p>
+      <ol class="opts">
+        <li>An equality search on a hashed file reads one block.</li>
+        <li>A range search on a hashed file only needs the buckets of the two end-points of the range.</li>
+        <li>Inserting a record into a sorted file costs about as much as inserting into a heap file.</li>
+        <li>Scanning a hashed file reads more blocks than scanning a heap file holding the same data.</li>
+        <li>A range search on a sorted file costs about log₂ b plus the number of blocks holding matches.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, D, E</p>
+        <ul>
+          <li>A. True: h(k) names the bucket; one block.</li>
+          <li>B. False: values inside the range hash to unrelated buckets, so the whole file (1.25 b) is scanned.</li>
+          <li>C. False: heap insert = 2; sorted insert = search + b (read and rewrite half the file to shift records).</li>
+          <li>D. True: hashed blocks are loaded only 80% full, so 1.25 b blocks.</li>
+          <li>E. True: binary search for the first match, then read the contiguous matches.</li>
+        </ul>
+        <p><a class="xref" href="ch08.html#file-orgs">Heap, sorted and hashed files</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch08-q27" data-title="Student(sid, name, marks, state): how many indexes at once?">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/35%20-%20Module%205%20Lecture%204-6%20-%20Ordered%20Indexes.pdf#page=33">M5 L4–6 p.33</a></div>
+      <p>How many indexes can exist on Student(sid, name, marks, state) at the same time if every index is on a single attribute? What changes if composite search keys are allowed?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: one per search key: 4 with single-attribute keys, more with composite keys</p>
+        <p>Each index belongs to one search key, and indexes on different search keys coexist. With single-attribute search keys that gives 4 (at most one of them primary or clustering, the rest secondary). Composite search keys like (state, marks) are also search keys: there are 15 non-empty attribute sets, and more if the column order inside a composite key counts. So "4" is the answer only when the question restricts itself to single attributes. <a class="xref" href="ch08.html#index-idea">What an index is</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch08-q28" data-title="Non-key Dept: secondary index with indirection vs clustering index">
+      <div class="meta"><span class="t">NAT</span><span>Practice (recast of Elmasri 17.18 e–f)</span><a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=74">M5 L9–10 p.74</a></div>
+      <p>B = 1,024 B, block pointer 8 B, record pointer 10 B. A file has 50,000 fixed-length records of 200 B, unspanned. Dept is a 6-byte non-key field with 500 distinct values, 100 records each.</p>
+      <p>(a) The file is not ordered on Dept. A multilevel secondary index is built on Dept with an extra level of indirection: each first-level entry is ⟨Dept, block pointer to a bucket⟩ and each bucket holds the record pointers of one value. Find the bucket blocks, the index blocks per level, the total blocks (index + buckets), and the worst-case block accesses to fetch all records of one Dept. (b) The file is instead sorted on Dept, each new value starting a new block, with a multilevel clustering index on Dept. Find the index blocks and the block accesses to fetch all records of one Dept.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 500 buckets; 7 + 1 index blocks; 508 in total; 103 accesses (b) 8 index blocks; 22 accesses</p>
+        <ul>
+          <li>Data: bfr = ⌊1024/200⌋ = 5; b = 50,000/5 = 10,000 blocks.</li>
+          <li>(a) One value's 100 record pointers take 100 × 10 = 1,000 B ≤ 1,024, so one bucket block per value: 500 bucket blocks. Index entry = 6 + 8 = 14 B, fo = ⌊1024/14⌋ = 73. Level 1: 500 entries (one per distinct value) → ⌈500/73⌉ = 7 blocks; level 2: 7 entries → 1 block. Total = 1 + 7 + 500 = 508. Fetch: 2 index blocks + 1 bucket + up to 100 data blocks (the 100 records may all be in different blocks) = 103.</li>
+          <li>(b) Level 1 again has one entry per distinct value: 500 entries of 14 B → 7 blocks; level 2: 1. Total 8. The 100 records fill ⌈100/5⌉ = 20 contiguous blocks, so the fetch costs 2 + 20 = 22.</li>
+        </ul>
+        <p>Same field, same number of entries in level 1; only the physical order changes, and it takes the cost from 103 to 22. Without any index, on the sorted file: ⌈log₂ 10000⌉ = 14 to reach the first block, then 19 more = 33. <a class="xref" href="ch08.html#multilevel">Running example (e), (f)</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch08-q31" data-title="Hash vs B+ tree on salary: which queries does each help?">
+      <div class="meta"><span class="t">Short</span><span>Practice</span></div>
+      <p>Emp(eid, name, salary) and Grade(level, amount). For each query part below, say whether (i) a hash index on Emp.salary and (ii) a B+ tree on Emp.salary can speed it up.</p>
+      <ol class="opts">
+        <li>WHERE salary = 50000</li>
+        <li>WHERE salary BETWEEN 40000 AND 60000</li>
+        <li>WHERE salary IN (40000, 50000)</li>
+        <li>ORDER BY salary</li>
+        <li>SELECT MAX(salary)</li>
+        <li>Emp ⋈ Grade on Emp.salary = Grade.amount</li>
+        <li>Emp ⋈ Grade on Emp.salary &lt; Grade.amount</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: the hash index helps A, C, F only; the B+ tree helps all seven</p>
+        <ul>
+          <li>A. Equality: hash ✓ (one bucket), B+ ✓ (one descent).</li>
+          <li>B. Range: hash ✗ (40000 and 40001 land in unrelated buckets), B+ ✓ (descend to 40000, walk the leaves to 60000).</li>
+          <li>C. Two equalities: hash ✓ (two lookups), B+ ✓.</li>
+          <li>D. Sorted output: hash ✗ (no order), B+ ✓ (the leaf chain is already in salary order).</li>
+          <li>E. Hash ✗ (it can only find a value you hand it), B+ ✓ (the last entry of the rightmost leaf).</li>
+          <li>F. Equality join: for each Grade tuple, look its amount up in the index on Emp.salary. Hash ✓, B+ ✓.</li>
+          <li>G. Each Grade tuple needs every salary below its amount, a range lookup: hash ✗, B+ ✓.</li>
+        </ul>
+        <p>One rule covers all seven: a hash index answers “= this value”, and an ordered index also answers anything that depends on order. <a class="xref" href="ch08.html#index-for-query">Which index speeds up which query</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch08-q32" data-title="Which indexes can be sparse?">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span></div>
+      <p>Which of the following indexes <em>can</em> be sparse (fewer entries than search-key values in the file)?</p>
+      <ol class="opts">
+        <li>A primary index on the ordering key of a sorted file.</li>
+        <li>A secondary index on a key field.</li>
+        <li>A hash index on a key field.</li>
+        <li>A B+ tree on the ordering key of a sorted file.</li>
+        <li>A B+ tree on a field the file is not sorted on.</li>
+        <li>A clustering index on the ordering non-key field.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, D, F</p>
+        <ul>
+          <li>A ✓. One entry per data block (the block anchor); the sort order finds the rest.</li>
+          <li>B ✗. The file is not in this field's order, so a value without an entry could be in any block. Every value needs an entry (on a key field that is also one per record).</li>
+          <li>C ✗. The entries have no order at all. Dense.</li>
+          <li>D ✓. The leaves can hold one ⟨first key, block pointer⟩ per data block, like ISAM's first level.</li>
+          <li>E ✗. Same reason as B: this is a secondary index, so its leaves need every search-key value.</li>
+          <li>F ✓. The file is sorted on the field, so the index can anchor on blocks and keep one entry per data block, skipping values that start inside a block. (The usual one-entry-per-value form is nondense in Elmasri's counting and dense in Silberschatz's; the one-per-block form is sparse in both.)</li>
+        </ul>
+        <p>The rule: sparse needs an ordered index over a file sorted on the same field. <a class="xref" href="ch08.html#dense-sparse">Dense and sparse</a></p>
+      </details>
+    </div>
+    </section>
+
+    <div class="pager">
+      <a href="ch08.html"><small>← Chapter</small>File organization &amp; indexing</a>
+      <a href="ch09.html"><small>Next chapter →</small>B-trees &amp; B+ trees</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>

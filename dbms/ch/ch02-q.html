@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Functional dependencies · Practice · DBMS & Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch02" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <a href="ch02.html">02 · Functional dependencies</a> / <span>Practice</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch02.html">← Chapter</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 02 · Practice</span>
+    <h1>Functional dependencies: <span class="hl">questions.</span></h1>
+    <p class="lede">The main set covers every move this chapter's questions need: reading an instance, chaining FDs, closure, key finding, superkey counting, inference, |F⁺|, equivalence and minimal covers. Extra practice repeats those moves on new data.</p>
+
+    <!-- ================================================================= -->
+    <section id="main">
+    <h2 id="main-set">Main set</h2>
+
+    <div class="q" id="ch02-q01" data-title="GATE 2000: FDs satisfied by an XYZ instance">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2000</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/06%20-%20Lecture%205A%20-%20Functional%20Dependency.pdf#page=75">L5A p.75</a></div>
+      <p>Given the relation instance below, which of the following functional dependencies are satisfied by the instance?</p>
+      <table class="rel"><tr><th>X</th><th>Y</th><th>Z</th></tr><tr><td>1</td><td>4</td><td>2</td></tr><tr><td>1</td><td>5</td><td>3</td></tr><tr><td>1</td><td>6</td><td>3</td></tr><tr><td>3</td><td>2</td><td>2</td></tr></table>
+      <ol class="opts"><li>XY → Z and Z → Y</li><li>YZ → X and Y → Z</li><li>YZ → X and X → Z</li><li>XZ → Y and Y → X</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>The question asks about this instance, so checking pairs of rows is the whole job. The Y values 4, 5, 6, 2 are all distinct, so any FD whose left side contains Y is satisfied: Y → Z, Y → X, YZ → X, XY → Z all hold here.</p>
+        <ul>
+          <li>A: Z → Y fails. Z = 2 appears with Y = 4 and Y = 2. ✗</li>
+          <li>B: YZ → X and Y → Z both have Y on the left. ✓</li>
+          <li>C: X → Z fails. X = 1 appears with Z = 2 and Z = 3. ✗</li>
+          <li>D: XZ → Y fails. XZ = (1, 3) appears with Y = 5 and Y = 6. ✗</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch02.html#instance-vs-schema">distinct-LHS shortcut</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q02" data-title="GATE 2002: what can we conclude from an instance">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2002</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=81">L5C p.81</a></div>
+      <p>From the following instance of a relation schema R(A, B, C), we can conclude that:</p>
+      <table class="rel"><tr><th>A</th><th>B</th><th>C</th></tr><tr><td>1</td><td>1</td><td>1</td></tr><tr><td>1</td><td>1</td><td>0</td></tr><tr><td>2</td><td>3</td><td>2</td></tr><tr><td>2</td><td>3</td><td>2</td></tr></table>
+      <ol class="opts"><li>A functionally determines B and B functionally determines C</li><li>A functionally determines B and B does not functionally determine C</li><li>B does not functionally determine C</li><li>A does not functionally determine B and B does not functionally determine C</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>“Conclude” is about the schema, so only violations count. Rows 1 and 2 have B = 1 but C = 1 and C = 0: B → C is violated, so B ↛ C on R. A → B is <em>satisfied</em> by this instance (A = 1 → B = 1, A = 2 → B = 3), but one instance can never prove an FD holds on the schema, and it does not disprove it either.</p>
+        <ul>
+          <li>A and B claim A → B: cannot be concluded. ✗</li>
+          <li>C: certain. ✓</li>
+          <li>D claims A ↛ B: no violation of A → B exists, so this cannot be concluded either. ✗</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch02.html#instance-vs-schema">refute, never prove</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q03" data-title="GATE 1994: distinct values ⇒ candidate key?">
+      <div class="meta"><span class="t">Short</span><span>GATE CSE 1994</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=88">L5C p.88</a></div>
+      <p>An instance of a relational scheme R(A, B, C) has distinct values for attribute A. Can you conclude that A is a candidate key for R?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: No</p>
+        <p>A candidate key is a constraint on the schema: A must never repeat in <em>any</em> legal instance (equivalently A → BC must hold on R). Distinct A values in one instance only show that this instance does not violate A → BC. Another legal instance might contain two tuples with the same A. An instance can show that A is <em>not</em> a key (if A repeats), never that it is.</p>
+        <p>Uses: <a class="xref" href="ch02.html#instance-vs-schema">keys follow the same logic</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q04" data-title="GATE 2014: StudentName, StudentAge key for this instance">
+      <div class="meta"><span class="t">NAT</span><span>GATE CSE 2014 Set 2</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=84">L5C p.84</a></div>
+      <p>Given this instance of STUDENTS, for (StudentName, StudentAge) to be a key for this instance, the value X should NOT be equal to ____.</p>
+      <table class="rel"><tr><th>StudentID</th><th>StudentName</th><th>StudentEmail</th><th>StudentAge</th><th>CPI</th></tr>
+        <tr><td>2345</td><td>Shankar</td><td>shankar@math</td><td>X</td><td>9.4</td></tr>
+        <tr><td>1287</td><td>Swati</td><td>swati@ee</td><td>19</td><td>9.5</td></tr>
+        <tr><td>7853</td><td>Shankar</td><td>shankar@cse</td><td>19</td><td>9.4</td></tr>
+        <tr><td>9876</td><td>Swati</td><td>swati@mech</td><td>18</td><td>9.3</td></tr>
+        <tr><td>8765</td><td>Ganesh</td><td>ganesh@civil</td><td>19</td><td>8.7</td></tr></table>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 19</p>
+        <p>A key's value cannot repeat. The other Shankar row has age 19, so X = 19 would repeat (Shankar, 19). The remaining pairs (Swati, 19), (Swati, 18), (Ganesh, 19) are distinct, so 19 is the only forbidden value.</p>
+        <p>Uses: <a class="xref" href="ch02.html#instance-vs-schema">keys follow the same logic</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q05" data-title="GATE 2014: max superkeys of R(E,F,G,H) with key E">
+      <div class="meta"><span class="t">NAT</span><span>GATE CSE 2014 Set 2</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=87">L5C p.87</a></div>
+      <p>The maximum number of superkeys for the relation schema R(E, F, G, H) with E as the key (its only candidate key) is ____.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 8</p>
+        <p>With E the (only) candidate key, the superkeys are E plus any subset of {F, G, H}: 2³ = 8. In general one CK of k attributes in n gives 2<sup>n−k</sup>.</p>
+        <p>Uses: <a class="xref" href="ch02.html#count-sk">counting superkeys</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q06" data-title="Max distinct values of E through AB→C, CD→E">
+      <div class="meta"><span class="t">MCQ</span><span>Lecture quiz</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/06%20-%20Lecture%205A%20-%20Functional%20Dependency.pdf#page=116">L5A p.116</a></div>
+      <p>Consider a relation R(A, B, C, D, E) with functional dependencies AB → C and CD → E. Suppose there are at most 3 different values for each of A, B and D. What is the maximum number of different values for E?</p>
+      <ol class="opts"><li>27</li><li>9</li><li>3</li><li>81</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A (27)</p>
+        <p>An FD X → Y is a function from X-values to Y-values, so #distinct Y ≤ #distinct X. AB has at most 3 × 3 = 9 combinations, so C has at most 9 values (two different AB combinations may share a C, but one AB combination cannot give two Cs). CD has at most 9 × 3 = 27 combinations, so E has at most 27 values. The bound is reachable: give each AB pair its own C value, and each of the 27 (C, D) pairs its own E value.</p>
+        <p>B (9) is the bound for C, not E. C (3) forgets that E depends on the combination CD, not on D alone. D (81) would need 27 distinct C values, but AB limits C to 9.</p>
+        <p>Uses: <a class="xref" href="ch02.html#definition">FD as a function</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q07" data-title="Which inference rules are valid (LHS split, one-way)">
+      <div class="meta"><span class="t">MSQ</span><span>Practice (from L5B)</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=73">L5B p.73</a></div>
+      <p>Which of the following inferences are valid for every relation?</p>
+      <ol class="opts"><li>A → B and BC → D imply AC → D</li><li>A → B and C → D imply AC → BD</li><li>XY → Z implies X → Z</li><li>A → B implies B → A</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B</p>
+        <ul>
+          <li>A ✓ (pseudotransitivity). Augment A → B with C: AC → BC. With BC → D, transitivity gives AC → D. Direct view: two tuples agreeing on AC agree on B (A → B), so they agree on BC, so on D.</li>
+          <li>B ✓ (composition). AC → BC (augment A → B with C), BC → BD (augment C → D with B), then transitivity.</li>
+          <li>C ✗. The left side cannot be split. Rows (1, 2, 3, 10), (1, 2, 3, 11), (1, 3, 4, 12) on (X, Y, Z, W) satisfy XY → Z but violate X → Z.</li>
+          <li>D ✗. FDs are one-way: IFSC → bank, but a bank has many IFSC codes.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch02.html#laws">Armstrong's axioms and derived rules</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q08" data-title="GATE 2006: which closure is FALSE">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2006</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/07%20-%20Lecture%205B%20-%20Functional%20Dependency%20Laws%20and%20Attribute%20Closure.pdf#page=115">L5B p.115</a></div>
+      <p>Consider the following functional dependencies in a database: AB → CD, AF → D, DE → F, C → G, F → E, G → A. Which one of the following is <strong>false</strong>?</p>
+      <ol class="opts"><li>{CF}⁺ = {ACDEFG}</li><li>{BG}⁺ = {ABCDG}</li><li>{AF}⁺ = {ACDEFG}</li><li>{AB}⁺ = {ABCDG}</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>B is on no right side, so no closure gains B unless it starts with B (consistent with A having no B).</p>
+        <ul>
+          <li>A: CF → G (C → G) → E (F → E) → A (G → A) → D (AF → D). {CF}⁺ = ACDEFG. True.</li>
+          <li>B: BG → A (G → A) → CD (AB → CD). {BG}⁺ = ABCDG. True.</li>
+          <li>C: AF → D (AF → D) → E (F → E). DE → F adds nothing new; C is never reached, so G is not either. {AF}⁺ = ADEF ≠ ACDEFG. <strong>False.</strong></li>
+          <li>D: AB → CD → G (C → G). {AB}⁺ = ABCDG. True.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch02.html#closure">attribute closure</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q09" data-title="R(ABCGHI): closures, CKs, number of superkeys">
+      <div class="meta"><span class="t">NAT</span><span>University exam</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=25">L5C p.25</a></div>
+      <p>R(A, B, C, G, H, I) with A → BCG, BC → GH, B → G, G → A, C → I. Find B⁺ and G⁺, all candidate keys, and the number of superkeys of R.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: CKs A, B, G; 56 superkeys</p>
+        <p>B⁺: B → G → A (G → A) → C (A → BCG) → H (BC → GH) → I (C → I). B⁺ = R. G⁺: G → A → B, C, G → H → I = R. A⁺: A → BCG → H, I = R. Each is a single attribute, so each is a candidate key.</p>
+        <p>Any other candidate key must avoid A, B and G (otherwise it contains a single-attribute key), so it lies inside {C, H, I}. But (CHI)⁺ = CHI ≠ R, so no subset of CHI is a superkey. CKs: <strong>A, B, G</strong>.</p>
+        <p>Superkeys = sets containing at least one of A, B, G. Inclusion–exclusion: 3·2⁵ − 3·2⁴ + 2³ = 96 − 48 + 8 = <strong>56</strong>. Faster here because all keys are single attributes: all subsets minus those avoiding A, B, G = 2⁶ − 2³ = 64 − 8 = 56.</p>
+        <p>Uses: <a class="xref" href="ch02.html#count-sk">counting superkeys</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q10" data-title="R(ABCDE) A→B, BC→E, ED→A: all CKs">
+      <div class="meta"><span class="t">Short</span><span>University exercise</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=43">L5C p.43</a></div>
+      <p>Find all candidate keys of R(A, B, C, D, E) with A → B, BC → E, ED → A.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: ACD, BCD, CDE</p>
+        <p>Right sides: B, E, A. C and D appear on no right side, so CD is in every key. CD⁺ = CD: not a superkey. Add one attribute:</p>
+        <ul>
+          <li>ACD: A → B, BC → E. = ABCDE. CK.</li>
+          <li>BCD: BC → E, ED → A. = ABCDE. CK.</li>
+          <li>CDE: ED → A, A → B. = ABCDE. CK.</li>
+        </ul>
+        <p>Each is minimal because its only drop-one subset that keeps C and D is CD, which is not a superkey. Any set of four or more containing CD contains one of these three, so there are no others.</p>
+        <p>Uses: <a class="xref" href="ch02.html#find-ck">core, then extend</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q11" data-title="R(ABCDEF) with no core: all CKs">
+      <div class="meta"><span class="t">Short</span><span>University exercise</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=50">L5C p.50</a></div>
+      <p>Given R(A, B, C, D, E, F) and F = {A → BC, E → ABC, F → CD, CD → BEF}, determine all candidate keys.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: F, AD, CD, DE</p>
+        <p>Every attribute is on some right side, so there is no core. Try single attributes: F⁺ = F, C, D (F → CD), B, E (CD → BEF), A (E → ABC) = R. <strong>F</strong> is a CK. A⁺ = ABC, E⁺ = ABCE, B⁺ = B, C⁺ = C, D⁺ = D.</p>
+        <p>Since E⁺ = ABCE ≠ R, no combination of A, B, C, E is a superkey. Without F, a key needs D. Pairs with D: CD → BEF reaches F, so <strong>CD</strong> is a CK; A → BC gives C, so AD reaches CD and hence R: <strong>AD</strong> is a CK; E → ABC gives C, so <strong>DE</strong> is a CK; BD⁺ = BD is not.</p>
+        <p>Any 3-set either lies inside ABCE (not a superkey) or contains F, AD, CD or DE. Four candidate keys, of different sizes.</p>
+        <p>Uses: <a class="xref" href="ch02.html#find-ck">pruning with a non-superkey closure</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q12" data-title="GATE 1999: which is a key of R(ABCDEF)">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 1999</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=67">L5C p.67</a></div>
+      <p>R(A, B, C, D, E, F) with C → F, E → A, EC → D, A → B. Which one is a key for R?</p>
+      <ol class="opts"><li>CD</li><li>EC</li><li>AE</li><li>AC</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>C and E are on no right side, so every key contains CE. (CE)⁺ = C, E, F, A, D, B = R, so CE is the unique candidate key. The other options each lack C or E.</p>
+        <p>Uses: <a class="xref" href="ch02.html#find-ck">core shortcut</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q13" data-title="GATE 2005: candidate keys of R(ABCDEH)">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2005</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=71">L5C p.71</a></div>
+      <p>The following functional dependencies hold for relation R(A, B, C, D, E, H): A → B, BC → D, E → C, D → A. What are the candidate keys of R?</p>
+      <ol class="opts"><li>AE, BE</li><li>AE, BE, DE</li><li>AEH, BEH, BCH</li><li>AEH, BEH, DEH</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <p>E and H are on no right side, so every key contains EH. That alone kills A and B (no H) and C (BCH has no E). Confirm D: (EH)⁺ = EHC, not R.</p>
+        <ul>
+          <li>AEH: E → C, A → B, BC → D. = R.</li>
+          <li>BEH: E → C, BC → D, D → A. = R.</li>
+          <li>DEH: E → C, D → A, A → B. = R.</li>
+          <li>CEH⁺ = CEH, so C does not help.</li>
+        </ul>
+        <p>Any 4-set EH + two of {A, B, C, D} contains AEH, BEH or DEH. Exactly three CKs.</p>
+        <p>Uses: <a class="xref" href="ch02.html#find-ck">core shortcut</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q14" data-title="GATE 2014: the key of R(E…N) (superkey trap)">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2014 Set 1</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=76">L5C p.76</a></div>
+      <p>Relation R = (E, F, G, H, I, J, K, L, M, N) has FDs {E, F} → {G}, {F} → {I, J}, {E, H} → {K, L}, {K} → {M}, {L} → {N}. What is the key for R?</p>
+      <ol class="opts"><li>{E, F}</li><li>{E, F, H}</li><li>{E, F, H, K, L}</li><li>{E}</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>Right sides cover G, I, J, K, L, M, N. E, F, H appear on no right side, so every key contains EFH. (EFH)⁺: EF → G, F → IJ, EH → KL, K → M, L → N = all ten attributes. So EFH is the only candidate key.</p>
+        <ul>
+          <li>A misses H; D misses F and H. Not superkeys. ✗</li>
+          <li>C: a superkey, but not minimal. “Key” means candidate key. ✗</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch02.html#keys">key ≡ candidate key</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q15" data-title="GATE IT 2005: which FD is NOT implied">
+      <div class="meta"><span class="t">MCQ</span><span>GATE IT 2005</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=39">L5D p.39</a></div>
+      <p>In a schema with attributes A, B, C, D and E the following FDs are given: A → B, A → C, CD → E, B → D, E → A. Which of the following FDs is <strong>NOT</strong> implied by the above set?</p>
+      <ol class="opts"><li>CD → AC</li><li>BD → CD</li><li>BC → CD</li><li>AC → BC</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>For each option, X → Y is implied iff Y ⊆ X⁺.</p>
+        <ul>
+          <li>A: (CD)⁺: CD → E, E → A, A → B = ABCDE ⊇ AC. Implied.</li>
+          <li>B: (BD)⁺: B → D adds nothing; CD → E needs C; nothing else fires. = BD. C ∉, so BD → CD is <strong>not implied</strong>.</li>
+          <li>C: (BC)⁺: B → D, CD → E, E → A = ABCDE ⊇ CD. Implied.</li>
+          <li>D: (AC)⁺: A → B, B → D, CD → E = ABCDE ⊇ BC. Implied.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch02.html#inference">membership test</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q16" data-title="Which set S2 does NOT follow from S1">
+      <div class="meta"><span class="t">MCQ</span><span>Lecture quiz</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=25">L5D p.25</a></div>
+      <p>R(A, B, C, D, E), S1 = {AB → C, AE → D, D → B}. Which of the following sets S2 does <strong>NOT</strong> follow from S1?</p>
+      <ol class="opts"><li>{AD → C}</li><li>{AD → C, AE → B}</li><li>{ABC → D, D → B}</li><li>{ADE → BC}</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <ul>
+          <li>(AD)⁺ = A, D, B (D → B), C (AB → C) ∋ C. So A follows.</li>
+          <li>(AE)⁺ = A, E, D, B, C ∋ B. With AD → C, B follows.</li>
+          <li>(ABC)⁺ = ABC: AE → D needs E. D ∉, so ABC → D fails, and the whole set C fails, even though D → B is in S1.</li>
+          <li>(ADE)⁺ = ABCDE ⊇ BC. D follows.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch02.html#inference">a set follows only if every FD follows</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q17" data-title="|F⁺| for R(ABCD), A→B, B→C">
+      <div class="meta"><span class="t">NAT</span><span>Lecture</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=55">L5D p.55</a></div>
+      <p>R(A, B, C, D) with F = {A → B, B → C}. How many FDs are in F⁺ (both sides nonempty, trivial FDs included)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 113</p>
+        <p>For each nonempty left side X, the right side can be any nonempty subset of X⁺: 2<sup>|X⁺|</sup> − 1 FDs.</p>
+        <ul>
+          <li>|X| = 1: A⁺ = ABC (7), B⁺ = BC (3), C (1), D (1). Total 12.</li>
+          <li>|X| = 2: AB, AC → ABC (7 each), AD → ABCD (15), BC (3), BD → BCD (7), CD (3). Total 42.</li>
+          <li>|X| = 3: ABC (7), ABD → ABCD (15), ACD → ABCD (15), BCD (7). Total 44.</li>
+          <li>|X| = 4: ABCD (15).</li>
+        </ul>
+        <p>12 + 42 + 44 + 15 = <strong>113</strong>. Check with F = ∅: 3⁴ − 2⁴ = 65 trivial FDs, and the two FDs can only add.</p>
+        <p>Uses: <a class="xref" href="ch02.html#fplus">counting F⁺</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q18" data-title="Which of F1, F2, F3 on R(ABC) are equivalent">
+      <div class="meta"><span class="t">MSQ</span><span>University exercise</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=85">L5D p.85</a></div>
+      <p>On R(A, B, C): F1 = {A → B, B → C}, F2 = {A → B, A → C}, F3 = {A → B, AB → C}. Which statements are true?</p>
+      <ol class="opts"><li>F1 ≡ F2</li><li>F2 ≡ F3</li><li>F1 ≡ F3</li><li>F1 covers F2</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, D</p>
+        <ul>
+          <li>F1 covers F2: in F1, A⁺ = ABC ⊇ BC. So D ✓.</li>
+          <li>F2 does not cover F1: in F2, B⁺ = B, so B → C does not follow. So A ✗.</li>
+          <li>F2 covers F3: in F2, (AB)⁺ = ABC ∋ C. F3 covers F2: in F3, A⁺ = A, B, then AB → C = ABC. So B ✓.</li>
+          <li>F3 ≡ F2, and F2 does not cover F1, so F3 does not cover F1 either (in F3, B⁺ = B). C ✗.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch02.html#cover">covers and equivalence</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q19" data-title="MSQ: FD sets equivalent to {A→B, B→ACD, CD→B}">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=94">L5D p.94</a></div>
+      <p>Relational schema (A, B, C, D) with F = {A → B, B → ACD, CD → B}. Which of the following FD sets are equivalent to F?</p>
+      <ol class="opts"><li>{A → B, B → CD, CD → A}</li><li>{A → CD, B → A, CD → B}</li><li>{A → BCD, B → A, CD → A}</li><li>{A → CD, B → CD, CD → AB}</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, C, D</p>
+        <p>In F: A⁺ = A → B → ACD = ABCD; B⁺ = ABCD; (CD)⁺ = CD → B → ABCD. So A, B and CD all close to ABCD. Every option uses only A, B and CD as left sides, so it is enough to check those three closures in each option:</p>
+        <ul>
+          <li>A: A → B → CD → A: A⁺ = B⁺ = (CD)⁺ = ABCD. ✓</li>
+          <li>B: A → CD → B; B → A → CD; CD → B → A. All ABCD. ✓</li>
+          <li>C: A → BCD directly; B → A → BCD; CD → A → BCD. All ABCD. ✓</li>
+          <li>D: A → CD → AB; B → CD → AB; CD → AB. All ABCD. ✓</li>
+        </ul>
+        <p>Same closures for every left side used on either side, so each option covers F and is covered by F.</p>
+        <p>Uses: <a class="xref" href="ch02.html#cover">equivalence shortcut</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q20" data-title="Extraneous attribute: the common mistake">
+      <div class="meta"><span class="t">MSQ</span><span>Practice (from L5E)</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=33">L5E p.33</a></div>
+      <p>Let F = {AB → C, A → B} and G = {AB → C}. Which statements are true?</p>
+      <ol class="opts"><li>B is extraneous in AB → C in F.</li><li>A is extraneous in AB → C in F.</li><li>B is extraneous in AB → C in G.</li><li>F is equivalent to {A → B, A → C}.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, D</p>
+        <p>Rule: in XA → Y, A is extraneous iff Y ⊆ X⁺ computed in the original set.</p>
+        <ul>
+          <li>A ✓: in F, A⁺ = A, B (A → B), C (AB → C) ∋ C.</li>
+          <li>B ✗: in F, B⁺ = B.</li>
+          <li>C ✗: in G, A⁺ = A. The mistake is to delete B first, leaving {A → C}, and then find A → C “holds”.</li>
+          <li>D ✓: replacing AB → C by A → C is exactly what A allows. Check both ways: {A → B, A → C} gives (AB)⁺ = ABC; F gives A⁺ = ABC.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch02.html#extraneous">extraneous attributes</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q21" data-title="Minimal cover of R(wxyz)">
+      <div class="meta"><span class="t">Short</span><span>NIELIT exercise</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=88">L5E p.88</a></div>
+      <p>R(w, x, y, z), F = {x → w, wz → xy, y → wxz}. Find a minimal (canonical) cover.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: {x → w, wz → y, y → x, y → z}</p>
+        <p><strong>Left sides.</strong> Only wz → xy has two attributes. In F, w⁺ = w and z⁺ = z, so neither w nor z is extraneous.</p>
+        <p><strong>Split.</strong> x → w, wz → x, wz → y, y → w, y → x, y → z.</p>
+        <p><strong>Redundant FDs</strong> (each closure in the current set without the FD):</p>
+        <ul>
+          <li>x → w: x⁺ = x. Keep.</li>
+          <li>wz → x: (wz)⁺ = wz, y (wz → y), x (y → x). Redundant: delete.</li>
+          <li>wz → y: (wz)⁺ = wz (wz → x is gone). Keep.</li>
+          <li>y → w: y⁺ = y, x, z, w (x → w). Redundant: delete.</li>
+          <li>y → x: y⁺ = y, z. Keep. y → z: y⁺ = y, x, w. Keep.</li>
+        </ul>
+        <p>Result {x → w, wz → y, y → x, y → z}, combined {x → w, wz → y, y → xz}. A common slip is to keep y → w instead of y → x; then x can never be derived and the set is not equivalent. Testing y → x before wz → x gives a different, five-FD irreducible set {x → w, wz → x, wz → y, y → w, y → z}.</p>
+        <p>Uses: <a class="xref" href="ch02.html#mc-procedure">minimal-cover procedure</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q22" data-title="Which are minimal covers of {A→BC, B→AC, C→AB}">
+      <div class="meta"><span class="t">MSQ</span><span>Korth example</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=97">L5E p.97</a></div>
+      <p>F = {A → BC, B → AC, C → AB}. Which of the following are minimal covers of F?</p>
+      <ol class="opts"><li>{A → B, B → C, C → A}</li><li>{A → C, B → C, C → A, C → B}</li><li>{A → B, B → C, C → A, C → B}</li><li>{A → B, B → A, B → C, C → B}</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, D</p>
+        <p>In F every attribute closes to ABC. A set is a minimal cover iff every attribute still closes to ABC (equivalence) and no FD can be deleted (irreducible; all left sides are single, so no attribute can go).</p>
+        <ul>
+          <li>A ✓: a cycle. Delete any FD and the cycle breaks (e.g. without C → A, C⁺ = C).</li>
+          <li>B ✓: A⁺ = ACB, B⁺ = BCA, C⁺ = CAB. Without A → C, A⁺ = A; without B → C, B⁺ = B; without C → A, C⁺ = CB (no A); without C → B, C⁺ = CA. Irreducible.</li>
+          <li>C ✗: equivalent, but C → B is redundant (C → A → B). Removing it gives A.</li>
+          <li>D ✓: A⁺ = ABC, B⁺ = BAC, C⁺ = CBA. Without A → B, A⁺ = A; without B → A, B⁺ = BC; without B → C, B⁺ = BA; without C → B, C⁺ = C. Irreducible.</li>
+        </ul>
+        <p>A has 3 FDs, B and D have 4: minimal covers need not have the same size.</p>
+        <p>Uses: <a class="xref" href="ch02.html#not-unique">non-uniqueness</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q23" data-title="Canonical cover of the 6-FD textbook set">
+      <div class="meta"><span class="t">MSQ</span><span>Textbook example</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=136">L5E p.136</a></div>
+      <p>R(A, B, C, D, E, F, G, H), F = {AC → G, D → EG, BC → D, CG → BD, ACD → B, CE → AG}. Which of the following are canonical covers of F?</p>
+      <ol class="opts"><li>{AC → B, D → EG, BC → D, CG → B, CE → A}</li><li>{AC → B, D → EG, BC → D, CG → D, CE → A}</li><li>{AC → G, CD → B, BC → D, CG → B, CE → A, D → EG}</li><li>{AC → B, D → E, BC → D, CG → B, CE → A}</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B</p>
+        <p><strong>Split:</strong> AC → G, D → E, D → G, BC → D, CG → B, CG → D, ACD → B, CE → A, CE → G.</p>
+        <p><strong>Left sides.</strong> In ACD → B: (AC)⁺ = AC, G, B, D (CG → BD), E = ABCDEG ∋ B, so D is extraneous; (CD)⁺ = CD, E, G (D → EG), B (CG → B), A (CE → A) ∋ B, so A is extraneous too. Only one may go. Every other two-attribute LHS is irreducible (A⁺ = A, B⁺ = B, C⁺ = C, E⁺ = E, G⁺ = G).</p>
+        <p><strong>Choice 1, AC → B.</strong> Now AC → G is redundant (AC → B, BC → D, D → G), and CE → G is redundant (CE → A, AC → B, BC → D, D → G). Of CG → B and CG → D exactly one can go: CG → B with BC → D gives D; CG → D gives E (D → E), A (CE → A), B (AC → B). This yields A and B. Both are equivalent to F and irreducible.</p>
+        <ul>
+          <li>C ✗: equivalent, but CD → B is redundant (D → E, D → G, CG → B). Dropping it gives a third valid cover {AC → G, BC → D, CG → B, CE → A, D → EG} (choice 2, removing A from ACD → B).</li>
+          <li>D ✗: D → G is lost. D⁺ = DE, and G cannot be reached from D.</li>
+        </ul>
+        <p>The attributes F and H appear in no FD. They do not affect the cover, but every key contains them.</p>
+        <p>Uses: <a class="xref" href="ch02.html#extraneous">two extraneous attributes, pick one</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q42" data-title="GATE 1987: can ⟨1,2⟩ and ⟨2,2⟩ coexist under X→Y?">
+      <div class="meta"><span class="t">Short</span><span>GATE CSE 1987</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=19">L6E p.19–23</a></div>
+      <p>A relation r with schema (X, Y) satisfies the functional dependency X → Y. True or false: the tuples ⟨1, 2⟩ and ⟨2, 2⟩ can both be in r simultaneously.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: True</p>
+        <p>X → Y only says t1[X] = t2[X] ⇒ t1[Y] = t2[Y]. Tuples with different X values may have equal or different Y values, so ⟨1, 2⟩ and ⟨2, 2⟩ are fine together. See the FD definition in <a class="xref" href="ch02.html#definition">what an FD says</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch02-q43" data-title="GATE 1988: Armstrong's axioms and three derivations">
+      <div class="meta"><span class="t">Short</span><span>GATE CSE 1988</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=58">L6E p.58–64</a></div>
+      <p>State Armstrong's three axioms. Use them to derive (a) {x → y, x → z} ⊨ x → yz, (b) {x → y, wy → z} ⊨ xw → z, and (c) {x → y, z ⊂ y} ⊨ x → z.</p>
+      <details><summary>Worked answer</summary>
+        <p><strong>The axioms.</strong></p>
+        <ul>
+          <li>Reflexivity: Y ⊆ X ⊢ X → Y.</li>
+          <li>Augmentation: X → Y ⊢ XZ → YZ.</li>
+          <li>Transitivity: X → Y, Y → Z ⊢ X → Z.</li>
+        </ul>
+        <p><strong>(a) Union.</strong></p>
+        <ol>
+          <li>Augment x → y by x: x → xy.</li>
+          <li>Augment x → z by y: xy → yz.</li>
+          <li>Transitivity: x → yz.</li>
+        </ol>
+        <p><strong>(b) Pseudotransitivity.</strong></p>
+        <ol>
+          <li>Augment x → y by w: xw → wy.</li>
+          <li>Transitivity with wy → z: xw → z.</li>
+        </ol>
+        <p><strong>(c) Decomposition.</strong></p>
+        <ol>
+          <li>Since z ⊆ y, reflexivity gives y → z.</li>
+          <li>Transitivity: x → z.</li>
+        </ol>
+        <p>Uses: <a class="xref" href="ch02.html#laws">Armstrong's axioms and the derived rules</a></p>
+      </details>
+    </div>
+
+    </section>
+
+    <!-- ================================================================= -->
+    <section id="extra">
+    <h2 id="extra-set">Extra practice</h2>
+
+    <div class="q extra" id="ch02-q24" data-title="Instance A,B,C: nine FDs, instance vs schema">
+      <div class="meta"><span class="t">Short</span><span>University exercise</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/06%20-%20Lecture%205A%20-%20Functional%20Dependency.pdf#page=39">L5A p.39</a></div>
+      <p>For the instance below, which of A → B, B → A, A → C, C → A, B → C, C → B, AB → C, AC → B, BC → A are satisfied by the instance? Which can be said to hold, or not hold, on the schema R(A, B, C)?</p>
+      <table class="rel"><tr><th>A</th><th>B</th><th>C</th></tr><tr><td>0</td><td>2</td><td>4</td></tr><tr><td>0</td><td>3</td><td>4</td></tr><tr><td>1</td><td>3</td><td>5</td></tr><tr><td>0</td><td>2</td><td>4</td></tr></table>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Satisfied: A → C, C → A, AB → C, BC → A</p>
+        <ul>
+          <li>A → B ✗ (A = 0: B = 2, 3). B → A ✗ (B = 3: A = 0, 1). B → C ✗ (B = 3: C = 4, 5). C → B ✗ (C = 4: B = 2, 3). AC → B ✗ ((0, 4): B = 2, 3).</li>
+          <li>A → C ✓ (0 → 4, 1 → 5). C → A ✓. AB → C ✓ ((0, 2) twice with 4). BC → A ✓.</li>
+        </ul>
+        <p>Schema: the five violated FDs certainly do not hold on R. For the four satisfied ones nothing can be concluded.</p>
+        <p>Uses: <a class="xref" href="ch02.html#instance-vs-schema">instance vs schema</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch02-q25" data-title="6-row instance: which FDs satisfied, which tuples violate">
+      <div class="meta"><span class="t">Short</span><span>University exercise</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/06%20-%20Lecture%205A%20-%20Functional%20Dependency.pdf#page=71">L5A p.71</a></div>
+      <p>R(A, B, C) has the instance (1, 2, 3), (4, 2, 5), (6, 2, 3), (6, 2, 5), (7, 8, 9), (7, 8, 5). Which of these are satisfied? For each that is not, name violating tuples. (1) AB → C (2) A → B (3) C → A (4) BC → A (5) ABC → A (6) AB → AC</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Satisfied: (2) and (5) only</p>
+        <ul>
+          <li>(1) ✗: (6, 2, 3), (6, 2, 5) agree on AB, differ on C. (Also (7, 8, 9), (7, 8, 5).)</li>
+          <li>(2) ✓: 1 → 2, 4 → 2, 6 → 2, 7 → 8.</li>
+          <li>(3) ✗: (1, 2, 3), (6, 2, 3): C = 3 with A = 1 and 6.</li>
+          <li>(4) ✗: (1, 2, 3), (6, 2, 3) agree on BC = (2, 3), differ on A.</li>
+          <li>(5) ✓: trivial.</li>
+          <li>(6) ✗: same pair as (1). The A part agrees, but a composite RHS fails if any attribute differs.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch02.html#instance-vs-schema">composite RHS fails if any attribute differs</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch02-q26" data-title="cid/title/year/dept: can these tuples co-exist">
+      <div class="meta"><span class="t">MCQ</span><span>Lecture</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/06%20-%20Lecture%205A%20-%20Functional%20Dependency.pdf#page=64">L5A p.64</a></div>
+      <p>These FDs hold: cid → title, title → dept, (cid, year) → dept, (cid, year) → (cid, dept). Can the tuples (c1, database, 2010, cs), (c1, database, 2011, cs), (c2, database, 2012, ee) on (cid, title, year, dept) co-exist?</p>
+      <ol class="opts"><li>Yes</li><li>No</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B (No)</p>
+        <p>title → dept is violated: title = database appears with dept cs and ee. The other FDs are fine (c1 → database twice; every (cid, year) is distinct). Since the FDs are defined on the schema, the DBMS must reject this instance.</p>
+        <p>Uses: <a class="xref" href="ch02.html#instance-vs-schema">FDs are schema constraints</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch02-q27" data-title="Apply: what SSN, cName → date means">
+      <div class="meta"><span class="t">MCQ</span><span>Lecture quiz</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/06%20-%20Lecture%205A%20-%20Functional%20Dependency.pdf#page=113">L5A p.113</a></div>
+      <p>For Apply(SSN, cName, state, date, major), what real-world constraint is captured by SSN, cName → date?</p>
+      <ol class="opts"><li>A student can only apply to one college.</li><li>A student can apply to each college only once.</li><li>A student must apply to all colleges on the same date.</li><li>Every application from a student to a specific college must be on the same date.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <p>Two tuples with the same (student, college) must have the same date. That is D. A would be SSN → cName. C would be SSN → date. B would make (SSN, cName) a key, i.e. it would also fix major and state; the FD still allows several applications to one college (different majors) provided they share a date.</p>
+        <p>Uses: <a class="xref" href="ch02.html#definition">reading an FD</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch02-q28" data-title="Trivial / non-trivial / completely non-trivial">
+      <div class="meta"><span class="t">Short</span><span>Lecture</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/06%20-%20Lecture%205A%20-%20Functional%20Dependency.pdf#page=89">L5A p.89</a></div>
+      <p>In R(A, B, C, D), classify: (1) A → A (2) A → B (3) AB → AC (4) A → BC (5) A → AB (6) AB → CD (7) AB → A (8) ABCD → AB. Which are non-trivial, and which of those are completely non-trivial?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Non-trivial: 2, 3, 4, 5, 6. Completely non-trivial: 2, 4, 6</p>
+        <p>Trivial means RHS ⊆ LHS: 1, 7, 8. Non-trivial means some RHS attribute is not on the LHS. Completely non-trivial means LHS ∩ RHS = ∅; 3 and 5 share A with their LHS, so they are non-trivial but not completely.</p>
+        <p>Uses: <a class="xref" href="ch02.html#trivial">trivial FDs</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch02-q29" data-title="What X⁺ = R tells you (SK vs CK vs PK)">
+      <div class="meta"><span class="t">MSQ</span><span>Lecture warm-up</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=16">L5C p.16</a></div>
+      <p>In relation R, X⁺ = R and every proper subset Y of X has Y⁺ ≠ R. Which must be true?</p>
+      <ol class="opts"><li>X is a candidate key</li><li>X is a superkey</li><li>X is the primary key</li><li>Every superset of X is a superkey</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, D</p>
+        <p>X⁺ = R makes X a superkey; minimality makes it a candidate key. Supersets of a superkey are superkeys (adding attributes to the LHS keeps an FD). The primary key is a designer's choice among candidate keys and cannot be deduced. With only X⁺ = R given, the answer would be “superkey” alone.</p>
+        <p>Uses: <a class="xref" href="ch02.html#keys">SK ⟺ X⁺ = R, CK = minimal SK</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch02-q30" data-title="Which attribute pair is a key: AB→C, AE→D, D→B">
+      <div class="meta"><span class="t">MCQ</span><span>Lecture quiz</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=58">L5C p.58</a></div>
+      <p>R(A, B, C, D, E) with AB → C, AE → D, D → B. Which attribute pair is a key for R?</p>
+      <ol class="opts"><li>AB</li><li>AC</li><li>AD</li><li>AE</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <p>A and E are on no right side. (AE)⁺ = A, E, D, B, C = R, so AE is a key, and since every key contains AE, it is the only one. (AB⁺ = ABC, AC⁺ = AC, AD⁺ = ABCD: none has E.)</p>
+        <p>Uses: <a class="xref" href="ch02.html#find-ck">core shortcut</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch02-q31" data-title="R(ABCDEFG): which is a key (BDF core)">
+      <div class="meta"><span class="t">MCQ</span><span>Lecture quiz</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=61">L5C p.61</a></div>
+      <p>R(A, B, C, D, E, F, G) with AB → C, CD → E, EF → G, FG → E, DE → C, BC → A. Which of the following is a key?</p>
+      <ol class="opts"><li>BDEF</li><li>ADFG</li><li>ACDF</li><li>BCDE</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <p>B, D, F are on no right side; every key contains BDF. (BDF)⁺ = BDF. B and C lack B, D lacks F. BDEF: DE → C, BC → A, EF → G = R; minimal since BDF is not a superkey. All keys: BDF plus one of A, C, E, G (ABDF, BCDF, BDEF, BDFG), since each one-attribute extension closes to R.</p>
+        <p>Uses: <a class="xref" href="ch02.html#find-ck">core, then extend</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch02-q32" data-title="Three schemas: find all candidate keys">
+      <div class="meta"><span class="t">Short</span><span>University exercise</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=80">L5C p.80</a></div>
+      <p>Find all candidate keys: (i) R(A, B, C, D): AB → C, C → D, D → A. (ii) R(A, B, C, D): AB → C, BC → D, CD → A, AD → B. (iii) R(A, B, C, D, E): AB → C, C → D, D → B, D → E.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">(i) AB, BC, BD · (ii) AB, BC, CD, AD · (iii) AB, AC, AD</p>
+        <ul>
+          <li>(i) B is on no RHS; B⁺ = B. AB → C → D = R. BC → D → A = R. BD → A, then AB → C = R.</li>
+          <li>(ii) No core and no single-attribute LHS. AB → C → D; BC → D → A; CD → A → B; AD → B → C: all R. AC⁺ = AC, BD⁺ = BD. Every 3-set contains one of the four pairs.</li>
+          <li>(iii) A is on no RHS; A⁺ = A. AB → C → D → E; AC → D → B, E; AD → B, E, then AB → C. AE⁺ = AE.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch02.html#find-ck">finding all candidate keys</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch02-q33" data-title="F ⊨ AG → BDF, B⁺, key of R(ABCDEFG)">
+      <div class="meta"><span class="t">Short</span><span>University exam</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=33">L5D p.33</a></div>
+      <p>F = {AG → B, B → CD, BD → E, CE → F} over R = ABCDEFG. (a) Show F ⊨ AG → BDF. (b) Compute B⁺. (c) Find a key of R.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">(a) (AG)⁺ = R · (b) B⁺ = BCDEF · (c) AG</p>
+        <p>(a) (AG)⁺: AG → B, B → CD, BD → E, CE → F = ABCDEFG ⊇ BDF. (b) B → CD, BD → E, CE → F: BCDEF. (c) A and G are on no RHS, so they are in every key; (AG)⁺ = R, so AG is the only candidate key.</p>
+        <p>Uses: <a class="xref" href="ch02.html#inference">membership test</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch02-q34" data-title="Closures on R(ABCDEFGH) and which FD is implied">
+      <div class="meta"><span class="t">MCQ</span><span>University exam</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=37">L5D p.37</a></div>
+      <p>R = (A, B, C, D, E, F, G, H) with A → B, CH → A, B → E, BD → C, EG → H, DE → F. Compute {C, D, E}⁺, {A, C, G}⁺, {A, D, E}⁺, {B, E, D}⁺, then pick the one FD implied by the set.</p>
+      <ol class="opts"><li>CDE → AF</li><li>ACG → DH</li><li>ADE → CH</li><li>BED → CF</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <ul>
+          <li>{C, D, E}⁺ = CDEF (DE → F; nothing else fires). A ∉: A ✗.</li>
+          <li>{A, C, G}⁺: A → B, B → E, EG → H = ABCEGH. D ∉: B ✗.</li>
+          <li>{A, D, E}⁺: A → B, BD → C, DE → F = ABCDEF. H ∉ (EG → H needs G): C ✗.</li>
+          <li>{B, E, D}⁺: BD → C, DE → F = BCDEF ⊇ CF: D ✓.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch02.html#inference">membership test</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch02-q35" data-title="FD1 vs FD2 on R(ABCDE): equivalent?">
+      <div class="meta"><span class="t">Short</span><span>University exam</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/09%20-%20Lecture%205D%20-%20Inference%20and%20Equivalence.pdf#page=90">L5D p.90</a></div>
+      <p>R(A, B, C, D, E). FD1 = {A → B, D → A, AB → C, D → BE}, FD2 = {D → C, A → BC, D → AE}. Is FD1 equivalent to FD2?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: Yes</p>
+        <p>FD1 covers FD2: in FD1, D⁺ = D, A, B, E, C ⊇ C and AE; A⁺ = A, B, C (AB → C) ⊇ BC.</p>
+        <p>FD2 covers FD1: in FD2, A⁺ = ABC ⊇ B; (AB)⁺ ⊇ A⁺ ∋ C; D⁺ = D, C, A, E, B ⊇ A and BE.</p>
+        <p>Uses: <a class="xref" href="ch02.html#cover">covers and equivalence</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch02-q36" data-title="Two FD sets on ABCDE: cover and equivalence">
+      <div class="meta"><span class="t">Short</span><span>University exercise</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=42">L5C p.42</a></div>
+      <p>G1 = {A → B, A → C, CD → E, B → D} and G2 = {A → BC, AD → E, DB → B, A → D}. Does G1 cover G2? Does G2 cover G1? Are they equivalent?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">G1 covers G2; G2 does not cover G1; not equivalent</p>
+        <p>In G1, A⁺ = A, B, C, D (B → D), E (CD → E) = ABCDE, so A → BC, A → D and AD → E follow; DB → B is trivial. In G2, (CD)⁺ = CD, so CD → E does not follow (also B⁺ = B, so B → D does not).</p>
+        <p>Uses: <a class="xref" href="ch02.html#cover">covers and equivalence</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch02-q37" data-title="Korth: canonical cover of {A→BC, B→C, A→B, AB→C}">
+      <div class="meta"><span class="t">Short</span><span>Korth example</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=139">L5E p.139</a></div>
+      <p>R = (A, B, C), F = {A → BC, B → C, A → B, AB → C}. Find the canonical cover.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: {A → B, B → C}</p>
+        <p>Split: A → B, A → C, B → C, A → B (duplicate), AB → C. In AB → C, A is extraneous (B⁺ = BC ∋ C), so it becomes B → C, a duplicate. Now A → C is redundant (A → B, B → C). Left: {A → B, B → C}.</p>
+        <p>Uses: <a class="xref" href="ch02.html#mc-procedure">minimal-cover procedure</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch02-q38" data-title="R(PQRS): minimal cover of {P→QR, Q→R, P→Q, PQ→R}">
+      <div class="meta"><span class="t">Short</span><span>Lecture exercise</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=45">L5E p.45</a></div>
+      <p>R(P, Q, R, S), F = {P → QR, Q → R, P → Q, PQ → R}. Find the extraneous LHS attributes and a minimal cover.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Minimal cover: {P → Q, Q → R}</p>
+        <p>Only PQ → R has a composite LHS. P is extraneous (Q⁺ = QR ∋ R) and Q is extraneous (P⁺ = PQR ∋ R), but only one may go. Dropping P gives Q → R (duplicate); dropping Q gives P → R. Split P → QR into P → Q, P → R. Then P → R is redundant (P → Q, Q → R). Either way: {P → Q, Q → R}. S appears in no FD.</p>
+        <p>Uses: <a class="xref" href="ch02.html#extraneous">two extraneous attributes, pick one</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch02-q39" data-title="Number of FDs in the minimal cover of PQRST">
+      <div class="meta"><span class="t">NAT</span><span>GATE Overflow</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=123">L5E p.123</a></div>
+      <p>F = {PQ → R, PR → Q, Q → S, QR → P, PQ → T} on R(P, Q, R, S, T). The number of FDs in the minimal cover of F, written with single-attribute right sides, is ____.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 5 (single-attribute right sides)</p>
+        <p>Left sides: P⁺ = P, Q⁺ = QS, R⁺ = R, so no LHS attribute is extraneous. Redundancy: (PQ)⁺ without PQ → R = PQST; (PR)⁺ without PR → Q = PR; Q⁺ without Q → S = Q; (QR)⁺ without QR → P = QRS; (PQ)⁺ without PQ → T = PQRS. None is redundant, so F is already minimal: 5 FDs.</p>
+        <p>Here the count is forced in split form: each of P, Q, R, S, T is determined by a set not containing it, so each needs its own FD. Other 5-FD covers exist (PQ, PR, QR are all keys, so PQ → T could be PR → T). In combined form PQ → R and PQ → T merge into PQ → RT, giving 4. As a general question “how many FDs in the minimal cover” is ill-posed; state the convention.</p>
+        <p>Uses: <a class="xref" href="ch02.html#not-unique">minimal ≠ minimum</a></p>
+      </details>
+    </div>
+    <div class="q extra" id="ch02-q40" data-title="Superkey count when the keys are composite and overlap">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/08%20-%20Lecture%205C%20-%20Finding%20Candidate%20Keys.pdf#page=50">L5C p.50</a></div>
+      <p>R(A, B, C, D, E, F) with F = {A → BC, E → ABC, F → CD, CD → BEF} (the relation whose candidate keys you found <a class="xref" href="#ch02-q11">in the Main set</a>). How many superkeys does R have?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 46</p>
+        <p>The candidate keys are F, AD, CD, DE (<a class="xref" href="#ch02-q11">worked in the Main set</a>). A superkey is any set containing at least one of them.</p>
+        <p><strong>Complement / case split.</strong> Sets containing F: 2⁵ = 32. Sets without F are superkeys iff they contain D and at least one of A, C, E; B is free: 2 × (2³ − 1) = 14. Total 32 + 14 = 46.</p>
+        <p><strong>Inclusion–exclusion</strong> (on unions of keys, n = 6):</p>
+        <ul>
+          <li>Singles: |F| = 2⁵ = 32; |AD| = |CD| = |DE| = 2⁴ = 16. Sum 80.</li>
+          <li>Pairs: F∪AD, F∪CD, F∪DE, AD∪CD = ACD, AD∪DE = ADE, CD∪DE = CDE: each 3 attributes, 2³ = 8. Sum 48.</li>
+          <li>Triples: ACDF, ADEF, CDEF, ACDE: each 4 attributes, 2² = 4. Sum 16.</li>
+          <li>All four: ACDEF, 2¹ = 2.</li>
+        </ul>
+        <p>80 − 48 + 16 − 2 = 46. The usual slip is to count each pairwise term as 2<sup>n−4</sup> as if the keys were disjoint; overlapping keys share D, so AD ∪ CD has 3 attributes, not 4.</p>
+        <p>Uses: <a class="xref" href="ch02.html#count-sk">counting superkeys once you have the candidate keys</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch02-q41" data-title="Minimal cover: why the order of the steps matters">
+      <div class="meta"><span class="t">Short</span><span>Practice</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/10%20-%20Lecture%205E%20-%20Minimal%20Cover.pdf#page=84">L5E p.84</a></div>
+      <p>F = {A → C, AC → D, D → C}. (a) Test every FD for redundancy first: which are redundant? (b) Then reduce the left sides. Is the resulting set a minimal cover? (c) Give a minimal cover of F.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">(a) none · (b) no · (c) {A → D, D → C}</p>
+        <p>(a) Without A → C: A⁺ = A. Without AC → D: (AC)⁺ = AC. Without D → C: D⁺ = D. No FD is redundant.</p>
+        <p>(b) In AC → D, C is extraneous: A⁺ in F = A, C (A → C), D (AC → D) ∋ D. So AC → D becomes A → D, giving {A → C, A → D, D → C}. Now A → C is redundant (A → D → C). The set is equivalent to F but not irreducible, so stopping after one pass in this order is wrong.</p>
+        <p>(c) Delete A → C: <strong>{A → D, D → C}</strong>. It is the only minimal cover here: D comes only from A, and D⁺ = DC needs D → C. Reducing left sides first (the standard order) gets there in one pass.</p>
+        <p>Uses: <a class="xref" href="ch02.html#mc-procedure">the procedure, and the order of its steps</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch02-q44" data-title="Which FD rules follow from Armstrong's axioms">
+      <div class="meta"><span class="t">MSQ</span><span>University exam</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=59">L6E p.59–61</a></div>
+      <p>Select all that follow from Armstrong's axioms.</p>
+      <ol class="opts">
+        <li>If X → Y and Z → W, then XZ → YW.</li>
+        <li>If X → Y and WY → Z, then WX → Z.</li>
+        <li>If X → YZ, then X → Y and X → Z.</li>
+        <li>If XZ → YZ, then X → Y.</li>
+        <li>If X → Y and W → Y, then X → W.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, C</p>
+        <ul>
+          <li><strong>A, follows.</strong> Augment to get XZ → YZ and YZ → YW, then apply transitivity.</li>
+          <li><strong>B, follows.</strong> This is pseudotransitivity: WX → WY → Z.</li>
+          <li><strong>C, follows.</strong> This is decomposition: YZ → Y by reflexivity, then transitivity.</li>
+          <li><strong>D, does not follow.</strong> The tuples (X, Y, Z) = (1, a, a) and (1, b, b) satisfy XZ → YZ but not X → Y.</li>
+          <li><strong>E, does not follow.</strong> The tuples (X, Y, W) = (1, a, p) and (1, a, q) satisfy X → Y and W → Y but not X → W.</li>
+        </ul>
+        <p>See the axioms in <a class="xref" href="ch02.html#laws">Armstrong's axioms and the derived rules</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch02-q45" data-title="Instance: which FDs may hold in R(A,B,C)">
+      <div class="meta"><span class="t">Short</span><span>University exam</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=55">L6E p.55</a></div>
+      <p>Given this instance of R(A, B, C), which of the dependencies <em>may</em> hold? (a) AB → C (b) C → AB (c) B → C (d) AC → B (e) BC → A. For each one that cannot hold, give a counterexample.</p>
+      <table class="rel"><tr><th>A</th><th>B</th><th>C</th></tr>
+        <tr><td>10</td><td>b1</td><td>c1</td></tr><tr><td>10</td><td>b1</td><td>c2</td></tr><tr><td>10</td><td>b1</td><td>c1</td></tr>
+        <tr><td>12</td><td>b3</td><td>c4</td></tr><tr><td>10</td><td>b1</td><td>c1</td></tr><tr><td>12</td><td>b3</td><td>c4</td></tr></table>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (b), (d), (e) may hold</p>
+        <p>An instance can only refute an FD.</p>
+        <ul>
+          <li><strong>(a) and (c) cannot hold.</strong> Rows 1 and 2 have the same AB (10, b1) and the same B (b1), but C is c1 in one and c2 in the other.</li>
+          <li><strong>(b), (d) and (e) are not violated.</strong> c1 → (10, b1), c2 → (10, b1) and c4 → (12, b3) are consistent, so AC → B and BC → A are not violated either.</li>
+        </ul>
+        <p>Duplicate rows make no difference to the answer.</p>
+        <p>Uses: <a class="xref" href="ch02.html#instance-vs-schema">instance vs schema</a></p>
+      </details>
+    </div>
+
+    </section>
+
+    <div class="pager">
+      <a href="ch02.html"><small>← Chapter</small>Functional dependencies</a>
+      <a href="ch03.html"><small>Next →</small>Normal forms</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>

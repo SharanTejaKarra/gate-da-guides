@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL · DBMS & Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch07" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <span>07 · SQL</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch07-q.html">Practice →</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 07 · Module 4, Lectures 1–9</span>
+    <h1>SQL: what a query <span class="hl">actually returns.</span></h1>
+    <p class="lede">GATE does not ask you to debug SQL syntax. It asks what a query means and how many rows come back. Read every query as π σ × over <em>bags</em>, test one row at a time, and keep an eye on three things: duplicates, NULLs, and the gap between "some" and "all".</p>
+
+
+    <!-- ============================================================ -->
+    <h2 id="instance">The running instance</h2>
+    <p>Nearly every example uses the sailors database from Ramakrishnan. Keys are underlined. The key of <code>Reserves</code> is the whole row (sid, bid, day), so a sailor can reserve the same boat on different days and several boats on the same day. When an example below says "on the instance", it means these three tables. <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=98">M4 L8-9 p.98</a></p>
+<pre>Sailors(<u>sid</u>, sname, rating, age)
+Boats(<u>bid</u>, bname, color)
+Reserves(<u>sid, bid, day</u>)</pre>
+    <div class="tables">
+      <table class="rel"><caption>Sailors (S3)</caption>
+        <tr><th>sid</th><th>sname</th><th>rating</th><th>age</th></tr>
+        <tr><td>22</td><td>Dustin</td><td>7</td><td>45.0</td></tr>
+        <tr><td>29</td><td>Brutus</td><td>1</td><td>33.0</td></tr>
+        <tr><td>31</td><td>Lubber</td><td>8</td><td>55.5</td></tr>
+        <tr><td>32</td><td>Andy</td><td>8</td><td>25.5</td></tr>
+        <tr><td>58</td><td>Rusty</td><td>10</td><td>35.0</td></tr>
+        <tr><td class="hi">64</td><td class="hi">Horatio</td><td>7</td><td>35.0</td></tr>
+        <tr><td>71</td><td>Zorba</td><td>10</td><td>16.0</td></tr>
+        <tr><td class="hi">74</td><td class="hi">Horatio</td><td>9</td><td>35.0</td></tr>
+        <tr><td>85</td><td>Art</td><td>3</td><td>25.5</td></tr>
+        <tr><td>95</td><td>Bob</td><td>3</td><td>63.5</td></tr>
+      </table>
+      <table class="rel"><caption>Reserves (R2)</caption>
+        <tr><th>sid</th><th>bid</th><th>day</th></tr>
+        <tr><td>22</td><td>101</td><td>10/10/98</td></tr>
+        <tr><td>22</td><td>102</td><td>10/10/98</td></tr>
+        <tr><td>22</td><td>103</td><td>10/8/98</td></tr>
+        <tr><td>22</td><td>104</td><td>10/7/98</td></tr>
+        <tr><td>31</td><td>102</td><td>11/10/98</td></tr>
+        <tr><td>31</td><td>103</td><td>11/6/98</td></tr>
+        <tr><td>31</td><td>104</td><td>11/12/98</td></tr>
+        <tr><td>64</td><td>101</td><td>9/5/98</td></tr>
+        <tr><td>64</td><td>102</td><td>9/8/98</td></tr>
+        <tr><td>74</td><td>103</td><td>9/8/98</td></tr>
+      </table>
+      <table class="rel"><caption>Boats (B1)</caption>
+        <tr><th>bid</th><th>bname</th><th>color</th></tr>
+        <tr><td>101</td><td>Interlake</td><td>blue</td></tr>
+        <tr><td>102</td><td>Interlake</td><td>red</td></tr>
+        <tr><td>103</td><td>Clipper</td><td>green</td></tr>
+        <tr><td>104</td><td>Marine</td><td>red</td></tr>
+      </table>
+    </div>
+    <div class="box blue">
+      <p><strong>Facts you will reuse.</strong> Red boats are 102 and 104; the only green boat is 103.</p>
+      <ul>
+        <li>Reserved some red boat: sids 22, 31, 64. Reserved the green boat: 22, 31, 74.</li>
+        <li>Reserved nothing: 29, 32, 58, 71, 85, 95. Reserved all four boats: only 22 (Dustin).</li>
+        <li>There are <strong>two different sailors called Horatio</strong> (64 and 74). Most of the "non-key" traps below fire on exactly this pair.</li>
+      </ul>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 id="sfw" data-short="SELECT–FROM–WHERE">SELECT–FROM–WHERE is π σ × on bags</h2>
+<pre>SELECT [DISTINCT] A1, ..., Ak      -- which columns   (projection π)
+FROM   R1, R2, ..., Rm             -- cross product   (×)
+WHERE  condition                   -- which rows      (selection σ)</pre>
+    <p>SELECT and FROM are mandatory; WHERE is optional (missing means "true"). The meaning is defined by a <strong>conceptual evaluation</strong> <a class="src" href="../../GO%20Classes/04%20-%20SQL/27%20-%20Module%204%20Lecture%201-2%20-%20SQL%20Basics.pdf#page=101">M4 L1-2 p.101</a>:</p>
+    <ol>
+      <li><strong>FROM</strong>: form the cross product of every table listed.</li>
+      <li><strong>WHERE</strong>: keep the rows of that product for which the condition is TRUE.</li>
+      <li><strong>SELECT</strong>: keep only the listed columns.</li>
+      <li><strong>DISTINCT</strong> (if present): remove duplicate rows.</li>
+    </ol>
+    <p>So the query corresponds to π<sub>A1…Ak</sub>(σ<sub>condition</sub>(R1 × … × Rm)), with one difference that drives half of this chapter: SQL's projection keeps duplicates. Mind the naming clash too: SQL's <code>SELECT</code> clause does RA's <em>projection</em>; RA's <em>selection</em> is SQL's <code>WHERE</code>.</p>
+    <p>This order is a way of <em>understanding</em> the answer, not how the DBMS runs it. SQL is declarative (as are TRC and DRC): it says what is wanted, and the system translates it to relational algebra and optimizes. For "names of sailors who reserved boat 103" the optimizer would rather compute π<sub>sname</sub>(Sailors ⋈ σ<sub>bid=103</sub>(Reserves)), pushing the selection below the join. The answer is the same, and the answer is all GATE asks about. You cannot judge efficiency by looking at SQL; you can by looking at RA, which is procedural. <a class="src" href="../../GO%20Classes/04%20-%20SQL/27%20-%20Module%204%20Lecture%201-2%20-%20SQL%20Basics.pdf#page=98">M4 L1-2 p.98</a></p>
+    <p>Reading tip from the lecture: read a query <strong>FROM → WHERE → SELECT</strong> (which tables, which rows, which columns), and write your own in the same order.</p>
+
+    <h3 id="bags">Bags: duplicates stay unless you ask</h3>
+    <p>An SQL table is a <strong>multiset</strong> (bag): two identical rows may coexist, and no key is required. Relational algebra works on sets (<a class="xref" href="ch05.html#what-ra">set semantics in RA</a>). SQL keeps duplicates because removing them is expensive and because they carry information: the average of marks 10, 10, 2 is 22/3, not (10+2)/2. A table becomes a set only when a key is declared or when the query says DISTINCT. (The contrast between the pure relational model and SQL was set up in <a class="xref" href="ch01.html#model-vs-sql">chapter 1</a>.) <a class="src" href="../../GO%20Classes/04%20-%20SQL/27%20-%20Module%204%20Lecture%201-2%20-%20SQL%20Basics.pdf#page=34">M4 L1-2 p.34</a></p>
+    <div class="grid2">
+      <div>
+        <table class="rel"><caption>Member(uid, gid)</caption>
+          <tr><th>uid</th><th>gid</th></tr>
+          <tr><td>142</td><td>dps</td></tr><tr><td>123</td><td>gov</td></tr>
+          <tr><td>857</td><td>abc</td></tr><tr><td>857</td><td>gov</td></tr>
+          <tr><td>456</td><td>abc</td></tr><tr><td>456</td><td>gov</td></tr>
+          <tr><td>456</td><td>gov</td></tr>
+        </table>
+      </div>
+      <div>
+        <p>π<sub>gid</sub>(Member) has <strong>3</strong> tuples.<br><code>SELECT gid FROM Member</code> has <strong>7</strong>: one output row per input row.<br><code>SELECT DISTINCT gid FROM Member</code> has <strong>3</strong>, the same as RA. <a class="src" href="../../GO%20Classes/04%20-%20SQL/27%20-%20Module%204%20Lecture%201-2%20-%20SQL%20Basics.pdf#page=70">M4 L1-2 p.70</a></p>
+      </div>
+    </div>
+    <p><strong>DISTINCT acts on the whole output row, after projection.</strong> <code>SELECT sname, age FROM Sailors</code> on the instance gives 10 rows; with DISTINCT it gives 9, because the two Horatios are both 35.0 and the pair (Horatio, 35.0) collapses. <a class="src" href="../../GO%20Classes/04%20-%20SQL/27%20-%20Module%204%20Lecture%201-2%20-%20SQL%20Basics.pdf#page=131">M4 L1-2 p.131</a></p>
+    <p><strong>A cross product multiplies copies.</strong> If a row appears m times in R and n times in S, the combined row appears m·n times in R × S, and with no WHERE every one of them reaches the output. Take R(A,B) = (1,2), (1,3), (1,4) and S(C,D) = (1,a), (2,b), (2,c): <code>SELECT A, C FROM R, S</code> returns 3 × 3 = <strong>9</strong> rows, while <code>SELECT DISTINCT A, C</code> returns <strong>2</strong>, namely (1,1) and (1,2). <a class="src" href="../../GO%20Classes/04%20-%20SQL/27%20-%20Module%204%20Lecture%201-2%20-%20SQL%20Basics.pdf#page=137">M4 L1-2 p.137</a> And <code>SELECT * FROM R, S</code> keeps both copies of a shared column: R(A,B) with S(A,C,D) gives 5 columns, not 4. Only a natural join merges them.</p>
+
+    <h3 id="sql-vs-ra" data-short="SQL ≡ RA?">Is this SQL query the same as that RA expression?</h3>
+    <div class="box green">
+      <p><span class="tag">Rule</span><br>With no NULLs, a query with <code>SELECT DISTINCT</code> always equals π(σ(×)). A plain <code>SELECT</code> equals it <strong>only if the result can never contain duplicates</strong>. The usual way to be sure: (1) base tables without duplicate rows (a key is declared) and (2) selected columns that include a key of <em>every</em> table in FROM, so that together they form a superkey of the product. (These are sufficient, not necessary: a WHERE such as <code>A = C</code> can make one key redundant.)</p>
+    </div>
+    <p>Lecture example: R(A,B) with key A, S(C,D) with key C. <a class="src" href="../../GO%20Classes/04%20-%20SQL/27%20-%20Module%204%20Lecture%201-2%20-%20SQL%20Basics.pdf#page=52">M4 L1-2 p.52</a></p>
+    <ul>
+      <li><code>SELECT A, D FROM R, S WHERE A &gt; 10 AND C &lt;= 5</code> is <strong>not</strong> equivalent to π<sub>A,D</sub>(σ(R × S)). Counterexample: R = {(11,3)}, S = {(3,2), (4,2)}. Both product rows pass, and both project to (11,2), so SQL returns it twice and RA once.</li>
+      <li><code>SELECT A, C FROM R, S WHERE …</code> <strong>is</strong> equivalent: A identifies the R-row and C the S-row, so no two product rows share (A, C).</li>
+    </ul>
+    <p>Keys only protect you inside a single table. Joins repeat a key once per matching row:</p>
+<pre>SELECT S.sid
+FROM   Sailors S, Reserves R
+WHERE  S.sid = R.sid</pre>
+    <p>Does adding DISTINCT change the result? <strong>Yes.</strong> sid is the key of Sailors, but sailor 22 joins four Reserves rows and appears four times. (On Sailors alone, <code>SELECT sid FROM Sailors</code>, DISTINCT would change nothing.) If you select <code>S.sname</code> instead, DISTINCT again changes the result, and now it does two things: it removes the repeats from multiple reservations, and it also merges different sailors who share a name. On the instance the join gives 10 name rows; <code>SELECT DISTINCT S.sname</code> gives 3 names (Dustin, Lubber, Horatio) for 4 distinct reserving sailors. <a class="src" href="../../GO%20Classes/04%20-%20SQL/27%20-%20Module%204%20Lecture%201-2%20-%20SQL%20Basics.pdf#page=170">M4 L1-2 p.170</a></p>
+    <div class="box pink">
+      <p><span class="tag">Trap</span><br>"sid is a key, so no duplicates" is true for a query on one table only. After a join, duplicates come from the many side (here Reserves). And DISTINCT on a non-key column can <em>undercount</em> real entities.</p>
+    </div>
+    <p>A related shortcut: "sids of sailors who reserved some boat" needs no join at all, because every Reserves.sid is a sailor (foreign key). <code>SELECT DISTINCT sid FROM Reserves</code> is enough.</p>
+
+    <h3 id="aliases">Aliases, self-joins and names</h3>
+    <p>An alias in FROM (<code>Sailors S</code> or <code>Sailors AS S</code>, the AS is optional) is a <strong>range variable</strong> or tuple variable: it ranges over the rows of the table, exactly like a tuple variable in <a class="xref" href="ch06.html#anatomy">tuple relational calculus</a>, and plays the role of RA's rename ρ. Rules:</p>
+    <ul>
+      <li>Aliases are optional, <strong>except when the same table appears two or more times</strong> in FROM (a self-join). <a class="src" href="../../GO%20Classes/04%20-%20SQL/27%20-%20Module%204%20Lecture%201-2%20-%20SQL%20Basics.pdf#page=153">M4 L1-2 p.153</a></li>
+      <li>Once you alias a table, use the alias. <code>SELECT Students.name, S.login FROM Students S</code> is an error.</li>
+      <li>Qualify a column only when it is ambiguous (present in two FROM tables). In <code>FROM Sailors S, Reserves R</code>, <code>sid</code> needs a prefix; <code>sname</code> and <code>bid</code> do not.</li>
+      <li>A column alias renames an output header: <code>SELECT sname AS name1</code>.</li>
+    </ul>
+    <p>Three self-join patterns from the lecture:</p>
+<pre>-- Emp(empid, sv): a→b, b→c, c→c, d→c.  Supervisor of a's supervisor:
+SELECT E2.sv
+FROM   Emp E1, Emp E2
+WHERE  E1.empid = 'a' AND E1.sv = E2.empid;          -- c
+
+-- Unordered pairs of DIFFERENT boats with the same colour:
+SELECT B1.bname, B2.bname
+FROM   Boats B1, Boats B2
+WHERE  B1.color = B2.color AND B1.bid &lt; B2.bid;
+
+-- Pairs of sailors where the older one has the lower rating:
+SELECT S1.sname, S2.sname
+FROM   Sailors S1, Sailors S2
+WHERE  S1.age &gt; S2.age AND S1.rating &lt; S2.rating;</pre>
+    <p>For unordered pairs, use a strict order on the key. With <code>&lt;=</code> every boat also pairs with itself; with <code>&lt;&gt;</code> each pair comes out twice, (b1,b2) and (b2,b1). <code>&lt;</code> or <code>&gt;</code> gives each pair once. On the instance the only pair is (Interlake, Marine), boats 102 and 104. <a class="src" href="../../GO%20Classes/04%20-%20SQL/28%20-%20Module%204%20Lecture%203%20-%20SQL%20Set%20Operations.pdf#page=109">M4 L3 p.109</a> The older/lower query needs no extra tie-breaker: its two strict, opposite conditions already rule out self-pairs and mirrored pairs.</p>
+    <p>Small facts worth one line each: keywords and names are case-insensitive, but string literals go in single quotes and are compared case-sensitively (<code>'Red'</code> ≠ <code>'red'</code>); not-equal is <code>&lt;&gt;</code>; connectives are AND, OR, NOT; SELECT and WHERE may contain arithmetic (<code>salary * 1.1</code> displays a raise but changes nothing stored; a retrieval query never modifies the database). GATE tests the meaning of a query, not these syntax details.</p>
+
+    <h3 id="writing-joins">Writing join queries</h3>
+    <p>The lecture's method: (1) find the tables that hold what you need; (2) draw them side by side, link the columns that must be equal, mark the constants and the output column; (3) the tables go in FROM, every link and condition in WHERE, the output in SELECT. <a class="src" href="../../GO%20Classes/04%20-%20SQL/27%20-%20Module%204%20Lecture%201-2%20-%20SQL%20Basics.pdf#page=178">M4 L1-2 p.178</a></p>
+    <figure>
+      <svg viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg" font-family="Space Mono, monospace" font-size="13">
+        <rect x="10" y="30" width="170" height="70" fill="#FBE04B" stroke="#141414" stroke-width="2"/>
+        <text x="20" y="22" font-family="Poppins, sans-serif" font-weight="700">Sailors S</text>
+        <text x="25" y="55">sname</text><text x="105" y="55">sid</text>
+        <text x="25" y="85">(out)</text><text x="105" y="85">s1</text>
+        <rect x="235" y="30" width="170" height="70" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+        <text x="245" y="22" font-family="Poppins, sans-serif" font-weight="700">Reserves R</text>
+        <text x="255" y="55">sid</text><text x="330" y="55">bid</text>
+        <text x="255" y="85">s1</text><text x="330" y="85">b2</text>
+        <rect x="460" y="30" width="170" height="70" fill="#C3F07A" stroke="#141414" stroke-width="2"/>
+        <text x="470" y="22" font-family="Poppins, sans-serif" font-weight="700">Boats B</text>
+        <text x="480" y="55">bid</text><text x="550" y="55">color</text>
+        <text x="480" y="85">b2</text><text x="550" y="85">'red'</text>
+        <line x1="130" y1="80" x2="250" y2="80" stroke="#141414" stroke-width="2"/>
+        <text x="192" y="74">=</text>
+        <line x1="360" y1="80" x2="475" y2="80" stroke="#141414" stroke-width="2"/>
+        <text x="410" y="74">=</text>
+        <line x1="45" y1="100" x2="45" y2="130" stroke="#141414" stroke-width="2"/>
+        <text x="55" y="135" font-family="Poppins, sans-serif">output</text>
+      </svg>
+      <figcaption>Names of sailors who reserved a red boat: S.sid = R.sid, R.bid = B.bid, B.color = 'red', output S.sname.</figcaption>
+    </figure>
+<pre>SELECT S.sname
+FROM   Sailors S, Reserves R, Boats B
+WHERE  S.sid = R.sid AND R.bid = B.bid AND B.color = 'red'</pre>
+    <p>"At least one" is just a join: a sailor with no reservation finds no partner row and disappears in the WHERE step. Two notes from the same set of examples <a class="src" href="../../GO%20Classes/04%20-%20SQL/27%20-%20Module%204%20Lecture%201-2%20-%20SQL%20Basics.pdf#page=189">M4 L1-2 p.189</a>: "sids of sailors who reserved a red boat" needs only Reserves and Boats; and "colours of boats reserved by Lubber" (<code>WHERE … S.sname = 'Lubber'</code>) is still a correct query even though sname is not a key: it returns the colours of boats reserved by <em>some</em> sailor called Lubber.</p>
+
+    <!-- ============================================================ -->
+    <h2 id="set-ops">UNION, INTERSECT, EXCEPT</h2>
+    <p>These take two <strong>query results</strong> that are union-compatible: the same number of columns, with compatible types position by position (names need not match). <code>R UNION S</code> on bare table names is not valid SQL; write <code>SELECT * FROM R UNION SELECT * FROM S</code>. EXCEPT is called MINUS in Oracle. <a class="src" href="../../GO%20Classes/04%20-%20SQL/27%20-%20Module%204%20Lecture%201-2%20-%20SQL%20Basics.pdf#page=196">M4 L1-2 p.196</a></p>
+    <div class="box yellow">
+      <p><strong>The default is the opposite of SELECT.</strong> A plain SELECT keeps duplicates (DISTINCT removes them). UNION, INTERSECT and EXCEPT <em>remove</em> duplicates (ALL keeps them): they first turn both inputs into sets, then act exactly like RA ∪, ∩, −. <code>SELECT ALL</code> is just <code>SELECT</code>; but <code>UNION ALL</code> is not <code>UNION</code>. <a class="src" href="../../GO%20Classes/04%20-%20SQL/29%20-%20Module%204%20Lecture%204-6%20-%20Aggregate%20Operators.pdf#page=40">M4 L4-6 p.40</a></p>
+    </div>
+    <p>The ALL versions work on counts. If a row appears m times in the left input and n times in the right <a class="src" href="../../GO%20Classes/04%20-%20SQL/27%20-%20Module%204%20Lecture%201-2%20-%20SQL%20Basics.pdf#page=210">M4 L1-2 p.210</a>:</p>
+    <table>
+      <tr><th>Operation</th><th>Copies in result</th><th>Name</th></tr>
+      <tr><td><code>UNION ALL</code></td><td>m + n</td><td>bag union</td></tr>
+      <tr><td><code>INTERSECT ALL</code></td><td>min(m, n)</td><td>bag intersection</td></tr>
+      <tr><td><code>EXCEPT ALL</code></td><td>max(0, m − n)</td><td>bag difference (each right copy cancels one left copy)</td></tr>
+    </table>
+    <div class="box blue">
+      <p>Lecture drill: A = {a, a, a, b, b, c} (counts a3 b2 c1), B = {a, a, b, d, d} (counts a2 b1 d2). <a class="src" href="../../GO%20Classes/04%20-%20SQL/27%20-%20Module%204%20Lecture%201-2%20-%20SQL%20Basics.pdf#page=216">M4 L1-2 p.216</a></p>
+      <table>
+        <tr><th>Query</th><th>Result</th><th>Rows</th></tr>
+        <tr><td>A UNION B</td><td>a, b, c, d</td><td>4</td></tr>
+        <tr><td>A UNION ALL B</td><td>a×5, b×3, c, d×2</td><td>11</td></tr>
+        <tr><td>A INTERSECT B</td><td>a, b</td><td>2</td></tr>
+        <tr><td>A INTERSECT ALL B</td><td>a, a, b</td><td>3</td></tr>
+        <tr><td>A EXCEPT B</td><td>c</td><td>1</td></tr>
+        <tr><td>A EXCEPT ALL B</td><td>a, b, c</td><td>3</td></tr>
+        <tr><td>B EXCEPT ALL A</td><td>d, d</td><td>2</td></tr>
+      </table>
+      <p>Note how set and bag answers can differ sharply: with Bag1 = {apple, apple, orange} and Bag2 = {apple, orange, orange}, Bag1 EXCEPT Bag2 is empty, but Bag1 EXCEPT ALL Bag2 is {apple}.</p>
+    </div>
+
+    <h3 id="one-row">WHERE sees one row at a time</h3>
+    <p>WHERE tests each row of the product independently. A row is one reservation paired with one boat, so no WHERE condition can say anything about a sailor's <em>other</em> reservations. Conditions that span several rows ("both … and", "but not", "not … any") need a set operation, a self-join or a subquery. <a class="src" href="../../GO%20Classes/04%20-%20SQL/28%20-%20Module%204%20Lecture%203%20-%20SQL%20Set%20Operations.pdf#page=67">M4 L3 p.67</a></p>
+    <table>
+      <tr><th>English</th><th>Tempting single WHERE</th><th>What it really returns</th><th>Correct</th></tr>
+      <tr><td>red <strong>or</strong> green</td><td><code>color='red' OR color='green'</code></td><td>correct (with duplicates)</td><td>this, or UNION of the two queries</td></tr>
+      <tr><td>red <strong>and</strong> green</td><td><code>color='red' AND color='green'</code></td><td class="no">always empty: each row carries one boat and so one colour</td><td>INTERSECT on sid, or a self-join</td></tr>
+      <tr><td>red <strong>but not</strong> green</td><td><code>color='red' AND color&lt;&gt;'green'</code></td><td class="no">just "reserved some red boat"</td><td>EXCEPT on sid</td></tr>
+      <tr><td><strong>not</strong> reserved a red boat</td><td><code>color&lt;&gt;'red'</code></td><td class="no">"reserved some non-red boat": includes red reservers, misses sailors with no reservation</td><td>all sids EXCEPT red sids</td></tr>
+    </table>
+    <div class="box blue">
+      <p>Trace from the lecture. R(sid, bid) = (a,b1), (a,b2), (b,b3), (c,b2), (d,b4); B = b1 Red, b2 Green, b3 Red, b4 Yellow. The "red but not green" WHERE keeps (a,b1,Red) and (b,b3,Red) and returns {a, b}. But a also reserved the green b2, so the right answer is {a,b} − {a,c} = <strong>{b}</strong>. <a class="src" href="../../GO%20Classes/04%20-%20SQL/28%20-%20Module%204%20Lecture%203%20-%20SQL%20Set%20Operations.pdf#page=64">M4 L3 p.64</a></p>
+    </div>
+<pre>-- red AND green, as a self-join:
+-- one Reserves/Boats pair proves red, the other proves green
+SELECT R1.sid
+FROM   Reserves R1, Boats B1, Reserves R2, Boats B2
+WHERE  R1.sid = R2.sid AND R1.bid = B1.bid AND R2.bid = B2.bid
+  AND  B1.color = 'red' AND B2.color = 'green';
+
+-- red but NOT green
+SELECT R.sid FROM Reserves R, Boats B WHERE R.bid = B.bid AND B.color = 'red'
+EXCEPT
+SELECT R.sid FROM Reserves R, Boats B WHERE R.bid = B.bid AND B.color = 'green';
+
+-- NOT reserved a red boat (sailors with no reservation included)
+SELECT S.sid FROM Sailors S
+EXCEPT
+SELECT R.sid FROM Reserves R, Boats B WHERE R.bid = B.bid AND B.color = 'red';</pre>
+    <p>On the instance these give {22, 31}, {64} and {29, 32, 58, 71, 74, 85, 95}. As written, the self-join lists 22 and 31 twice each (two red reservations, 102 and 104, each paired with one green, 103), so add DISTINCT for one row per sailor; the EXCEPT queries already return sets.</p>
+    <p><strong>OR versus UNION, counted.</strong> For "sids who reserved a red or a green boat" the lecture compares four versions: UNION (Q1), OR with no DISTINCT (Q2), OR with DISTINCT (Q3), UNION ALL (Q4). All four return the same <em>set</em>. Q1 ≡ Q3 (each sid once). Q2 ≡ Q4 (one row per qualifying reservation; on the instance 8 rows against 4). Q2 ≡ Q4 holds only because no single row can be both red and green: when both disjuncts can be true of one row, OR counts that row once and UNION ALL counts it twice. <a class="src" href="../../GO%20Classes/04%20-%20SQL/28%20-%20Module%204%20Lecture%203%20-%20SQL%20Set%20Operations.pdf#page=33">M4 L3 p.33</a></p>
+    <p>When the two conditions live in different tables, OR inside one join is wrong and UNION is needed. "Sailors with rating 10 or who reserved boat 104": a join with Reserves would lose Rusty and Zorba, who have rating 10 and no reservation. <a class="src" href="../../GO%20Classes/04%20-%20SQL/28%20-%20Module%204%20Lecture%203%20-%20SQL%20Set%20Operations.pdf#page=87">M4 L3 p.87</a></p>
+<pre>SELECT S.sid FROM Sailors S  WHERE S.rating = 10
+UNION
+SELECT R.sid FROM Reserves R WHERE R.bid = 104;      -- {22, 31, 58, 71}</pre>
+
+    <h3 id="non-key">The non-key trap: set operations on sname</h3>
+    <p>A set operation compares <em>values</em>. Two different sailors with the same name are one value. So:</p>
+    <ul>
+      <li><strong>UNION on names</strong> is safe as a set. Every name in it belongs to a qualifying sailor; only the number of copies can be off.</li>
+      <li><strong>INTERSECT on names</strong> gives false positives: a name that some sailor has in the left result and a <em>different</em> sailor has in the right one.</li>
+      <li><strong>EXCEPT on names</strong> gives false negatives: a qualifying sailor's name is cancelled by a non-qualifying namesake.</li>
+    </ul>
+    <div class="box blue">
+      <p>The instance itself shows both. Names of red reservers: {Dustin, Lubber, Horatio} (Horatio = 64). Names of green reservers: {Dustin, Lubber, Horatio} (Horatio = 74).</p>
+      <ul>
+        <li>red INTERSECT green on names = {Dustin, Lubber, <strong>Horatio</strong>}. No Horatio reserved both colours. Correct: Dustin, Lubber.</li>
+        <li>red EXCEPT green on names = <strong>∅</strong>. But Horatio 64 reserved red and not green. Correct: Horatio.</li>
+      </ul>
+      <p>The lecture's version: BabuRao s1 reserved red, a different BabuRao s2 reserved green, and the name intersection outputs "BabuRao". <a class="src" href="../../GO%20Classes/04%20-%20SQL/28%20-%20Module%204%20Lecture%203%20-%20SQL%20Set%20Operations.pdf#page=53">M4 L3 p.53</a></p>
+    </div>
+    <div class="box green">
+      <p><span class="tag">Fix</span><br>Do the set operation on the key, then fetch the names: <code>SELECT S.sname FROM Sailors S WHERE S.sid IN (<em>red sids</em> INTERSECT <em>green sids</em>)</code>. Getting duplicate counts slightly off is a requirement issue; returning the wrong set is a wrong answer. <a class="src" href="../../GO%20Classes/04%20-%20SQL/28%20-%20Module%204%20Lecture%203%20-%20SQL%20Set%20Operations.pdf#page=56">M4 L3 p.56</a></p>
+    </div>
+    <div class="box purple">
+      <p>This is the same rule as in relational algebra: project onto a key before ∩ or −, then join back for names. See <a class="xref" href="ch05.html#key-not-name">relational algebra</a>.</p>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 id="aggregates">Aggregate functions</h2>
+    <p><code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code>, <code>MAX</code> take a collection of values and return one value. Without GROUP BY, the whole table that survives WHERE is summarized into <strong>one row</strong>. Aggregation is an extension: basic relational algebra has nothing like it. <a class="src" href="../../GO%20Classes/04%20-%20SQL/29%20-%20Module%204%20Lecture%204-6%20-%20Aggregate%20Operators.pdf#page=73">M4 L4-6 p.73</a></p>
+    <ul>
+      <li><code>COUNT(*)</code> counts rows, always (NULLs included). It takes no column and no DISTINCT: <code>COUNT(DISTINCT *)</code> is an error.</li>
+      <li><code>COUNT(A)</code>, <code>SUM(A)</code>, <code>AVG(A)</code>, <code>MIN(A)</code>, <code>MAX(A)</code> work on A's values (NULLs dropped; see <a class="xref" href="#null-aggregates">below</a>).</li>
+      <li><code>COUNT/SUM/AVG(DISTINCT A)</code> remove duplicates first. <code>MIN/MAX(DISTINCT A)</code> is legal but gives the same answer. <code>ALL</code> inside an aggregate is the default.</li>
+      <li>SUM and AVG need numbers. MIN and MAX also work on strings (alphabetical order). COUNT works on anything.</li>
+      <li>Counting <em>entities</em> after a join: a join repeats a row once per match, so a student with three offers is three rows. "Degrees with more than 5 students who got offers" needs <code>COUNT(DISTINCT S.srollno) &gt; 5</code>, not <code>COUNT(*)</code>, which counts offers. Ask what one row of the joined table is before choosing what to count.</li>
+    </ul>
+    <div class="grid2">
+      <table class="rel"><caption>R(A, B)</caption>
+        <tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr><tr><td>3</td><td>4</td></tr><tr><td>1</td><td>2</td></tr><tr><td>1</td><td>2</td></tr>
+      </table>
+      <div>
+        <p>SUM(B) = 10 · AVG(A) = 6/4 = 1.5 · COUNT(A) = 4 · MIN(A) = 1 · MAX(B) = 4<br>SUM(DISTINCT B) = 2 + 4 = 6 · AVG(DISTINCT A) = (1+3)/2 = 2 · COUNT(DISTINCT A) = 2. <a class="src" href="../../GO%20Classes/04%20-%20SQL/29%20-%20Module%204%20Lecture%204-6%20-%20Aggregate%20Operators.pdf#page=82">M4 L4-6 p.82</a></p>
+        <p>As a set, A would be {1, 3} with average 2; the true average over four rows is 1.5. This is why aggregates need bags.</p>
+      </div>
+    </div>
+    <div class="box pink">
+      <p><span class="tag">Trap 1 · plain column beside an aggregate</span><br><code>SELECT sid, MAX(age) FROM Sailors</code> is <strong>invalid</strong>. The aggregate produces one row; if several sailors share the maximum age, which sid goes in it? Without GROUP BY, an aggregate in SELECT allows only aggregates (and constants) beside it. <a class="src" href="../../GO%20Classes/04%20-%20SQL/29%20-%20Module%204%20Lecture%204-6%20-%20Aggregate%20Operators.pdf#page=96">M4 L4-6 p.96</a></p>
+      <p><span class="tag">Trap 2 · aggregate in WHERE</span><br><code>SELECT sname FROM Sailors WHERE age = MAX(age)</code> is <strong>rejected</strong>: aggregates are not allowed in WHERE. WHERE looks at one row at a time and has no table-wide context; "the max of this one row" would be the row's own age. A condition on an aggregate goes into a subquery, or into HAVING once there are groups. <a class="src" href="../../GO%20Classes/04%20-%20SQL/29%20-%20Module%204%20Lecture%204-6%20-%20Aggregate%20Operators.pdf#page=104">M4 L4-6 p.104</a></p>
+    </div>
+<pre>-- Name and age of the oldest sailor(s): a scalar subquery
+SELECT S.sname, S.age
+FROM   Sailors S
+WHERE  S.age = (SELECT MAX(S2.age) FROM Sailors S2);    -- Bob, 63.5</pre>
+    <p>An aggregate with no GROUP BY returns exactly one row with one column, so SQL treats the subquery's result as a single value. Unlike the invalid attempt, this returns <em>every</em> sailor tied at the maximum. <a class="src" href="../../GO%20Classes/04%20-%20SQL/29%20-%20Module%204%20Lecture%204-6%20-%20Aggregate%20Operators.pdf#page=112">M4 L4-6 p.112</a> Two equivalent ways to count distinct values: <code>SELECT COUNT(DISTINCT uid) FROM Member</code> and <code>SELECT COUNT(*) FROM (SELECT DISTINCT uid FROM Member) T</code> (equal as long as uid has no NULLs; the subquery in FROM is a <a class="xref" href="#derived">derived table</a>).</p>
+
+    <!-- ============================================================ -->
+    <h2 id="nulls">NULL and three-valued logic</h2>
+    <p>NULL is a marker for a value that is unknown, does not exist, or does not apply (a grandmother's unknown birth date, a person with no passport, the husband of an unmarried person). Because one marker covers all of these, SQL assumes nothing about it. Keep two words apart: <strong>NULL is a value</strong>; <strong>UNKNOWN is a truth value</strong>, the third one beside TRUE and FALSE.</p>
+    <div class="box green">
+      <p><span class="tag">Two rules</span></p>
+      <ul>
+        <li><strong>Arithmetic</strong> with NULL gives <strong>NULL</strong>: NULL + 5, NULL × 0, NULL ÷ 0 are all NULL. Even x − x is NULL, not 0, when x is NULL.</li>
+        <li><strong>Comparison</strong> with NULL gives <strong>UNKNOWN</strong>: <code>NULL = 3</code>, <code>NULL &lt;&gt; 3</code>, and even <code>NULL = NULL</code>. <a class="src" href="../../GO%20Classes/04%20-%20SQL/29%20-%20Module%204%20Lecture%204-6%20-%20Aggregate%20Operators.pdf#page=157">M4 L4-6 p.157</a></li>
+      </ul>
+    </div>
+    <p>Logic with three values: put F = 0, U = ½, T = 1. Then <strong>AND = min</strong>, <strong>OR = max</strong>, <strong>NOT x = 1 − x</strong>. So F AND anything = F, T OR anything = T, NOT U = U, and U OR U = U. <a class="src" href="../../GO%20Classes/04%20-%20SQL/29%20-%20Module%204%20Lecture%204-6%20-%20Aggregate%20Operators.pdf#page=165">M4 L4-6 p.165</a></p>
+    <div class="grid3">
+      <table><tr><th>AND</th><th>T</th><th>U</th><th>F</th></tr>
+        <tr><th>T</th><td>T</td><td>U</td><td>F</td></tr>
+        <tr><th>U</th><td>U</td><td>U</td><td>F</td></tr>
+        <tr><th>F</th><td>F</td><td>F</td><td>F</td></tr></table>
+      <table><tr><th>OR</th><th>T</th><th>U</th><th>F</th></tr>
+        <tr><th>T</th><td>T</td><td>T</td><td>T</td></tr>
+        <tr><th>U</th><td>T</td><td>U</td><td>U</td></tr>
+        <tr><th>F</th><td>T</td><td>U</td><td>F</td></tr></table>
+      <table><tr><th>x</th><th>NOT x</th></tr>
+        <tr><td>T</td><td>F</td></tr><tr><td>U</td><td>U</td></tr><tr><td>F</td><td>T</td></tr></table>
+    </div>
+    <div class="box yellow">
+      <p><strong>WHERE (and HAVING, and a join's ON) keep a row only when the condition is TRUE.</strong> FALSE and UNKNOWN are both thrown out. <a class="src" href="../../GO%20Classes/04%20-%20SQL/29%20-%20Module%204%20Lecture%204-6%20-%20Aggregate%20Operators.pdf#page=151">M4 L4-6 p.151</a></p>
+    </div>
+    <div class="box blue">
+      <p>R(A, B) = (NULL, NULL), (NULL, NULL), (3, 3), (2, 1), (3, NULL). <a class="src" href="../../GO%20Classes/04%20-%20SQL/29%20-%20Module%204%20Lecture%204-6%20-%20Aggregate%20Operators.pdf#page=153">M4 L4-6 p.153</a></p>
+      <ul>
+        <li><code>WHERE A - B = 0</code> → <strong>1</strong> row, (3,3). Every row with a NULL gives NULL = 0, which is UNKNOWN; (2,1) gives FALSE.</li>
+        <li><code>WHERE A * 0 = 0</code> → <strong>3</strong> rows: every row whose A is not NULL. The condition is really "A IS NOT NULL", not a tautology.</li>
+      </ul>
+      <p>R(A) = 2, NULL, 3, 3, NULL: <code>WHERE A &lt;= 2 OR A &gt; 2</code> → <strong>3</strong> rows. For a NULL, both sides are UNKNOWN and U OR U = U. The "always true" condition returns exactly the non-NULL rows.</p>
+    </div>
+    <p><strong><code>= NULL</code> never finds NULLs.</strong> To list employees with no supervisor in Emp(empid, sup_id) = (e1,e2), (e2,e3), (e3,NULL), (e4,NULL), the query <code>WHERE sup_id = NULL</code> compares with NULL, gets UNKNOWN on every row, and returns an <strong>empty</strong> table. The right test is <code>WHERE sup_id IS NULL</code> → e3, e4. <code>IS NULL</code> and <code>IS NOT NULL</code> are ordinary two-valued tests: they never return UNKNOWN. <a class="src" href="../../GO%20Classes/04%20-%20SQL/30%20-%20Module%204%20Lecture%207%20-%20Group%20By%20Having%20Order%20By.pdf#page=30">M4 L7 p.30</a> On R(A) above, <code>SELECT COUNT(*) FROM R WHERE A IS NULL</code> gives 2; with <code>IS NOT NULL</code>, 3.</p>
+    <p>A column can forbid NULLs with <code>NOT NULL</code> in its definition. Every attribute of a primary key is implicitly NOT NULL (entity integrity) and the key is unique (key integrity): for PK {A, B, C}, each of A, B and C is NOT NULL, not just the combination. The full treatment of constraints is in <a class="xref" href="ch01.html#entity-integrity">chapter 1</a>.</p>
+
+    <h3 id="null-aggregates" data-short="Aggregates and NULL">Aggregates skip NULLs; COUNT(*) does not</h3>
+    <p>Every aggregate except COUNT(*) first throws the NULLs away, then computes. If nothing is left, COUNT gives 0 and the other four give NULL. Arithmetic propagates NULL; aggregation ignores it. <a class="src" href="../../GO%20Classes/04%20-%20SQL/29%20-%20Module%204%20Lecture%204-6%20-%20Aggregate%20Operators.pdf#page=121">M4 L4-6 p.121</a></p>
+    <div class="grid2">
+      <table class="rel"><caption>R(A)</caption><tr><th>A</th></tr><tr><td>5</td></tr><tr><td>0</td></tr><tr><td>5</td></tr><tr><td>4</td></tr><tr><td>NULL</td></tr><tr><td>NULL</td></tr></table>
+      <table>
+        <tr><th>Expression</th><th>Value</th></tr>
+        <tr><td>COUNT(*)</td><td>6</td></tr>
+        <tr><td>COUNT(A)</td><td>4</td></tr>
+        <tr><td>SUM(A) · MIN(A) · MAX(A)</td><td>14 · 0 · 5</td></tr>
+        <tr><td>AVG(A)</td><td class="hi">14/4 = 3.5 (not 14/6)</td></tr>
+        <tr><td>COUNT(DISTINCT A)</td><td>3 ({5, 0, 4})</td></tr>
+        <tr><td>SUM(DISTINCT A) · AVG(DISTINCT A)</td><td>9 · 3</td></tr>
+      </table>
+    </div>
+    <table>
+      <tr><th>Input to the aggregate</th><th>COUNT(*)</th><th>COUNT(A)</th><th>SUM, AVG, MIN, MAX</th></tr>
+      <tr><td>empty table</td><td>0</td><td>0</td><td>NULL</td></tr>
+      <tr><td>two rows, A = NULL in both</td><td>2</td><td>0</td><td>NULL</td></tr>
+    </table>
+    <p>Two consequences you will need. AVG(A) = SUM(A)/COUNT(A), never SUM(A)/COUNT(*) when A has NULLs (GATE IT 2004 sets 18.75 as the trap for 25; see the practice page). And an aggregate query <em>without</em> GROUP BY always returns exactly one row, even on an empty table (unless a HAVING removes it). <a class="src" href="../../GO%20Classes/04%20-%20SQL/29%20-%20Module%204%20Lecture%204-6%20-%20Aggregate%20Operators.pdf#page=129">M4 L4-6 p.129</a></p>
+
+    <h3 id="null-equal">Where two NULLs count as equal</h3>
+    <p>In comparisons NULL = NULL is UNKNOWN. But when SQL decides whether two rows are <em>duplicates</em>, it treats NULLs as equal: "either equal, or both NULL". This holds for <strong>DISTINCT</strong>, for <strong>GROUP BY</strong> (all NULLs of the grouping column form one group) and for <strong>UNION / INTERSECT / EXCEPT</strong>. It does not hold in WHERE, HAVING, or join conditions: a NULL never joins with a NULL. <a class="src" href="../../GO%20Classes/04%20-%20SQL/29%20-%20Module%204%20Lecture%204-6%20-%20Aggregate%20Operators.pdf#page=204">M4 L4-6 p.204</a></p>
+    <p>R(A, B) = (NULL,1), (NULL,1), (NULL,NULL), (NULL,NULL), (2,NULL): <code>SELECT DISTINCT * FROM R</code> returns <strong>3</strong> rows: (NULL,1), (NULL,NULL), (2,NULL).</p>
+
+    <!-- ============================================================ -->
+    <h2 id="group-by">GROUP BY and HAVING</h2>
+    <p>"Average marks of the students of Gujarat" is one WHERE. "Average marks <em>for each state</em>" would need one query per state. GROUP BY does it at once: it partitions the rows (imaginarily) into groups that agree on the grouping columns, computes each aggregate <strong>inside each group</strong>, and outputs <strong>one row per group</strong>. HAVING then filters whole groups. Without aggregates, GROUP BY is almost useless. <a class="src" href="../../GO%20Classes/04%20-%20SQL/30%20-%20Module%204%20Lecture%207%20-%20Group%20By%20Having%20Order%20By.pdf#page=44">M4 L7 p.44</a> In a data warehouse the same machinery computes the cells of a data cube; a roll-up is this query with a coarser grouping column, or one grouping column fewer (<a class="xref" href="ch12.html#rollup-drilldown">roll-up and drill-down</a>).</p>
+<pre>SELECT   state, AVG(marks)
+FROM     Students
+GROUP BY state
+HAVING   AVG(marks) &gt; 5;</pre>
+    <figure>
+      <svg viewBox="0 0 700 110" xmlns="http://www.w3.org/2000/svg" font-family="Space Mono, monospace" font-size="12">
+        <g stroke="#141414" stroke-width="2">
+          <rect x="5" y="20" width="82" height="44" fill="#FBE04B"/>
+          <rect x="105" y="20" width="82" height="44" fill="#86D3FA"/>
+          <rect x="205" y="20" width="92" height="44" fill="#C3F07A"/>
+          <rect x="315" y="20" width="82" height="44" fill="#F6A8D6"/>
+          <rect x="415" y="20" width="82" height="44" fill="#C9B8FB"/>
+          <rect x="515" y="20" width="82" height="44" fill="#FFB86B"/>
+          <rect x="615" y="20" width="82" height="44" fill="#ffffff"/>
+          <line x1="87" y1="42" x2="105" y2="42"/><line x1="187" y1="42" x2="205" y2="42"/><line x1="297" y1="42" x2="315" y2="42"/>
+          <line x1="397" y1="42" x2="415" y2="42"/><line x1="497" y1="42" x2="515" y2="42"/><line x1="597" y1="42" x2="615" y2="42"/>
+        </g>
+        <g font-weight="700" text-anchor="middle">
+          <text x="46" y="47">FROM</text><text x="146" y="47">WHERE</text><text x="251" y="47">GROUP BY</text>
+          <text x="356" y="47">HAVING</text><text x="456" y="47">SELECT</text><text x="556" y="47">DISTINCT</text><text x="656" y="47">ORDER BY</text>
+        </g>
+        <g text-anchor="middle" font-size="11" font-family="Poppins, sans-serif">
+          <text x="46" y="85">× of tables</text><text x="146" y="85">σ on rows</text><text x="251" y="85">partition</text>
+          <text x="356" y="85">σ on groups</text><text x="456" y="85">π, aggregates</text><text x="556" y="85">drop dups</text><text x="656" y="85">sort, last</text>
+        </g>
+        <g font-size="10" text-anchor="middle"><text x="46" y="14">1</text><text x="146" y="14">2</text><text x="251" y="14">3</text><text x="356" y="14">4</text><text x="456" y="14">5</text><text x="556" y="14">6</text><text x="656" y="14">7</text></g>
+      </svg>
+      <figcaption>Conceptual evaluation order. Everything in this section follows from where each clause sits in this pipeline.</figcaption>
+    </figure>
+    <p>Run it on the lecture's table, which has NULLs on purpose. <a class="src" href="../../GO%20Classes/04%20-%20SQL/30%20-%20Module%204%20Lecture%207%20-%20Group%20By%20Having%20Order%20By.pdf#page=63">M4 L7 p.63</a></p>
+    <div class="grid2">
+      <table class="rel"><caption>R(A, B)</caption>
+        <tr><th>A</th><th>B</th></tr>
+        <tr><td>1</td><td>2</td></tr><tr><td>1</td><td>3</td></tr><tr><td>5</td><td>7</td></tr><tr><td>1</td><td>3</td></tr>
+        <tr><td>6</td><td>7</td></tr><tr><td>NULL</td><td>NULL</td></tr><tr><td>NULL</td><td>NULL</td></tr><tr><td>6</td><td>NULL</td></tr>
+      </table>
+      <div>
+        <p>Groups on A:</p>
+        <ul>
+          <li>A = 1: B = {2, 3, 3}</li>
+          <li>A = 5: B = {7}</li>
+          <li>A = 6: B = {7, NULL}</li>
+          <li>A = NULL: B = {NULL, NULL}, <strong>one</strong> group</li>
+        </ul>
+      </div>
+    </div>
+    <table>
+      <tr><th>Query (FROM R)</th><th>Output</th></tr>
+      <tr><td><code>SELECT A, SUM(B) GROUP BY A</code></td><td>(1, 8), (5, 7), (6, 7), (NULL, NULL)</td></tr>
+      <tr><td><code>SELECT A, COUNT(B), COUNT(*) GROUP BY A</code></td><td>(1, 3, 3), (5, 1, 1), (6, 1, 2), (NULL, 0, 2)</td></tr>
+      <tr><td><code>SELECT A, AVG(B) GROUP BY A HAVING COUNT(B) &gt; 0</code></td><td>(1, 8/3), (5, 7), (6, 7). The NULL group fails; AVG over {7, NULL} is 7/1.</td></tr>
+      <tr><td><code>SELECT A GROUP BY A</code></td><td>1, 5, 6, NULL, the same as <code>SELECT DISTINCT A</code></td></tr>
+      <tr><td><code>SELECT A, B GROUP BY A, B</code></td><td>6 rows, the same as <code>SELECT DISTINCT A, B</code></td></tr>
+    </table>
+    <p>The NULL group exists and appears in the output with A shown as NULL, yet COUNT(B) for it is 0 (and COUNT(A) would also be 0), because counting a column skips NULLs.</p>
+
+    <h3 id="select-rule" data-short="What may appear in SELECT">What may appear in SELECT and HAVING</h3>
+    <div class="box green">
+      <p><span class="tag">Rule</span><br>Every column used in SELECT or HAVING <strong>outside an aggregate</strong> must be a GROUP BY column. (Unaggregated columns ⊆ grouping columns.) Inside an aggregate, any column of the FROM tables may appear. A GROUP BY column does <strong>not</strong> have to appear in SELECT. <a class="src" href="../../GO%20Classes/04%20-%20SQL/30%20-%20Module%204%20Lecture%207%20-%20Group%20By%20Having%20Order%20By.pdf#page=105">M4 L7 p.105</a></p>
+    </div>
+    <p>The reason is the one-row-per-group picture: a column that is not constant within the group has no single value to print. In group A = 1 above, B is 2, 3, 3; "SELECT A, B, SUM(B) … GROUP BY A" has nothing to put under B. For R(A, B, C):</p>
+    <table>
+      <tr><th>Query</th><th>Valid?</th></tr>
+      <tr><td><code>SELECT A, B, SUM(B) FROM R GROUP BY A</code></td><td class="no">No: B is neither grouped nor aggregated</td></tr>
+      <tr><td><code>SELECT A, SUM(B) FROM R GROUP BY A</code></td><td class="ok">Yes</td></tr>
+      <tr><td><code>SELECT A, SUM(C), COUNT(A) FROM R GROUP BY A, B</code></td><td class="ok">Yes: one row per (A, B) group, so A may repeat</td></tr>
+      <tr><td><code>SELECT A, B, SUM(C) FROM R GROUP BY A, B, C</code></td><td class="ok">Yes</td></tr>
+      <tr><td><code>SELECT AVG(marks) FROM Students GROUP BY state</code></td><td class="ok">Yes: one unlabelled average per state</td></tr>
+      <tr><td><code>… GROUP BY A, B HAVING A &gt; 0</code></td><td class="ok">Yes</td></tr>
+      <tr><td><code>… GROUP BY A, B HAVING C &gt; 0</code></td><td class="no">No: C has no single value per group</td></tr>
+      <tr><td><code>SELECT uid, MAX(pop) FROM User</code></td><td class="no">No: no GROUP BY means one group, many uids</td></tr>
+    </table>
+    <p>Because a grouping column may be left out of SELECT, the output can contain duplicate rows: <code>SELECT A FROM R GROUP BY A, B</code> on the table above returns 1, 1, 5, NULL, 6, 6 (six groups, A repeated). It is <em>not</em> the same as SELECT DISTINCT A.</p>
+    <div class="box yellow">
+      <p><strong>Counting output rows.</strong> With GROUP BY and no HAVING, #rows = #groups formed by the rows that survive WHERE. With HAVING, #rows ≤ that.</p>
+      <p><strong>No GROUP BY</strong> means the whole (WHERE-filtered) table is one group. So an aggregate query returns exactly one row, even on an empty table, and HAVING without GROUP BY tests that single group (one row or none). With GROUP BY, an empty input has zero groups and returns zero rows. <a class="src" href="../../GO%20Classes/04%20-%20SQL/30%20-%20Module%204%20Lecture%207%20-%20Group%20By%20Having%20Order%20By.pdf#page=119">M4 L7 p.119</a></p>
+    </div>
+    <div class="box pink">
+      <p><span class="tag">Exam note · one old key</span><br>Answer by the standard rules above: HAVING without GROUP BY is legal (the whole table is one group), and a GROUP BY column need not appear in SELECT. One PYQ, GATE CSE 2012 (four statements P–S about HAVING and GROUP BY), has the official key C, which matches a stricter reading: "HAVING only with GROUP BY; every GROUP BY column must be in SELECT". Treat that as a fact about that one question. For every other question, including a reworded version of it, use the standard, which gives B. <a class="xref" href="ch07-q.html#ch07-q28">The question</a></p>
+    </div>
+
+    <h3 id="where-vs-having">WHERE or HAVING?</h3>
+    <p>WHERE filters <strong>rows</strong>, one at a time, before any group exists: it cannot use aggregates. HAVING filters <strong>groups</strong>, one at a time, after grouping: it can use aggregates, and its plain columns must be grouping columns. <a class="src" href="../../GO%20Classes/04%20-%20SQL/30%20-%20Module%204%20Lecture%207%20-%20Group%20By%20Having%20Order%20By.pdf#page=54">M4 L7 p.54</a> A condition on a grouping column (rating &gt; 7) can go in either place with the same result; WHERE is cheaper.</p>
+    <div class="box green">
+      <p><span class="tag">Test</span><br>Forget the query; read the English. Can the rows you want to drop <strong>affect any group's computed value</strong>? If not, drop them in WHERE. If they still count toward something (a group size, a total), they must stay until HAVING. <a class="src" href="../../GO%20Classes/04%20-%20SQL/30%20-%20Module%204%20Lecture%207%20-%20Group%20By%20Having%20Order%20By.pdf#page=159">M4 L7 p.159</a></p>
+    </div>
+    <p><strong>Safe:</strong> "age of the youngest sailor for each rating level above 7". A sailor with rating ≤ 7 cannot affect a group with rating &gt; 7, so <code>WHERE rating &gt; 7 GROUP BY rating</code> and <code>GROUP BY rating HAVING rating &gt; 7</code> are both right. On the instance: (8, 25.5), (9, 35.0), (10, 16.0).</p>
+    <p><strong>Unsafe:</strong> "for each department, the number of employees earning more than 40,000, but only for departments where more than five employees work".</p>
+<pre>SELECT Dno, COUNT(*)            -- WRONG
+FROM   EMPLOYEE
+WHERE  Salary &gt; 40000
+GROUP BY Dno
+HAVING COUNT(*) &gt; 5;</pre>
+    <p>WHERE removes the lower-paid employees before the groups are counted, so HAVING checks "more than five <em>high-paid</em> employees". A department of 10 with 3 high earners should be reported with 3 but disappears. (The lecture's analogy: count the rich people per country, only for countries with at least 100 crore people; drop the poor first and no country passes the population test.) The department-size test has to see everyone: <a class="src" href="../../GO%20Classes/04%20-%20SQL/30%20-%20Module%204%20Lecture%207%20-%20Group%20By%20Having%20Order%20By.pdf#page=163">M4 L7 p.163</a></p>
+<pre>SELECT Dno, COUNT(*)
+FROM   EMPLOYEE
+WHERE  Salary &gt; 40000
+  AND  Dno IN (SELECT Dno FROM EMPLOYEE GROUP BY Dno HAVING COUNT(*) &gt; 5)
+GROUP BY Dno;</pre>
+    <div class="box blue">
+      <p><strong>"Such" makes WHERE right.</strong> Find the age of the youngest sailor with age ≥ 18, for each rating with at least two <em>such</em> sailors. <a class="src" href="../../GO%20Classes/04%20-%20SQL/30%20-%20Module%204%20Lecture%207%20-%20Group%20By%20Having%20Order%20By.pdf#page=180">M4 L7 p.180</a></p>
+<pre>SELECT S.rating, MIN(S.age)
+FROM   Sailors S
+WHERE  S.age &gt;= 18
+GROUP BY S.rating
+HAVING COUNT(*) &gt; 1;</pre>
+      <p>Lecture instance: dustin (7, 45.0), lubber (8, 55.5), zorba (10, 16.0), horatio (7, 35.0), brutus (1, 33.0), rusty (10, 35.0). WHERE drops zorba. Groups: rating 1 (one sailor), 7 (two: min 35.0), 8 (one), 10 (one: rusty). HAVING keeps rating 7 only. Answer: <strong>(7, 35.0)</strong>. Rating 10 has two sailors in all but only one aged ≥ 18, and the question counts only those.</p>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 id="order-by">ORDER BY</h2>
+    <p>ORDER BY sorts the final rows and is applied <strong>last</strong>, after SELECT and DISTINCT. The default is ascending (ASC is redundant); DESC reverses. With several keys, the second breaks ties in the first. Rows tied on every key may come out in either order, since a relation has no row order of its own. <a class="src" href="../../GO%20Classes/04%20-%20SQL/30%20-%20Module%204%20Lecture%207%20-%20Group%20By%20Having%20Order%20By.pdf#page=170">M4 L7 p.170</a></p>
+    <div class="grid2">
+      <table class="rel"><caption>R(A, B, C)</caption>
+        <tr><th></th><th>A</th><th>B</th><th>C</th></tr>
+        <tr><td>r1</td><td>2</td><td>4</td><td>6</td></tr><tr><td>r2</td><td>1</td><td>3</td><td>5</td></tr>
+        <tr><td>r3</td><td>3</td><td>5</td><td>7</td></tr><tr><td>r4</td><td>2</td><td>2</td><td>2</td></tr>
+        <tr><td>r5</td><td>1</td><td>3</td><td>4</td></tr><tr><td>r6</td><td>5</td><td>2</td><td>7</td></tr>
+      </table>
+      <div>
+        <p><code>ORDER BY A</code>: {r2, r5}, {r1, r4}, r3, r6 (braces = either order).</p>
+        <p><code>ORDER BY A, B</code>: {r2, r5}, r4, r1, r3, r6. Now r4 must precede r1.</p>
+        <p><code>ORDER BY A DESC, B ASC</code>: r6, r3, r4, r1, {r2, r5}. <a class="src" href="../../GO%20Classes/04%20-%20SQL/30%20-%20Module%204%20Lecture%207%20-%20Group%20By%20Having%20Order%20By.pdf#page=174">M4 L7 p.174</a></p>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 id="nested">Nested queries</h2>
+    <p>A subquery is a query inside another. It is most common in WHERE; it may also appear in HAVING, in FROM (as a <a class="xref" href="#derived">derived table</a>), and in SELECT (only if it returns a single value). The first question to ask of any nested query is: <strong>does the subquery use an attribute of the outer query?</strong> <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=22">M4 L8-9 p.22</a></p>
+    <ul>
+      <li><strong>No: simple subquery.</strong> Computed once; its result is reused for every outer row. Read such queries bottom-up.</li>
+      <li><strong>Yes: correlated subquery.</strong> Conceptually recomputed for every row of the outer FROM-product (for every group, if it sits in HAVING).</li>
+    </ul>
+    <p>The comparison keywords are IN, EXISTS, ANY (= SOME), ALL, UNIQUE and their NOT forms. Their operand must be a subquery (IN and NOT IN also accept a literal list such as <code>IN (101, 103)</code>), never a bare table name: <code>WHERE sid IN Reserves</code> is invalid; write <code>WHERE sid IN (SELECT R.sid FROM Reserves R)</code>, or <code>(SELECT * FROM T)</code> to use a whole table. Same rule as for UNION.</p>
+
+    <h3 id="in">IN and NOT IN</h3>
+    <p><code>s IN (q)</code> is true iff s equals some row of q; <code>s NOT IN (q)</code> iff it equals none. s may be a single value or a row, as in <code>(A, B) IN (SELECT …)</code>. <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=33">M4 L8-9 p.33</a></p>
+<pre>-- Q1: sailors who reserved boat 103
+SELECT S.sname
+FROM   Sailors S
+WHERE  S.sid IN (SELECT R.sid FROM Reserves R WHERE R.bid = 103);
+       -- Dustin, Lubber, Horatio(74)
+
+-- Q1': sailors who have NOT reserved boat 103: just NOT IN
+WHERE  S.sid NOT IN (SELECT R.sid FROM Reserves R WHERE R.bid = 103);</pre>
+    <div class="box pink">
+      <p><span class="tag">Trap · negating in the wrong place</span><br><code>S.sid IN (SELECT R.sid FROM Reserves R WHERE R.bid &lt;&gt; 103)</code> does not mean "did not reserve 103". The inner WHERE checks one reservation at a time, so it finds sailors who reserved <strong>some non-103 boat</strong>, including those who also reserved 103, and it misses sailors with no reservations. With reservations (1,103), (1,104), (1,105), (2,103), (3,104), (3,105), it outputs sailors 1 and 3, though sailor 1 reserved 103. <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=62">M4 L8-9 p.62</a></p>
+    </div>
+    <p>IN never duplicates an outer row: the outer query runs over Sailors and each sailor passes or fails once. So "names of sailors who reserved some boat" written with IN gives 4 rows on the instance (Dustin, Lubber, Horatio, Horatio: two different Horatios), whereas the join version gives 10. In RA terms IN behaves like a semi-join. <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=43">M4 L8-9 p.43</a></p>
+    <p>Subqueries nest to any depth. Without any join, "names of sailors who reserved a red boat" is three levels; read it from the inside out: red bids → sids reserving one of them → their names.</p>
+<pre>SELECT S.sname FROM Sailors S
+WHERE  S.sid IN (SELECT R.sid FROM Reserves R
+                 WHERE  R.bid IN (SELECT B.bid FROM Boats B WHERE B.color = 'red'));</pre>
+    <p>Now flip the two INs. The inner condition is still checked one reservation at a time, which decides everything: <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=89">M4 L8-9 p.89</a></p>
+    <table>
+      <tr><th>Outer</th><th>Inner (on red bids)</th><th>Meaning</th><th>On the instance</th></tr>
+      <tr><td>IN</td><td>IN</td><td>reserved <strong>some red</strong> boat</td><td>Dustin, Lubber, Horatio(64)</td></tr>
+      <tr><td>NOT IN</td><td>IN</td><td>reserved <strong>no red</strong> boat (non-reservers included)</td><td>Brutus, Andy, Rusty, Zorba, Horatio(74), Art, Bob</td></tr>
+      <tr><td>IN</td><td>NOT IN</td><td>reserved <strong>some non-red</strong> boat</td><td>Dustin, Lubber, Horatio(64), Horatio(74)</td></tr>
+      <tr><td>NOT IN</td><td>NOT IN</td><td>reserved <strong>no non-red</strong> boat: reserved nothing, or only red boats</td><td>Brutus, Andy, Rusty, Zorba, Art, Bob</td></tr>
+    </table>
+    <p>The last row is a "for all" condition ("every boat they reserved is red") written as a double negation, and like every ∀ it is vacuously true for sailors with no reservations. <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=94">M4 L8-9 p.94</a></p>
+
+    <h3 id="not-in-null">NOT IN and NULLs</h3>
+    <div class="box pink">
+      <p><span class="tag">Trap</span><br><code>x NOT IN (v1, …, vk)</code> means <code>x &lt;&gt; v1 AND … AND x &lt;&gt; vk</code>. If any vi is NULL, that conjunct is UNKNOWN, so the whole condition is FALSE or UNKNOWN and <strong>never TRUE</strong>: the query returns nothing. With R(A) = {1, 2, 3} and S(B) = {2, NULL}, <code>WHERE A NOT IN (SELECT B FROM S)</code> returns no rows, while <code>WHERE NOT EXISTS (SELECT * FROM S WHERE S.B = R.A)</code> returns 1 and 3. (IN itself is unaffected: 2 IN {2, NULL} is TRUE; 1 IN {2, NULL} is UNKNOWN and dropped, as it should be.)</p>
+    </div>
+    <p>In the sailors examples this never bites, because Reserves.sid is part of a key and cannot be NULL.</p>
+
+    <h3 id="exists">EXISTS and NOT EXISTS</h3>
+    <p><code>EXISTS (q)</code> is true iff q returns at least one row; <code>NOT EXISTS (q)</code> iff it returns none. It is unary (IN is binary), it never yields UNKNOWN, and what q selects is irrelevant: <code>SELECT *</code>, <code>SELECT sid</code> and <code>SELECT 1</code> behave the same. It is nearly always correlated. <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=126">M4 L8-9 p.126</a></p>
+<pre>SELECT S.sname
+FROM   Sailors S
+WHERE  EXISTS (SELECT * FROM Reserves R
+               WHERE R.bid = 103 AND R.sid = S.sid);     -- S.sid: the correlation</pre>
+    <p>For each sailor, the outer row's sid is "sent" into the subquery, which looks for a matching reservation of boat 103. With NOT EXISTS the answer is Brutus, Andy, Rusty, Horatio(64), Zorba, Art, Bob. Horatio is in both answers (74 reserved 103, 64 did not), which is why "all names EXCEPT the Q1 names" would be wrong. <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=156">M4 L8-9 p.156</a></p>
+    <div class="box blue">
+      <p>R(A, B) = (1,2), (3,4), (5,6), (7,8); S(C, D) = (2,10), (4,12), (6,14), (8,16). <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=130">M4 L8-9 p.130</a></p>
+      <ul>
+        <li><code>WHERE EXISTS (SELECT * FROM S WHERE B &lt; C)</code>: B is not a column of S, so it refers to the outer R; the subquery is correlated. Rows (1,2), (3,4), (5,6) find some C &gt; B; (7,8) does not. <strong>3 rows.</strong></li>
+        <li><code>WHERE NOT EXISTS (…same…)</code>: <strong>(7,8)</strong> only.</li>
+        <li><code>WHERE (SELECT COUNT(*) FROM S WHERE B &lt; C) &gt;= 2</code>: counts 3, 2, 1, 0 → <strong>(1,2), (3,4)</strong>.</li>
+      </ul>
+    </div>
+    <div class="box pink">
+      <p><span class="tag">Trap · EXISTS over an aggregate</span><br><code>WHERE EXISTS (SELECT COUNT(*) FROM S WHERE B &lt; C)</code> returns <strong>all 4 rows</strong> of R. For (7,8) the count is 0, but the subquery's result is a one-row table containing 0, which is not empty. An aggregate with no GROUP BY always returns one row (0 for COUNT, NULL for the others), so EXISTS over it is always true and NOT EXISTS over it is always false (empty output). Only GROUP BY or HAVING inside the subquery can make it empty. <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=143">M4 L8-9 p.143</a></p>
+    </div>
+    <p><code>UNIQUE (q)</code> is true iff q has no duplicate rows (so true when q is empty); NOT UNIQUE iff some row repeats.</p>
+
+    <h3 id="correlated" data-short="Correlation and scoping">Correlated subqueries and name scoping</h3>
+    <p>To evaluate a correlated query: take one outer row t, substitute its values into the subquery, compute the subquery, decide whether t passes; repeat for every outer row.</p>
+    <figure>
+      <svg viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg" font-family="Space Mono, monospace" font-size="12">
+        <g stroke="#141414" stroke-width="2">
+          <rect x="10" y="20" width="150" height="110" fill="#FBE04B"/>
+          <rect x="10" y="20" width="150" height="25" fill="#141414"/>
+          <rect x="15" y="77" width="140" height="22" fill="#ffffff"/>
+          <rect x="300" y="35" width="320" height="80" fill="#86D3FA"/>
+          <path d="M160 88 L 300 60" fill="none"/>
+          <path d="M300 95 L 160 110" fill="none"/>
+        </g>
+        <text x="20" y="38" fill="#ffffff" font-weight="700">R (outer)</text>
+        <text x="25" y="66">(1,2)</text><text x="25" y="93">(3,4)  ← t</text><text x="25" y="122">(5,6)</text>
+        <text x="310" y="58">SELECT COUNT(*) FROM S</text>
+        <text x="310" y="78">WHERE S.B = t.B</text>
+        <text x="310" y="104" font-family="Poppins, sans-serif">→ 2, so test 3 &gt; 2: keep t</text>
+        <text x="175" y="66" font-family="Poppins, sans-serif">t.B = 4 goes in</text>
+        <text x="175" y="128" font-family="Poppins, sans-serif">value comes back</text>
+      </svg>
+      <figcaption>R(A,B) = (1,2), (3,4), (5,6); S(B,C,D) = (2,4,6), (4,6,8), (4,7,9). <code>SELECT * FROM R WHERE A &gt; (SELECT COUNT(*) FROM S WHERE R.B = S.B)</code>.</figcaption>
+    </figure>
+    <p>Row by row: (1,2) has count 1 and 1 &gt; 1 fails; (3,4) has count 2 and 3 &gt; 2 holds; (5,6) has count <strong>0</strong> (not NULL; COUNT of nothing is 0) and 5 &gt; 0 holds. Output: (3,4), (5,6). <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=123">M4 L8-9 p.123</a></p>
+    <p><strong>Scoping rule:</strong> an unqualified column belongs to the nearest enclosing query whose FROM has a table with that column; look in the subquery's own FROM first, then outward. That is how B in the EXISTS example above silently became R.B. Qualifying every column with an alias avoids surprises. <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=220">M4 L8-9 p.220</a></p>
+
+    <h3 id="any-all">ANY (SOME) and ALL</h3>
+    <ul>
+      <li><code>s op ANY (q)</code>: true iff s op v holds for <strong>some</strong> v in q (like ∃). SOME is a synonym.</li>
+      <li><code>s op ALL (q)</code>: true iff s op v holds for <strong>every</strong> v in q (like ∀).</li>
+      <li>op is any of =, &lt;&gt;, &lt;, &lt;=, &gt;, &gt;=.</li>
+    </ul>
+    <div class="box yellow">
+      <p><strong>Empty q:</strong> ANY is <strong>false</strong>, ALL is <strong>true</strong> (∃ over nothing is false; ∀ over nothing is vacuously true). <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=173">M4 L8-9 p.173</a></p>
+      <p><strong>Equivalences:</strong> IN ≡ <code>= ANY</code>; NOT IN ≡ <code>&lt;&gt; ALL</code>. But <code>&lt;&gt; ANY</code> is <em>not</em> NOT IN: it is true as soon as q holds any value different from s (5 &lt;&gt; ANY {5, 6} is true). Negation swaps the quantifier: NOT (s op ANY q) ≡ s op′ ALL q, where op′ is the negated comparison; so NOT (s &lt; ANY q) ≡ s &gt;= ALL q.</p>
+    </div>
+    <p>The two Horatios have ratings 7 and 9. <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=181">M4 L8-9 p.181</a></p>
+<pre>SELECT S.sid FROM Sailors S
+WHERE  S.rating &gt; ANY (SELECT S2.rating FROM Sailors S2 WHERE S2.sname = 'Horatio');
+       -- &gt; some Horatio = &gt; 7 : 31, 32, 58, 71, 74   (Horatio 74 beats Horatio 64)
+       -- with ALL        = &gt; 9 : 58, 71</pre>
+    <p>If there were no sailor called Horatio, the ANY version would return nothing and the ALL version would return every sailor. If the subquery could contain a NULL, <code>&gt; ALL</code> could never be TRUE for any row (some comparison is UNKNOWN), which is the NOT IN trap again.</p>
+
+    <h3 id="scalar">Scalar subqueries</h3>
+    <p>With a plain comparison (=, &lt;, &gt;, …) the subquery must return one column and at most one row; an aggregate with no GROUP BY guarantees that. "Students who scored more than the Kerala topper" is <code>WHERE marks &gt; (SELECT MAX(marks) FROM Students WHERE state = 'Kerala')</code>: a simple subquery, computed once. <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=106">M4 L8-9 p.106</a> If it can return several rows, plain = is wrong: <code>WHERE age = (SELECT age FROM User WHERE name = 'Bart')</code> fails when there are two Barts; use IN. If it returns no row, its value is NULL and the comparison is UNKNOWN (if there are no Kerala students, the query returns nothing). And <code>WHERE (SELECT * FROM S WHERE B &lt; C) &gt;= 2</code> is invalid: two columns, possibly many rows.</p>
+
+    <h3 id="derived" data-short="FROM subqueries, WITH, views">Subqueries in FROM, WITH and views</h3>
+    <p>A subquery in FROM is a <strong>derived table</strong>: a temporary relation that exists for this one query. It gets an alias, and it has <strong>only the columns in its own SELECT list</strong>, under the names given there (an aggregate needs <code>AS</code> to get a usable name). Other columns of the table it was computed from are not visible outside it. The typical use is to aggregate first and then join the per-group results back to the rows. Reservations per sailor, with names:</p>
+<pre>SELECT S.sname, C.n
+FROM   Sailors S,
+       (SELECT sid, COUNT(*) AS n FROM Reserves GROUP BY sid) AS C
+WHERE  S.sid = C.sid;          -- Dustin 4, Lubber 3, Horatio 2, Horatio 1</pre>
+    <p>C has exactly two columns, C.sid and C.n. Drop <code>sid</code> from the inner SELECT and C.sid no longer exists, so the outer WHERE is an error, even though the inner query still groups by sid: a grouping column that is not selected is not part of the result (<a class="xref" href="#select-rule">above</a>).</p>
+    <p><code>WITH name(col1, …) AS (query)</code> does the same job with a name, written before the main query; the name exists only inside that one statement. The column list renames the subquery's columns, so in <code>WITH t(d, cap) AS (SELECT district, SUM(capacity) FROM W GROUP BY district)</code>, t.cap is each district's sum. Several can be chained with commas, each using the earlier ones, and each can be used more than once. This is how to aggregate an aggregate, which one level cannot do (<code>AVG(COUNT(*))</code> is invalid). Sailors with more reservations than the average reserver:</p>
+<pre>WITH cnt(sid, n) AS (SELECT sid, COUNT(*) FROM Reserves GROUP BY sid)
+SELECT sid
+FROM   cnt
+WHERE  n &gt; (SELECT AVG(n) FROM cnt);     -- average of 4, 3, 2, 1 is 2.5: sids 22, 31</pre>
+    <p>The average is over the four rows of cnt, the sailors who reserved something; the six others have no row there.</p>
+    <p>A <strong>view</strong> is a named query kept in the schema: <code>CREATE VIEW v AS SELECT …</code>, or <code>CREATE VIEW v(col1, …) AS …</code> to name its columns. After that, v is used in FROM like any table. A view stores no rows of its own: its contents are recomputed from the base tables whenever it is used, so it always reflects their current state. (A <em>materialized</em> view is the exception: it stores its result and must be refreshed when the base tables change.) Views are the external schemas of <a class="xref" href="ch01.html#schema-levels">the three schema levels</a>.</p>
+<pre>CREATE VIEW RedRes AS
+  SELECT R.sid, R.bid FROM Reserves R, Boats B
+  WHERE  R.bid = B.bid AND B.color = 'red';
+
+SELECT DISTINCT sid FROM RedRes;     -- 22, 31, 64
+-- insert a reservation of boat 104 by sailor 74 and the same query also returns 74</pre>
+    <div class="box blue">
+      <p><strong>Running total: self-join on "on or before", then SUM.</strong> Txn(acct, day, amt), deposits positive and withdrawals negative. The balance after a transaction t is the sum of the amounts of all transactions of t's account on or before t's day. So pair each t (as T1) with every such transaction (as T2), and group by t:</p>
+<pre>SELECT T1.acct, T1.day, SUM(T2.amt) AS balance
+FROM   Txn T1, Txn T2
+WHERE  T1.acct = T2.acct AND T2.day &lt;= T1.day
+GROUP BY T1.acct, T1.day;</pre>
+      <p>Account A with (day 1, +100), (2, −30), (3, −50), (4, +40): the four groups have 1, 2, 3 and 4 rows and give balances 100, 70, 20, 60. Put this in a view or a WITH, and <code>SELECT acct, MIN(balance) … GROUP BY acct</code> gives the lowest balance each account ever reached: 20 for A. Two things keep it exact. (acct, day) must identify one transaction: with two transactions on one day their groups merge and each amount is counted twice. And the pairs must stay a bag: a DISTINCT on (acct, day, amt) would merge two equal amounts before the SUM.</p>
+    </div>
+
+    <h3 id="max-without-agg">Max and min without aggregates</h3>
+    <p>"The most popular users" (User(uid, name, age, pop)) can be written four ways, all equal when pop has no NULLs <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=221">M4 L8-9 p.221</a>:</p>
+<pre>SELECT * FROM User WHERE pop &gt;= ALL (SELECT pop FROM User);
+SELECT * FROM User WHERE NOT (pop &lt; ANY (SELECT pop FROM User));
+SELECT * FROM User u WHERE NOT EXISTS (SELECT * FROM User WHERE pop &gt; u.pop);
+SELECT * FROM User WHERE uid NOT IN (SELECT u1.uid FROM User u1, User u2
+                                     WHERE u1.pop &lt; u2.pop);</pre>
+    <p>It must be <code>&gt;= ALL</code>: <code>&gt; ALL</code> compares each row with its own value too and returns nothing. The last form is the relational-algebra trick: everyone minus those beaten by someone (a self-join with a strict inequality), as in <a class="xref" href="ch05.html#max-min">relational algebra</a>. On the instance, <code>rating &gt;= ALL</code> gives sids 58 and 71. <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=186">M4 L8-9 p.186</a></p>
+    <p>Correlate the subquery and you get a minimum <em>per group</em> without GROUP BY. In a table Scores(Team, Day, Opponent, Runs), <code>WHERE Runs &lt;= ALL (SELECT Runs FROM Scores S2 WHERE S1.Day = S2.Day)</code> returns the team(s) with the fewest runs on each day, ties included. <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=212">M4 L8-9 p.212</a></p>
+
+    <h3 id="division">"All" queries: division in SQL</h3>
+    <p>"Sailors who reserved <strong>all</strong> boats" is division in RA: π<sub>sid,bid</sub>(Reserves) ÷ π<sub>bid</sub>(Boats). SQL has no ÷; it says "the set of boats this sailor did <em>not</em> reserve is empty": all boats ⊆ the sailor's boats, written as the containment test <a class="xref" href="ch05.html#containment">X − Y = ∅</a>. <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=196">M4 L8-9 p.196</a></p>
+<pre>-- Plan 1: (all boats) EXCEPT (boats reserved by S) is empty
+SELECT S.sname FROM Sailors S
+WHERE NOT EXISTS ( (SELECT B.bid FROM Boats B)
+                   EXCEPT
+                   (SELECT R.bid FROM Reserves R WHERE R.sid = S.sid) );
+
+-- Plan 2: there is no boat for which there is no reservation by S
+SELECT S.sname FROM Sailors S
+WHERE NOT EXISTS ( SELECT B.bid FROM Boats B
+                   WHERE NOT EXISTS ( SELECT R.bid FROM Reserves R
+                                      WHERE R.bid = B.bid AND R.sid = S.sid ) );</pre>
+    <figure>
+      <svg viewBox="0 0 640 130" xmlns="http://www.w3.org/2000/svg" font-family="Space Mono, monospace" font-size="12">
+        <g stroke="#141414" stroke-width="2">
+          <rect x="10" y="25" width="190" height="40" fill="#C3F07A"/>
+          <rect x="225" y="25" width="190" height="40" fill="#86D3FA"/>
+          <rect x="440" y="25" width="190" height="40" fill="#ffffff"/>
+          <rect x="10" y="80" width="190" height="40" fill="#C3F07A"/>
+          <rect x="225" y="80" width="190" height="40" fill="#86D3FA"/>
+          <rect x="440" y="80" width="190" height="40" fill="#F6A8D6"/>
+        </g>
+        <text x="10" y="17" font-family="Poppins, sans-serif" font-weight="700">all boats</text>
+        <text x="225" y="17" font-family="Poppins, sans-serif" font-weight="700">reserved by S</text>
+        <text x="440" y="17" font-family="Poppins, sans-serif" font-weight="700">EXCEPT → NOT EXISTS?</text>
+        <text x="20" y="50">101 102 103 104</text><text x="235" y="50">22: 101 102 103 104</text><text x="450" y="50">∅ → Dustin kept</text>
+        <text x="20" y="105">101 102 103 104</text><text x="235" y="105">31: 102 103 104</text><text x="450" y="105">{101} → Lubber out</text>
+      </svg>
+      <figcaption>Plan 1 on the instance: only Dustin (22) leaves nothing behind.</figcaption>
+    </figure>
+    <p>Plan 2 is the logic identity ∀b ∃r ≡ ¬∃b ¬∃r, which is how the same query reads in <a class="xref" href="ch06.html#all-boats">tuple calculus</a>. On the instance both return <strong>Dustin</strong>. If Boats were empty, both would return every sailor, including those with no reservation (vacuous ∀). RA division differs here: π<sub>sid,bid</sub>(Reserves) ÷ ∅ = π<sub>sid</sub>(Reserves), only the sailors who reserved something, because the quotient's candidates come from the dividend (see <a class="xref" href="ch05.html#div-edge">division</a>). The difference is only in where the outer rows come from: take them from Reserves instead (<code>SELECT DISTINCT R0.sid FROM Reserves R0 WHERE NOT EXISTS (…R0.sid…)</code>) and the SQL query matches RA on every instance, empty divisor included. TRC behaves the same way; the three languages side by side are in <a class="xref" href="ch06.html#three-ways">“for all”, three ways</a>. <a class="src" href="../../GO%20Classes/04%20-%20SQL/31%20-%20Module%204%20Lecture%208-9%20-%20Nested%20Queries.pdf#page=207">M4 L8-9 p.207</a></p>
+    <p><strong>Plan 3: count.</strong> A sailor reserved all boats iff the number of different boats they reserved equals the number of boats:</p>
+<pre>SELECT   R.sid
+FROM     Reserves R
+GROUP BY R.sid
+HAVING   COUNT(DISTINCT R.bid) = (SELECT COUNT(*) FROM Boats);     -- 22</pre>
+    <p>Equal counts mean equal sets only when the counted values all lie in the divisor and each is counted once. Check three things:</p>
+    <ul>
+      <li><strong>No repeated (x, y) pairs</strong> in the dividend, or count with DISTINCT. Reserves can hold the same (sid, bid) on two days, which is why the query says COUNT(DISTINCT R.bid). With COUNT(*), a second reservation of boat 102 by Lubber would make his three boats count as 4 = 4.</li>
+      <li><strong>Every value counted is in the divisor</strong>, or filter to the divisor first. "Sailors who reserved all red boats" with only the right-hand side changed to <code>(SELECT COUNT(*) FROM Boats WHERE color = 'red')</code> returns 64 (boats 101 and 102, one of them red) and misses 22 and 31 (4 and 3 boats). Add <code>WHERE R.bid IN (SELECT bid FROM Boats WHERE color = 'red')</code> before GROUP BY and it returns 22, 31, as the NOT EXISTS form does. When the divisor is a whole table that the dividend references by a foreign key, this holds by itself.</li>
+      <li><strong>The divisor has no duplicates</strong> (a key, as bid is here; otherwise count it with DISTINCT).</li>
+    </ul>
+    <p>With an empty divisor the counting form returns nobody: every group has at least one row and bid is never NULL, so no count is 0. That is the one case where the three disagree: double NOT EXISTS returns every sailor, ÷ returns the sailors in Reserves, counting returns none.</p>
+    <p>The NOT EXISTS forms also handle an "all" whose set differs per entity ("courses whose own prerequisites the student has all completed"): correlate the inner set with the outer row instead of using one fixed divisor. The RA shape of that, all − π(counter-example pairs), is in <a class="xref" href="ch05.html#per-entity-all">per-entity "all"</a>.</p>
+    <div class="box purple">
+      <p>Three tools for ∀ in SQL: double NOT EXISTS (or NOT EXISTS … EXCEPT) for "all of a set", <code>&gt;= ALL</code> / <code>&lt;= ALL</code> for "at least as big as every value", and double NOT IN for "only" conditions such as "reserved only red boats". All three are vacuously true when the inner set is empty. Counting is a fourth way to say "all of a set", exact only under the three conditions above, and it returns nothing for an empty set.</p>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 id="outer-joins">Outer joins in SQL</h2>
+    <p>An inner join drops dangling rows, those with no partner. An outer join keeps them, padding the missing columns with NULL. SQL writes the RA operators ⟕ ⟖ ⟗ as <code>LEFT</code>, <code>RIGHT</code> and <code>FULL OUTER JOIN … ON condition</code>; the operators themselves are in <a class="xref" href="ch05.html#outer-joins">relational algebra</a>. For T1(P, R, C) with 5 rows and T2(A, B, C), <code>T1 LEFT OUTER JOIN T2 ON T1.C = T2.C</code> returns the 6 matching pairs plus T1's unmatched row (15, b, 8) padded with three NULLs: 7 rows (practice page). <a class="src" href="../../GO%20Classes/02%20-%20Relational%20Algebra/24%20-%20Module%202%20Lecture%206-8%20-%20Relational%20Algebra%20Queries.pdf#page=50">M2 L6-8 p.50</a></p>
+    <p>Most outer-join questions are really NULL questions. Count reservations per sailor, keeping sailors who have none:</p>
+<pre>SELECT   S.sid, COUNT(R.bid)
+FROM     Sailors S LEFT OUTER JOIN Reserves R ON S.sid = R.sid
+GROUP BY S.sid;</pre>
+    <p>This gives 10 rows: 22 → 4, 31 → 3, 64 → 2, 74 → 1, and 0 for the other six. With <code>COUNT(*)</code> those six would show <strong>1</strong>: the padded row is a row, but its R.bid is NULL. With an inner join the six vanish. And a condition on the right table placed in WHERE, such as <code>WHERE R.bid = 103</code>, removes the padded rows (NULL = 103 is UNKNOWN) and quietly turns the outer join back into an inner join; put it in the ON clause to keep every sailor.</p>
+
+    <!-- ============================================================ -->
+    <h2 id="checklist">Reading any query: a checklist</h2>
+    <ol>
+      <li><strong>Nesting.</strong> Is each subquery simple (compute once, bottom-up) or correlated (run it per outer row; for HAVING, per group)?</li>
+      <li><strong>Rows.</strong> Form the FROM product; keep rows whose WHERE is TRUE. A comparison involving NULL is UNKNOWN and drops the row. WHERE sees one row: "both", "but not" and "all" cannot be decided there.</li>
+      <li><strong>Groups.</strong> Partition by the GROUP BY columns (NULLs together). No GROUP BY with an aggregate means one group. Apply HAVING per group.</li>
+      <li><strong>Columns.</strong> Check every plain column in SELECT/HAVING is a grouping column. Aggregates skip NULLs except COUNT(*); over nothing, COUNT = 0 and the rest NULL.</li>
+      <li><strong>Duplicates.</strong> SELECT keeps them unless DISTINCT; UNION/INTERSECT/EXCEPT drop them unless ALL (m + n, min, max(0, m − n)). Joins repeat keys; set operations on non-keys merge namesakes.</li>
+      <li><strong>Quantifiers.</strong> EXISTS tests emptiness (an aggregate subquery is never empty); ANY over ∅ is false, ALL over ∅ is true; NOT IN with a NULL is never true.</li>
+    </ol>
+
+    <div class="pager">
+      <a href="ch06.html"><small>← Previous</small>Tuple relational calculus</a>
+      <a href="ch07-q.html"><small>Practice →</small>Questions for this chapter</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>

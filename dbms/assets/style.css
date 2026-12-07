@@ -1,0 +1,144 @@
+/* DBMS & Warehousing guide — taai.live-inspired: cream paper, black ink, hard shadows, pastel blocks */
+@import url("https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Space+Mono:wght@400;700&display=swap");
+
+:root{
+  --paper:#FFF4D9; --paper-2:#FFFBEF; --ink:#141414; --ink-2:#3a3a3a; --muted:#6b6457;
+  --yellow:#FBE04B; --pink:#F6A8D6; --blue:#86D3FA; --green:#C3F07A; --purple:#C9B8FB; --orange:#FFB86B;
+  --line:3px solid var(--ink); --thin:2px solid var(--ink);
+  --shadow:6px 6px 0 var(--ink); --shadow-sm:4px 4px 0 var(--ink);
+  --sans:"Poppins",ui-sans-serif,system-ui,-apple-system,"Helvetica Neue",sans-serif;
+  --mono:"Space Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --measure:46rem;
+}
+*{box-sizing:border-box}
+html{font-size:17px;scroll-behavior:smooth;scroll-padding-top:5.5rem}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-weight:400;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+::selection{background:var(--yellow)}
+
+/* ---------- top bar ---------- */
+.topbar{position:sticky;top:0;z-index:20;background:var(--paper-2);border-bottom:var(--line);display:flex;align-items:center;gap:1.5rem;padding:.7rem 1.6rem}
+.brand{font-weight:800;font-size:1.15rem;letter-spacing:-.02em;text-decoration:none;display:flex;align-items:center;gap:.5rem}
+.brand .dot{width:1.1rem;height:1.1rem;background:var(--yellow);border:var(--thin);box-shadow:2px 2px 0 var(--ink)}
+.crumbs{font-family:var(--mono);font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);display:flex;gap:.5rem;flex-wrap:wrap}
+.crumbs a{text-decoration:none}.crumbs a:hover{text-decoration:underline}
+.topbar .spacer{flex:1}
+.topbar .pill{font-family:var(--mono);font-size:.75rem;border:var(--thin);padding:.3rem .7rem;background:#fff;box-shadow:2px 2px 0 var(--ink);text-decoration:none;white-space:nowrap}
+.topbar .pill:hover{background:var(--yellow)}
+
+/* ---------- layout ---------- */
+.layout{display:grid;grid-template-columns:17rem minmax(0,var(--measure)) minmax(0,1fr);gap:3rem;max-width:96rem;margin:0 auto;padding:2.5rem 2rem 6rem}
+.side{position:sticky;top:5rem;align-self:start;max-height:calc(100vh - 6rem);overflow:auto;padding-right:.3rem}
+.side h4{font-family:var(--mono);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;margin:0 0 .6rem;color:var(--muted)}
+.side ol{list-style:none;margin:0 0 1.6rem;padding:0;counter-reset:c}
+.side li{margin:.12rem 0}
+.side a{display:block;text-decoration:none;font-size:.86rem;line-height:1.35;padding:.32rem .5rem;border:2px solid transparent}
+.side a:hover{border-color:var(--ink);background:#fff}
+.side a.here{background:var(--yellow);border:var(--thin);box-shadow:3px 3px 0 var(--ink);font-weight:600}
+.side .toc a{font-size:.8rem;padding:.2rem .5rem;color:var(--ink-2)}
+.side .toc a.lvl3{padding-left:1.3rem}
+.side .toc a.active{color:var(--ink);font-weight:600;border-left:3px solid var(--ink)}
+.margin{font-size:.8rem}
+@media (max-width:1300px){.layout{grid-template-columns:15rem minmax(0,1fr)}.margin{display:none}}
+
+/* ---------- chapter typography ---------- */
+main{min-width:0}
+.kicker{display:inline-block;font-family:var(--mono);font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;background:var(--ink);color:#fff;padding:.25rem .6rem;margin-bottom:1rem}
+h1{font-size:3rem;line-height:1.05;letter-spacing:-.035em;font-weight:800;margin:.2rem 0 1rem}
+h1 .hl,h2 .hl{background:var(--yellow);padding:0 .25em;border:var(--line);box-shadow:var(--shadow-sm);display:inline-block;margin-top:.3rem}
+.lede{font-size:1.15rem;color:var(--ink-2);font-weight:300;margin:0 0 2rem;max-width:40rem}
+h2{font-size:1.75rem;letter-spacing:-.025em;font-weight:800;line-height:1.2;margin:3.2rem 0 .9rem;padding-top:1.2rem;border-top:var(--line)}
+h3{font-size:1.18rem;font-weight:700;letter-spacing:-.01em;margin:2.2rem 0 .5rem}
+h4{font-size:1rem;font-weight:700;margin:1.6rem 0 .4rem}
+p{margin:.75rem 0}
+strong{font-weight:700}
+em{font-style:italic}
+mark,.mark{background:var(--yellow);padding:0 .2em;color:inherit}
+ul,ol{padding-left:1.3rem}
+li{margin:.3rem 0}
+hr{border:0;border-top:var(--line);margin:3rem 0}
+code,kbd{font-family:var(--mono);font-size:.86em;background:#fff;border:1.5px solid var(--ink);padding:.02em .3em}
+pre{font-family:var(--mono);font-size:.84rem;line-height:1.55;background:#fff;border:var(--line);box-shadow:var(--shadow-sm);padding:1rem 1.2rem;overflow:auto;margin:1.2rem 0}
+pre code{border:0;padding:0;background:none;font-size:inherit}
+.sym{font-family:"Cambria Math","STIX Two Math","Times New Roman",serif;font-size:1.08em}
+
+/* ---------- blocks (a vocabulary, not a template: use what the content needs) ---------- */
+.box{border:var(--line);box-shadow:var(--shadow);padding:1.1rem 1.3rem;margin:1.6rem 0;background:#fff}
+.box>:first-child{margin-top:0}.box>:last-child{margin-bottom:0}
+.box.yellow{background:var(--yellow)}.box.pink{background:var(--pink)}.box.blue{background:var(--blue)}
+.box.green{background:var(--green)}.box.purple{background:var(--purple)}.box.orange{background:var(--orange)}
+.tag{display:inline-block;font-family:var(--mono);font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;background:var(--ink);color:#fff;padding:.15rem .5rem;margin-bottom:.5rem}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin:1.4rem 0}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2rem;margin:1.4rem 0}
+.grid2>.box,.grid3>.box{margin:0}
+
+/* tables */
+table{border-collapse:collapse;margin:1.2rem 0;background:#fff;border:var(--line);box-shadow:var(--shadow-sm);font-size:.9rem}
+th,td{border:1.5px solid var(--ink);padding:.4rem .7rem;text-align:left;vertical-align:top}
+th{background:var(--ink);color:#fff;font-weight:600;font-family:var(--mono);font-size:.78rem;letter-spacing:.04em}
+table.rel td,table.rel th{text-align:center;font-family:var(--mono);font-size:.85rem}
+table.rel caption{caption-side:top;text-align:left;font-family:var(--mono);font-weight:700;font-size:.85rem;padding:0 0 .3rem}
+td.ok{background:var(--green)}td.no{background:var(--pink)}td.hi{background:var(--yellow)}
+.tables{display:flex;gap:1.4rem;flex-wrap:wrap;align-items:flex-start}
+
+/* figures */
+figure{margin:1.6rem 0}
+figure svg{max-width:100%;height:auto;display:block}
+figcaption{font-size:.82rem;color:var(--muted);margin-top:.5rem}
+
+/* source links back to the PDFs */
+a.src{font-family:var(--mono);font-size:.7rem;text-decoration:none;border:1.5px solid var(--ink);background:#fff;padding:.05rem .35rem;margin-left:.25rem;white-space:nowrap;vertical-align:.1em}
+a.src:hover{background:var(--blue)}
+a.src::before{content:"↗ "}
+/* cross-references inside the guide */
+a.xref{text-decoration:none;border-bottom:2px solid var(--ink);font-weight:500}
+a.xref:hover{background:var(--purple)}
+a.xref::after{content:" →";font-size:.85em}
+
+/* ---------- questions ---------- */
+.qset-head{display:flex;align-items:baseline;gap:1rem;margin-top:3rem}
+.q{border:var(--line);background:#fff;box-shadow:var(--shadow-sm);margin:1.4rem 0;padding:1rem 1.2rem;position:relative}
+.q.extra{background:var(--paper-2);border-style:dashed}
+.q .meta{font-family:var(--mono);font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:.4rem}
+.q .meta .t{background:var(--ink);color:#fff;padding:.05rem .4rem}
+.q ol.opts{list-style:upper-alpha;padding-left:1.6rem}
+.q details{margin-top:.8rem;border-top:2px solid var(--ink);padding-top:.6rem}
+.q summary{cursor:pointer;font-weight:700;font-size:.9rem;list-style:none;display:inline-block;background:var(--yellow);border:var(--thin);box-shadow:2px 2px 0 var(--ink);padding:.2rem .7rem}
+.q summary::-webkit-details-marker{display:none}
+.q details[open] summary{background:var(--green)}
+.q .ans{display:inline-block;font-weight:700;background:var(--yellow);border:var(--thin);padding:.05rem .5rem;margin:.4rem 0}
+.q .track{position:absolute;top:.8rem;right:.8rem;display:flex;gap:.3rem}
+.q .track button{font-family:var(--mono);font-size:.65rem;border:1.5px solid var(--ink);background:#fff;cursor:pointer;padding:.1rem .4rem}
+.q .track button.on[data-s="got"]{background:var(--green)}
+.q .track button.on[data-s="miss"]{background:var(--pink)}
+.q .track button.on[data-s="again"]{background:var(--yellow)}
+
+/* ---------- home ---------- */
+.hero{max-width:84rem;margin:0 auto;padding:3.5rem 2rem 1rem}
+.hero h1{font-size:4rem}
+.mapwrap{max-width:84rem;margin:0 auto;padding:1rem 2rem 5rem}
+.modules{display:grid;grid-template-columns:repeat(auto-fill,minmax(22rem,1fr));gap:1.6rem}
+.mod{border:var(--line);box-shadow:var(--shadow);padding:1.2rem 1.3rem;text-decoration:none;display:block;transition:transform .08s}
+.mod:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--ink)}
+.mod .n{font-family:var(--mono);font-size:.75rem;background:var(--ink);color:#fff;padding:.15rem .5rem}
+.mod h3{margin:.7rem 0 .3rem;font-size:1.35rem}
+.mod p{margin:.2rem 0;font-size:.9rem}
+.mod .prog{font-family:var(--mono);font-size:.72rem;margin-top:.6rem}
+.threads{margin-top:3rem}
+.thread{border:var(--line);background:#fff;box-shadow:var(--shadow-sm);padding:.9rem 1.1rem;margin:1rem 0}
+.thread .path{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-top:.4rem}
+.thread .path a{font-size:.85rem;border:var(--thin);padding:.15rem .55rem;text-decoration:none;background:var(--paper-2)}
+.thread .path a:hover{background:var(--yellow)}
+.thread .path span{font-weight:700}
+
+/* chapter footer nav */
+.pager{display:flex;justify-content:space-between;gap:1rem;margin-top:4rem}
+.pager a{border:var(--line);box-shadow:var(--shadow-sm);padding:.8rem 1rem;text-decoration:none;background:#fff;max-width:48%}
+.pager a:hover{background:var(--yellow)}
+.pager small{display:block;font-family:var(--mono);font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+
+/* Long derivations may spill into the empty right margin on wide screens (not inside bordered boxes). */
+@media (min-width:1301px){
+  main > pre, main > section > pre, main figure{max-width:calc(100% + 3rem + min(96rem,100vw) - 74rem)}
+  main > pre, main > section > pre{width:max-content;min-width:100%}
+}

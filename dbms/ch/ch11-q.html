@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice · Data &amp; data transformation · DBMS &amp; Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch11" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <a href="ch11.html">11 · Data &amp; data transformation</a> / <span>Practice</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch11.html">← Chapter</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 11 · Practice</span>
+    <h1>Data transformation: <span class="hl">questions.</span></h1>
+    <p class="lede">The main set covers every kind of question this chapter supports: classifying attributes, binning and smoothing by hand, the three normalization formulas, the entropy split, the sampling formulas and naming a sampling scheme. Extra practice repeats the same moves on other data.</p>
+
+    <section id="main">
+    <h2 id="main-set">Main set</h2>
+
+    <!-- ===================== attribute types ===================== -->
+    <div class="q" id="ch11-q01" data-title="Attribute types in the Refund/Cheat table">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=46">M8 L1–5 p.46</a></div>
+      <p>A record data set has the columns <code>Tid</code> (1, 2, …, 10), <code>Refund</code> (Yes/No), <code>Marital Status</code> (Single/Married/Divorced), <code>Taxable Income</code> (125K, 100K, 70K, …) and the class <code>Cheat</code> (Yes/No). Which statements are correct?</p>
+      <ol class="opts">
+        <li><code>Tid</code> is a ratio attribute, since it is an integer that starts at 1.</li>
+        <li><code>Marital Status</code> is a nominal attribute.</li>
+        <li><code>Taxable Income</code> is a ratio attribute and continuous.</li>
+        <li><code>Refund</code> is a binary attribute.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, C, D</p>
+        <p>The type is set by which operations make sense, not by whether the values are numbers (<a class="xref" href="ch11.html#attribute-types">attribute types</a>).</p>
+        <ul>
+          <li>A ✗. <code>Tid</code> only identifies a row. You can test two Tids for equality, but their average, difference or ratio means nothing, so it is nominal, just like an employee ID.</li>
+          <li>B ✓. Single/Married/Divorced are names with no order.</li>
+          <li>C ✓. Income has a true zero ($0 = no income), so "twice the income" makes sense: ratio. It takes real values: continuous.</li>
+          <li>D ✓. Two values, Yes/No: a binary (nominal) attribute. <code>Cheat</code> is binary too.</li>
+        </ul>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q02" data-title="Where is 'twice as much' meaningful?">
+      <div class="meta"><span class="t">MCQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=43">M8 L1–5 p.43–44</a></div>
+      <p>For which attribute is the statement "value x is twice value y" meaningful?</p>
+      <ol class="opts">
+        <li>Temperature in °C</li>
+        <li>Calendar date</li>
+        <li>Weight in kg</li>
+        <li>Exam grade (A, B, C, D, E)</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>Ratios need a true zero, i.e. a ratio-scaled attribute. Weight has one (0 kg = no weight). °C and dates are interval: differences make sense, but their zero is arbitrary, so 20 °C is not "twice as hot" as 10 °C. Grades are ordinal: there is an order and nothing more. See the <a class="xref" href="ch11.html#attribute-types">four scales</a>.</p>
+      </details>
+    </div>
+
+    <!-- ===================== discretization ===================== -->
+    <div class="q" id="ch11-q03" data-title="What is true about discretization?">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=66">M8 L1–5 p.66–67</a></div>
+      <p>Which of the following statements is true about discretization?</p>
+      <ol class="opts">
+        <li>Discretization only applies to continuous data.</li>
+        <li>Discretization can help make continuous data usable for classification algorithms.</li>
+        <li>Discretization is unnecessary if the data is already in categorical form.</li>
+        <li>Discretization is only useful for clustering algorithms.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <ul>
+          <li>A ✗. A categorical attribute with many or rare values can also be reduced by merging categories (five grades into three groups).</li>
+          <li>B ✓. Many classification algorithms need categorical inputs; that is the main motivation.</li>
+          <li>C ✗. For the same reason as A, categorical data can still benefit (many categories → few).</li>
+          <li>D ✗. It is used for classification, and binarized data is used for association analysis.</li>
+        </ul>
+        <p><a class="xref" href="ch11.html#discretization">Discretization</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q04" data-title="Equal-width, 3 bins on 2…45">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=86">M8 L1–5 p.86–87</a></div>
+      <p>Sorted data: {2, 5, 10, 15, 20, 25, 30, 35, 40, 45}. What is the result of equal-width binning with 3 bins?</p>
+      <ol class="opts">
+        <li>{2, 5, 10}, {15, 20, 25}, {30, 35, 40, 45}</li>
+        <li>{2, 5, 10, 15}, {20, 25, 30}, {35, 40, 45}</li>
+        <li>{2, 5, 10}, {15, 20, 25}, {30, 35, 40}</li>
+        <li>{2, 5, 10, 15, 20}, {25, 30, 35}, {40, 45}</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>w = (45 − 2)/3 = 14.33. Edges: 2, 16.33, 30.67, 45. Bin 1 [2, 16.33) = {2, 5, 10, 15}; Bin 2 [16.33, 30.67) = {20, 25, 30}; Bin 3 [30.67, 45] = {35, 40, 45}.</p>
+        <p>A and C put 15 in bin 2 (15 &lt; 16.33). C also loses 45. D puts 20 in bin 1, but 20 &gt; 16.33. Don't eyeball "equal-looking" groups; compute the edges. <a class="xref" href="ch11.html#binning">Binning</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q05" data-title="Smoothing by bin boundaries (equal-frequency)">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=90">M8 L1–5 p.90–91</a></div>
+      <p>Sorted data {4, 8, 15, 21, 21, 24, 25, 28, 34}. What is the result of smoothing by bin boundaries after equal-frequency binning with 3 bins?</p>
+      <ol class="opts">
+        <li>{4, 4, 15, 21, 21, 24, 25, 25, 34}</li>
+        <li>{4, 4, 15, 21, 21, 24, 25, 25, 29}</li>
+        <li>{4, 4, 15, 21, 21, 24, 29, 29, 34}</li>
+        <li>{4, 4, 15, 21, 24, 24, 25, 28, 34}</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <p>This is the chapter's <a class="xref" href="ch11.html#binning">smoothing example</a>. Bins {4, 8, 15}, {21, 21, 24}, {25, 28, 34}. 8 → 4 (4 away vs 7), the 21s are already a boundary, 28 → 25 (3 vs 6). Result A.</p>
+        <p>B and C mix in a bin mean (29). D turns a 21 into 24, but 21 is itself the bin's minimum, and it leaves 28 unsmoothed.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q06" data-title="Unsorted data, equal-width, bin boundaries">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=92">M8 L1–5 p.92–94</a></div>
+      <p>Values: [4, 34, 31, 30, 21, 31, 21, 25, 22, 28, 10, 15]. Discretize by bin boundaries using equal-width binning with 3 bins.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 4, 10, 15, 22, 22, 22, 25, 25, 34, 34, 34, 34</p>
+        <ol>
+          <li>Sort: 4, 10, 15, 21, 21, 22, 25, 28, 30, 31, 31, 34.</li>
+          <li>w = (34 − 4)/3 = 10 → intervals [4, 14), [14, 24), [24, 34].</li>
+          <li>Bins: {4, 10}, {15, 21, 21, 22}, {25, 28, 30, 31, 31, 34}.</li>
+          <li>Replace by the nearer of each bin's <em>actual</em> min and max. Bin 2 (15, 22): 21 → 22 (1 vs 6). Bin 3 (25, 34): 28 → 25 (3 vs 6), 30 → 34 (4 vs 5), 31 → 34.</li>
+        </ol>
+        <p>The trap: using the interval edges 14/24 as "boundaries". They only assign values to bins. <a class="xref" href="ch11.html#binning">Binning trap</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q07" data-title="IQ scores: 5 bins both ways">
+      <div class="meta"><span class="t">NAT</span><span>Textbook</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=95">M8 L1–5 p.95–101</a></div>
+      <p>IQs of 20 quiz applicants: 92, 107, 83, 101, 107, 92, 99, 119, 93, 106, 105, 88, 106, 90, 97, 118, 120, 72, 100, 104.</p>
+      <p>(a) With equal-width binning into 5 bins, how many values fall in bin 4? (b) With equal-frequency binning into 5 bins, in which bin(s) does the value 107 appear?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 7 &nbsp; (b) bins 4 and 5</p>
+        <p>(a) w = (120 − 72)/5 = 9.6. Edges 72, 81.6, 91.2, 100.8, 110.4, 120.</p>
+        <ul>
+          <li>Bin 1 [72, 81.6): 72 → 1</li>
+          <li>Bin 2 [81.6, 91.2): 83, 88, 90 → 3</li>
+          <li>Bin 3 [91.2, 100.8): 92, 92, 93, 97, 99, 100 → 6</li>
+          <li>Bin 4 [100.8, 110.4): 101, 104, 105, 106, 106, 107, 107 → <strong>7</strong></li>
+          <li>Bin 5 [110.4, 120]: 118, 119, 120 → 3</li>
+        </ul>
+        <p>(b) Sorted, 4 per bin: 72, 83, 88, 90 | 92, 92, 93, 97 | 99, 100, 101, 104 | 105, 106, 106, <strong>107</strong> | <strong>107</strong>, 118, 119, 120. The two 107s are 16th and 17th, so one lands in bin 4 and the other in bin 5. Equal-frequency counts positions, not values. The histogram is flat (4, 4, 4, 4, 4), against the bell shape 1, 3, 6, 7, 3 of equal-width. <a class="xref" href="ch11.html#binning">Binning</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q08" data-title="Classify discretization methods">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=69">M8 L1–5 p.69–70, p.130–132</a></div>
+      <p>Which statements are correct?</p>
+      <ol class="opts">
+        <li>ChiMerge is a bottom-up discretization method.</li>
+        <li>ChiMerge uses class labels, so it is a supervised method.</li>
+        <li>Equal-frequency binning uses the class label to choose bin boundaries.</li>
+        <li>Discretization by cluster analysis can proceed top-down or bottom-up.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, D</p>
+        <ul>
+          <li>A ✓. It starts from single values and merges adjacent intervals.</li>
+          <li>B ✓. The χ² test compares the class distributions of two adjacent intervals, so it needs the class.</li>
+          <li>C ✗. Binning is unsupervised; it looks only at the values.</li>
+          <li>D ✓. Clusters can be split (divisive) or merged (agglomerative).</li>
+        </ul>
+        <p><a class="xref" href="ch11.html#discretization">Methods table</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q09" data-title="Bottom-up merging strategy">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=114">M8 L1–5 p.114–115</a></div>
+      <p>Which of the following is a characteristic of the bottom-up merging strategy?</p>
+      <ol class="opts">
+        <li>Starts by splitting a large cluster</li>
+        <li>Initially considers individual data points</li>
+        <li>Forms clusters by decomposition</li>
+        <li>Uses a predefined number of clusters</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>Bottom-up (agglomerative) begins with every point as its own cluster and merges upward, as in a dendrogram. A and C describe top-down (divisive) splitting. D describes a partitioning method like k-means; it is not what defines bottom-up. <a class="xref" href="ch11.html#cluster-analysis">Cluster analysis</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q10" data-title="Entropy of the best temperature split">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=119">M8 L1–5 p.119–121</a></div>
+      <p>Temperature (class = play):</p>
+      <pre>temp   64  65  68  69  70  71  72  75  80  81  83  85
+play   y   n   y   y   y   n   n,y y,y n   y   y   n</pre>
+      <p>Compute the expected information (in bits, to 3 decimals) of a binary split at 84. Is 84 better or worse than a split at 71.5?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 0.827 bits; better than 71.5 (0.939)</p>
+        <p>14 rows, 9 yes and 5 no; Entropy(D) = H(9/14, 5/14) = 0.940.</p>
+        <ul>
+          <li>Split at 84: left 64–83 = 13 rows (9 y, 4 n), H = −(9/13)log₂(9/13) − (4/13)log₂(4/13) = 0.367 + 0.523 = 0.890. Right {85} = 1 row, pure, H = 0. Info = 13/14 × 0.890 = <strong>0.827</strong>. Gain = 0.940 − 0.827 = 0.113.</li>
+          <li>Split at 71.5: left {64, 65, 68, 69, 70, 71} = 4 y, 2 n, H = 0.918; right 8 rows = 5 y, 3 n, H = 0.954. Info = 6/14 × 0.918 + 8/14 × 0.954 = 0.939.</li>
+        </ul>
+        <p>Lower information = purer sides, so 84 wins. In fact it is the best first cut, and recursion continues inside 64–83 (next cut 80.5, Info 0.800). <a class="xref" href="ch11.html#entropy-split">Entropy split</a></p>
+      </details>
+    </div>
+
+    <!-- ===================== normalization ===================== -->
+    <div class="q" id="ch11-q11" data-title="Min-max: Income 45,000 to [0,1] and [0,100]">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/44%20-%20Module%208%20Lecture%206-7%20-%20Data%20Normalization.pdf#page=8">M8 L6–7 p.8–14</a></div>
+      <p>Income values: 30,000, 45,000, 60,000, 80,000, 100,000. Using min-max normalization, transform 45,000 to (a) [0, 1] and (b) [0, 100]. Give 4 significant figures.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 0.2143 &nbsp; (b) 21.43</p>
+        <p>(a) (45,000 − 30,000)/(100,000 − 30,000) = 15,000/70,000 = 0.2143.</p>
+        <p>(b) 0.2143 × (100 − 0) + 0 = 21.43. <a class="xref" href="ch11.html#min-max">Min-max</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q12" data-title="z-score of Income 45,000">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/44%20-%20Module%208%20Lecture%206-7%20-%20Data%20Normalization.pdf#page=19">M8 L6–7 p.19</a></div>
+      <p>Same Income column (30,000, 45,000, 60,000, 80,000, 100,000). Find the z-score of 45,000 (population standard deviation), to 3 decimals.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: −0.725</p>
+        <ul>
+          <li>Mean = 315,000/5 = 63,000.</li>
+          <li>Deviations −33,000, −18,000, −3,000, 17,000, 37,000; squares 1.089, 0.324, 0.009, 0.289, 1.369 (× 10⁹), sum 3.08 × 10⁹.</li>
+          <li>σ = √(3.08 × 10⁹ / 5) = √(6.16 × 10⁸) = 24,819.3.</li>
+          <li>z = (45,000 − 63,000)/24,819.3 = −0.725.</li>
+        </ul>
+        <p>If the question asked for the sample SD: s = √(3.08 × 10⁹ / 4) = 27,748.9, z = −0.649. <a class="xref" href="ch11.html#z-score">z-score</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q13" data-title="Decimal scaling: the exact power of 10">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/44%20-%20Module%208%20Lecture%206-7%20-%20Data%20Normalization.pdf#page=23">M8 L6–7 p.23–25</a></div>
+      <p>Normalize the Income column (30,000 … 100,000) by decimal scaling. What does 45,000 become? Also give the normalized values of Age 45 (Age max 45) and Credit score 850 (max 850).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 45,000 → 0.045; Age 45 → 0.45; Credit 850 → 0.85</p>
+        <p>j is the smallest integer with max|v′| &lt; 1.</p>
+        <ul>
+          <li>Income: max 100,000. j = 5 gives exactly 1.0, which is not &lt; 1, so j = 6. 45,000/10⁶ = 0.045 (column: 0.03, 0.045, 0.06, 0.08, 0.1).</li>
+          <li>Age: max 45 → j = 2 → 0.45. Credit: max 850 → j = 3 → 0.85.</li>
+        </ul>
+        <p>Shortcut: j = number of digits before the decimal point of max|v| (100,000 has 6). <a class="xref" href="ch11.html#decimal-scaling">Decimal scaling</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q14" data-title="Out-of-bounds: test income 120,000">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/44%20-%20Module%208%20Lecture%206-7%20-%20Data%20Normalization.pdf#page=26">M8 L6–7 p.26–29</a></div>
+      <p>Min-max parameters were fitted on training incomes with min 30,000 and max 100,000, target range [0, 1]. A new test record has income 120,000. What is its normalized value, and what is the issue?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 1.2857 (out of bounds)</p>
+        <p>Use the <em>training</em> min and max: (120,000 − 30,000)/(100,000 − 30,000) = 90,000/70,000 = 1.2857 &gt; 1. A test value outside the training range falls outside the target range: the out-of-bounds error. You do not refit on the test data; the same transformation must be applied to train and test. <a class="xref" href="ch11.html#out-of-bounds">Train/test discipline</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q15" data-title="Purpose of z-score normalization">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/44%20-%20Module%208%20Lecture%206-7%20-%20Data%20Normalization.pdf#page=20">M8 L6–7 p.20–21</a></div>
+      <p>What is the purpose of z-score normalization?</p>
+      <ol class="opts">
+        <li>To rescale data within a fixed range</li>
+        <li>To standardize the data so it has a mean of 0 and standard deviation of 1</li>
+        <li>To normalize data by shifting decimal points</li>
+        <li>None of the above</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>The options map one-to-one onto the three methods: A is min-max, B is z-score, C is decimal scaling. z-score output is unbounded, so A is wrong for it. <a class="xref" href="ch11.html#normalization">Method table</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q16" data-title="Han midterm: mean, variance, min-max [1,10], z(100)">
+      <div class="meta"><span class="t">Short</span><span>Textbook (Han CS412)</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/44%20-%20Module%208%20Lecture%206-7%20-%20Data%20Normalization.pdf#page=30">M8 L6–7 p.30</a></div>
+      <p>For the data 100, 400, 1000, 500, 2000: (i) calculate the mean and the (population) variance; (ii) normalize the data by min-max normalization with min = 1 and max = 10; (iii) in z-score normalization (population standard deviation), what value does the first number, 100, become?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: mean 800, variance 444,000; 1, 2.4211, 5.2632, 2.8947, 10; z(100) ≈ −1.05</p>
+        <p>(i) Mean = 4000/5 = 800. Deviations −700, −400, 200, −300, 1200; squares 490,000 + 160,000 + 40,000 + 90,000 + 1,440,000 = 2,220,000. Variance (÷ n) = <strong>444,000</strong>, σ = 666.33. (Sample variance ÷ 4 = 555,000, s = 744.98.)</p>
+        <p>(ii) v′ = (v − 100)/(2000 − 100) × (10 − 1) + 1 = 9(v − 100)/1900 + 1.</p>
+        <table>
+          <tr><th>v</th><td>100</td><td>400</td><td>1000</td><td>500</td><td>2000</td></tr>
+          <tr><th>v′</th><td>1</td><td>2.4211</td><td>5.2632</td><td>2.8947</td><td>10</td></tr>
+        </table>
+        <p>(iii) z = (100 − 800)/666.33 = <strong>−1.05</strong> (with the sample SD: −700/744.98 = −0.94).</p>
+        <p><a class="xref" href="ch11.html#min-max">Min-max</a> · <a class="xref" href="ch11.html#z-score">z-score</a></p>
+      </details>
+    </div>
+
+    <!-- ===================== sampling ===================== -->
+    <div class="q" id="ch11-q17" data-title="SRSWOR: P(a sample) as N grows">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/45%20-%20Module%208%20Lecture%208%20-%20Sampling.pdf#page=19">M8 L8 p.19–20</a></div>
+      <p>A sample is drawn by SRSWOR. If the population size N increases while the sample size n stays the same, what happens to the probability of selecting a specific sample?</p>
+      <ol class="opts">
+        <li>It increases.</li>
+        <li>It decreases.</li>
+        <li>It remains the same.</li>
+        <li>It becomes zero.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>P = 1/C(N, n), and C(N+1, n) = C(N, n) · (N+1)/(N+1−n) &gt; C(N, n). So P strictly decreases. It stays positive for any finite N, so D is wrong. <a class="xref" href="ch11.html#srs">SRS formulas</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q18" data-title="Most possible SRSWOR samples">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/45%20-%20Module%208%20Lecture%208%20-%20Sampling.pdf#page=21">M8 L8 p.21–22</a></div>
+      <p>Which scenario gives the largest number of possible samples under SRSWOR?</p>
+      <ol class="opts">
+        <li>N = 10, n = 2</li>
+        <li>N = 50, n = 25</li>
+        <li>N = 100, n = 50</li>
+        <li>N = 100, n = 1</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>The count is C(N, n): A = 45; B = C(50, 25) ≈ 1.26 × 10¹⁴; C = C(100, 50) ≈ 1.01 × 10²⁹; D = 100. For fixed N, C(N, n) peaks at n = N/2, and C(N, N/2) grows roughly like 2ᴺ, so here C, which has both the biggest N and n = N/2, wins. Note D: a big N with a tiny n gives few samples. <a class="xref" href="ch11.html#srs">SRS shortcut</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q19" data-title="Ten balls, four draws: count and probabilities">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/45%20-%20Module%208%20Lecture%208%20-%20Sampling.pdf#page=5">M8 L8 p.5–24</a></div>
+      <p>A sample of n = 4 is drawn from N = 10 numbered balls. (a) How many possible samples are there under SRSWOR (samples as unordered sets), and under SRSWR (samples as ordered sequences of draws)? (b) What is the probability that ball 5 is in the sample under each scheme?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 210 and 10,000 &nbsp; (b) 0.4 and 0.3439</p>
+        <p>(a) SRSWOR: C(10, 4) = 210, each with probability 1/210. SRSWR: 10⁴ = 10,000 ordered draw sequences, each with probability 1/10⁴.</p>
+        <p>(b) SRSWOR: by symmetry each ball is in the sample with probability n/N = 4/10 = 0.4 (check: C(9, 3)/C(10, 4) = 84/210). SRSWR: P(ball 5 never drawn in 4 independent draws) = (9/10)⁴ = 0.6561, so P(at least once) = 1 − 0.6561 = 0.3439. It is lower than 0.4 because SRSWR can "waste" draws on repeats. <a class="xref" href="ch11.html#srs">SRS table</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q20" data-title="Cluster vs stratified: true statements">
+      <div class="meta"><span class="t">MSQ</span><span>UC Berkeley Data 100</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/45%20-%20Module%208%20Lecture%208%20-%20Sampling.pdf#page=35">M8 L8 p.35–38</a></div>
+      <p>Which statements are correct?</p>
+      <ol class="opts">
+        <li>In cluster sampling, each cluster has an equal chance of being chosen.</li>
+        <li>In stratified sampling, each element of the population is assigned to exactly one stratum.</li>
+        <li>In cluster sampling, every cluster contributes at least one element to the sample.</li>
+        <li>Stratified sampling guarantees that every subgroup is represented in the sample.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, D</p>
+        <ul>
+          <li>A ✓. Clusters are chosen by simple random sampling of clusters.</li>
+          <li>B ✓. Strata partition the population: disjoint and exhaustive.</li>
+          <li>C ✗. That is stratified. Cluster sampling takes <em>some</em> clusters, and the rest contribute nothing.</li>
+          <li>D ✓. A random sample is drawn from every stratum.</li>
+        </ul>
+        <p><a class="xref" href="ch11.html#cluster-stratified">Cluster and stratified</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q21" data-title="Name the sampling scheme (dorms, BART, checkpoints, organizations)">
+      <div class="meta"><span class="t">Short</span><span>UC Berkeley Data 100</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/45%20-%20Module%208%20Lecture%208%20-%20Sampling.pdf#page=39">M8 L8 p.39–42</a></div>
+      <p>For each, choose simple random, stratified or cluster sampling.</p>
+      <ol>
+        <li>To study sleeping habits of students in campus dorms across the US, we randomly sample a subset of dorms, then take a simple random sample of students within each selected dorm.</li>
+        <li>Which procedure would ensure good coverage of both male and female students within each dorm?</li>
+        <li>BART randomly selects 5 trains one day and surveys all customers on those trains.</li>
+        <li>Police set up checkpoints at randomly selected road locations and inspect every driver at those locations.</li>
+        <li>A professor surveys 3 students at random from each student organization.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: cluster, stratified, cluster, cluster, stratified</p>
+        <ol>
+          <li><strong>Cluster</strong>. Dorms are the clusters and only some are chosen. Sampling inside them makes it two-stage, but it is still cluster sampling.</li>
+          <li><strong>Stratified</strong>, by sex within each dorm: "ensure coverage of every subgroup" is what stratification is for.</li>
+          <li><strong>Cluster</strong>. Trains are clusters: a few at random, everyone on them.</li>
+          <li><strong>Cluster</strong>. Locations are clusters: a few at random, everyone there.</li>
+          <li><strong>Stratified</strong>. Every organization is a stratum and appears, with a random 3 from each.</li>
+        </ol>
+        <p>Test: some groups, all of them → cluster; all groups, some of each → stratified. <a class="xref" href="ch11.html#identify-scheme">Naming the scheme</a></p>
+      </details>
+    </div>
+
+    <!-- ===================== compression ===================== -->
+    <div class="q" id="ch11-q22" data-title="Lossless vs lossy; PCA">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/46%20-%20Module%208%20Lecture%209-14%20-%20Data%20Warehousing.pdf#page=12">M8 L9–14 p.12–17</a></div>
+      <p>Which statements are correct?</p>
+      <ol class="opts">
+        <li>A compression method is lossless only if the original data can be reconstructed exactly from the compressed data.</li>
+        <li>Representing 50-attribute records by their first 5 principal components is lossy compression.</li>
+        <li>Lossy compression is never useful, because information is lost.</li>
+        <li>Replacing every value by its equal-width bin mean is a lossless transformation.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B</p>
+        <ul>
+          <li>A ✓. That is the definition.</li>
+          <li>B ✓. From 5 components you can only rebuild an approximation of the 50 attributes.</li>
+          <li>C ✗. Lossy methods drop insignificant detail in exchange for a much better compression ratio.</li>
+          <li>D ✗. Many values map to one mean, so the originals cannot be recovered.</li>
+        </ul>
+        <p><a class="xref" href="ch11.html#compression">Compression</a></p>
+      </details>
+    </div>
+    </section>
+
+    <section id="extra">
+    <h2 id="extra-set">Extra practice</h2>
+
+    <div class="q extra" id="ch11-q23" data-title="12 prices: equidepth vs equi-width">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=82">M8 L1–5 p.82–84</a></div>
+      <p>Sorted sales prices: 5, 10, 11, 13, 15, 35, 50, 55, 72, 92, 204, 215. Partition into 3 bins by (1) equal-frequency (equidepth) and (2) equal-width partitioning.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (1) [5,10,11,13], [15,35,50,55], [72,92,204,215] &nbsp; (2) [5 … 72], [92], [204, 215]</p>
+        <p>(1) 12/3 = 4 per bin. (2) w = (215 − 5)/3 = 70 → [5, 75), [75, 145), [145, 215]: bin 1 holds 5, 10, 11, 13, 15, 35, 50, 55, 72 (9 values), bin 2 holds 92, bin 3 holds 204, 215. The two large values stretch the range, which is why equal-width is outlier-sensitive. <a class="xref" href="ch11.html#binning">Binning picture</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q24" data-title="Equal-width vs equal-frequency (definitions)">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=88">M8 L1–5 p.88–89</a></div>
+      <p>Which is true about the difference between equal-width and equal-frequency binning?</p>
+      <ol class="opts">
+        <li>Equal-width ensures each bin has the same number of data points, while equal-frequency divides the range equally.</li>
+        <li>Equal-frequency divides the data into bins with the same number of data points, while equal-width divides the range equally.</li>
+        <li>Both ensure each bin has the same range of values.</li>
+        <li>Equal-width guarantees bins with the same number of data points, whereas equal-frequency divides the data evenly by range.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>A and D are the same statement with the definitions swapped. C fails because equal-frequency bins can have very different widths (5–13 vs 72–215 in the previous question). <a class="xref" href="ch11.html#binning">Binning</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q25" data-title="Smoothing by bin means and medians">
+      <div class="meta"><span class="t">Short</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=74">M8 L1–5 p.74–78</a></div>
+      <p>Sorted prices {4, 8, 15, 21, 21, 24, 25, 28, 34}, equal-frequency with 3 bins. Give the smoothed data by bin means and by bin medians. How many distinct values remain in each case, and with bin boundaries?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: means 9,9,9,22,22,22,29,29,29; medians 8,8,8,21,21,21,28,28,28; 3, 3 and 6 distinct values</p>
+        <p>Bins {4, 8, 15}, {21, 21, 24}, {25, 28, 34}. Means 27/3 = 9, 66/3 = 22, 87/3 = 29. Medians are the middle values 8, 21, 28. Means and medians leave one value per bin (3). Boundaries give 4, 4, 15, 21, 21, 24, 25, 25, 34, with up to two per bin (6). <a class="xref" href="ch11.html#binning">Smoothing table</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q26" data-title="Why normalize? (two quick MCQs)">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/44%20-%20Module%208%20Lecture%206-7%20-%20Data%20Normalization.pdf#page=15">M8 L6–7 p.15–17</a></div>
+      <p>(a) What is the main purpose of normalization in machine-learning algorithms? A. To reduce the dimensionality of the dataset. B. To make sure all features contribute equally. C. To remove noise from the data. D. None of the above.</p>
+      <p>(b) What might happen if you don't normalize your data before using distance-based algorithms like KNN? A. Some features might dominate others. B. The algorithm might run faster. C. All features will have the same weight. D. The model will be more accurate.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) B &nbsp; (b) A</p>
+        <p>(a) A is dimensionality reduction (PCA), C is smoothing (binning). Only B is the point of rescaling. (b) Unnormalized, the large-range feature (income) dominates the Euclidean distance. Speed hardly changes (B), weights become unequal rather than equal (C), and accuracy usually suffers (D). <a class="xref" href="ch11.html#normalization">Why normalize</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q27" data-title="Decimal scaling with negative values">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/44%20-%20Module%208%20Lecture%206-7%20-%20Data%20Normalization.pdf#page=23">M8 L6–7 p.23</a></div>
+      <p>An attribute takes the values −1250, 340, 870, −95. Normalize by decimal scaling. What does 870 become?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 0.087</p>
+        <p>j depends on the maximum <em>absolute</em> value, 1250 (not the maximum, 870). j = 3 gives 1.25, not &lt; 1; j = 4 gives 0.125. So j = 4: −0.125, 0.034, 0.087, −0.0095. Taking 870 as the max would give j = 3 and leave −1.25 outside (−1, 1). <a class="xref" href="ch11.html#decimal-scaling">Decimal scaling</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q28" data-title="ChiMerge: which pair merges first?">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=130">M8 L1–5 p.130–133</a></div>
+      <p>Three adjacent intervals have these class counts: I₁ = (yes 4, no 1), I₂ = (yes 1, no 4), I₃ = (yes 1, no 4). (a) Compute χ² for the pairs (I₁, I₂) and (I₂, I₃). Which pair does ChiMerge merge first? (b) After that merge, with threshold 2.706 (df = 1, 90%), is the remaining adjacent pair merged?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 3.6 and 0; merge I₂ with I₃ &nbsp; (b) χ² = 5.0 &gt; 2.706, so no: stop with 2 intervals</p>
+        <p>(a) (I₁, I₂): table [[4, 1], [1, 4]], N = 10, row totals 5 and 5, column totals 5 and 5. Every expected count = 5 × 5/10 = 2.5. χ² = 4 × (1.5²/2.5) = 3.6. (I₂, I₃): identical rows, so observed = expected and χ² = 0. The lowest χ² merges first: I₂ ∪ I₃ = (yes 2, no 8).</p>
+        <p>(b) (I₁, I₂₃): [[4, 1], [2, 8]], N = 15, rows 5 and 10, columns yes 6 and no 9. Expected: 2, 3, 4, 6. χ² = (4−2)²/2 + (1−3)²/3 + (2−4)²/4 + (8−6)²/6 = 2 + 1.333 + 1 + 0.667 = 5.0. That is above 2.706, so the class distributions differ significantly and the two intervals stay separate. <a class="xref" href="ch11.html#chimerge">ChiMerge</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q29" data-title="Histogram bucket counts (52 prices)">
+      <div class="meta"><span class="t">NAT</span><span>Textbook (Han Ex. 3.3)</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=107">M8 L1–5 p.107–109</a></div>
+      <p>Prices (sorted): 1, 1, 5, 5, 5, 5, 5, 8, 8, 10, 10, 10, 10, 12, 14, 14, 14, 15, 15, 15, 15, 15, 15, 18, 18, 18, 18, 18, 18, 18, 18, 20, 20, 20, 20, 20, 20, 20, 21, 21, 21, 21, 25, 25, 25, 25, 25, 28, 28, 30, 30, 30. How many values fall in the equal-width buckets $1–10, $11–20 and $21–30? If the crowded bucket is split in half, what are the two new counts?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 13, 25, 14; then 10 ($11–15) and 15 ($16–20)</p>
+        <p>$1–10: 2 + 5 + 2 + 4 = 13. $11–20: 1 (12) + 3 (14) + 6 (15) + 8 (18) + 7 (20) = 25. $21–30: 4 + 5 + 2 + 3 = 14. Total 52 ✓. Splitting $11–20: 12, 14, 15 → 10; 18, 20 → 15. <a class="xref" href="ch11.html#histogram-analysis">Histogram analysis</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q30" data-title="Stratified by age: allocation and why">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/45%20-%20Module%208%20Lecture%208%20-%20Sampling.pdf#page=32">M8 L8 p.32</a></div>
+      <p>14 tuples: 4 youth, 8 middle-aged, 2 senior. (a) A stratified sample of 7 with proportional allocation takes how many from each stratum? (b) If instead an SRSWOR of 7 is drawn from all 14, what is the probability that no senior is included?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 2, 4, 1 &nbsp; (b) 3/13 ≈ 0.231</p>
+        <p>(a) 7/14 = 50% of each stratum: 2, 4, 1 (keeps the 4 : 8 : 2 mix).</p>
+        <p>(b) All 7 must come from the 12 non-seniors: C(12, 7)/C(14, 7) = 792/3432 = 3/13 ≈ 0.231. So almost one time in four, a simple random sample misses the smallest group entirely. Stratifying rules that out. <a class="xref" href="ch11.html#cluster-stratified">Stratified sampling</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q31" data-title="Binning: advantages and disadvantages">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=85">M8 L1–5 p.85</a></div>
+      <p>Which statements about binning are correct?</p>
+      <ol class="opts">
+        <li>Smoothing by bin means reduces the effect of noise.</li>
+        <li>Equal-width binning is robust to outliers.</li>
+        <li>Too few bins can lose a lot of information.</li>
+        <li>Binning can be used to generate concept hierarchies for numeric attributes.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C, D</p>
+        <p>B ✗: one extreme value stretches the range and crams most values into one bin (9/1/2 in <a class="xref" href="#ch11-q23">the 12-price question</a>). A, C and D are the listed pros and cons. <a class="xref" href="ch11.html#binning">Binning pros and cons</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q32" data-title="Sequence vs time-series data">
+      <div class="meta"><span class="t">MCQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=52">M8 L1–5 p.52–57</a></div>
+      <p>Which statement is correct?</p>
+      <ol class="opts">
+        <li>Sequence data always carries time stamps.</li>
+        <li>Time-series data has explicit time stamps, usually at regular intervals, and nearby points tend to be similar.</li>
+        <li>A DNA sequence is an example of time-series data.</li>
+        <li>Spatial data is ordered by time.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>Sequence data has an order but not necessarily time stamps (A ✗), and DNA is the standard example of it (C ✗). Spatial data is ordered by location (D ✗). B describes time series, including autocorrelation. <a class="xref" href="ch11.html#dataset-types">Kinds of data sets</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q33" data-title="Scale vs discrete/continuous">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=30">M8 L1–5 p.30–32</a></div>
+      <p>Which statements are correct?</p>
+      <ol class="opts">
+        <li>Eye colour is a discrete attribute.</li>
+        <li>Number of children in a family is a ratio attribute that is discrete.</li>
+        <li>Temperature in °C is a ratio attribute, because it is continuous.</li>
+        <li>Zip code is discrete, so it is a numeric (interval or ratio) attribute.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B</p>
+        <p>The scale (nominal / ordinal / interval / ratio) and discrete vs continuous are two separate questions. Answer each on its own.</p>
+        <ul>
+          <li>A ✓. Discrete means a finite or countably infinite set of values, numbers or not. Eye colour is nominal and has finitely many values, so it is discrete.</li>
+          <li>B ✓. A count has a true zero (0 children), so it is ratio, and it only takes whole values, so it is discrete.</li>
+          <li>C ✗. Continuity says nothing about the scale. °C has no true zero, so it is interval (and continuous).</li>
+          <li>D ✗. Discrete does not imply numeric. A zip code only supports = and ≠, so it is nominal, which is also discrete.</li>
+        </ul>
+        <p><a class="xref" href="ch11.html#attribute-types">Attribute types</a></p>
+      </details>
+    </div>
+    </section>
+
+    <div class="pager">
+      <a href="ch11.html"><small>← Back to chapter</small>Data &amp; data transformation</a>
+      <a href="ch12.html"><small>Next chapter →</small>Data warehouse modelling</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>

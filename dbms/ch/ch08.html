@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File organization &amp; indexing · DBMS & Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch08" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <span>08 · File organization &amp; indexing</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch08-q.html">Practice →</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 8 · Module 5, Lectures 1–10</span>
+    <h1>File organization <span class="hl">&amp; indexing.</span></h1>
+    <p class="lede">How a relation sits on disk as blocks, what each file organization costs per operation, and how primary, clustering, secondary and multilevel indexes cut the number of blocks read. Nearly every GATE question here is arithmetic on three numbers (records per block, entries per index block, number of levels) plus one classification: which index is this?</p>
+
+
+    <!-- ===================================================== -->
+    <h2 id="blocks">Records live in blocks</h2>
+    <p>One relation is stored as one <strong>file</strong>; each tuple is a <strong>record</strong>; each attribute value is a <strong>field</strong>. A file is cut into fixed-size <strong>blocks</strong> (also called pages; nothing to do with OS paging). The block is the unit of both storage allocation and transfer: to touch one record the DBMS reads its whole block into memory, and writes the whole block back if it changed. A block may hold several records, and normally no record is larger than a block. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/32%20-%20Module%205%20Lecture%201A%20-%20File%20Organization.pdf#page=24">M5 L1A p.24</a></p>
+    <p>So every cost in this chapter is a count of <strong>block accesses</strong>. Work done on a block already in memory (scanning it, binary-searching it) is treated as free. If a question gives a block transfer time D, time = block accesses × D.</p>
+    <p><strong>Addresses.</strong> A block's address is the address of its first byte. A record's address (record id, RID) is <em>block address + offset of the record inside the block</em>, so a record pointer is at least as large as a block pointer (in the running example: 6 B block pointer, 7 B record pointer). Fetching a record given its RID costs exactly <strong>one</strong> block access: the block id says which block to read, the offset is used in memory. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/32%20-%20Module%205%20Lecture%201A%20-%20File%20Organization.pdf#page=42">M5 L1A p.42</a> <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=160">M5 L7–8 p.160</a></p>
+    <p style="font-size:.88rem;color:var(--muted)">The database is on disk rather than in RAM because of capacity, cost per GB and volatility. Disk geometry (tracks, sectors, seek and rotational delay), disk scheduling and free-space management (bitmaps, free lists) are operating-systems topics outside the GATE DA syllabus.</p>
+
+    <h3 id="record-format">Fixed and variable-length records</h3>
+    <ul>
+      <li><strong>Fixed-length record:</strong> every field has a fixed size (<code>CHAR(n)</code>, <code>INT</code>, <code>DATE</code>), so every record has the same size. <strong>Variable-length record:</strong> at least one field is variable, e.g. <code>VARCHAR(n)</code> (at most n bytes). <code>star(ID INT 4, Name CHAR(30), Address CHAR(255), Gender CHAR(1), DOB DATE 10)</code> is fixed at 300 B; make Name and Address <code>VARCHAR</code> and it becomes variable, at most 300 B. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/32%20-%20Module%205%20Lecture%201A%20-%20File%20Organization.pdf#page=37">M5 L1A p.37</a></li>
+      <li><strong>Finding a field, fixed length:</strong> field lengths come from the catalog, so field <em>i</em> starts at R + L₁ + … + L<sub>i−1</sub> (R = record address). The C record <code>{name[30]; ssn[9]; int salary; int job_code; department[20]}</code> is fixed, 67 B, with fields at R, R+30, R+39, R+43, R+47. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/32%20-%20Module%205%20Lecture%201A%20-%20File%20Organization.pdf#page=56">M5 L1A p.56</a></li>
+      <li><strong>Finding a field, variable length:</strong> the record starts with a header holding an array of offsets, one to the start of each field plus one to the end of the record (so the last field's length is known). Fixed fields are usually placed first and variable ones last.</li>
+      <li><strong>NULL:</strong> put a null offset in the header slot and store no bytes for the field. A NULL costs its header slot, nothing more. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/32%20-%20Module%205%20Lecture%201A%20-%20File%20Organization.pdf#page=63">M5 L1A p.63</a></li>
+      <li>Block headers (links to neighbour blocks, timestamps, record offsets) and record headers exist, but <strong>ignore all header bytes unless the question gives them</strong>.</li>
+    </ul>
+
+    <!-- ===================================================== -->
+    <h2 id="running-example">The file we carry through the chapter</h2>
+    <div class="box blue">
+      <span class="tag">Running example · Elmasri Ex. 17.18</span>
+      <p>Block size <strong>B = 512 B</strong>, block pointer <strong>P = 6 B</strong>, record pointer <strong>P<sub>R</sub> = 7 B</strong>. File of <strong>r = 30,000</strong> EMPLOYEE records, fixed length, with fields Name 30, <u>Ssn</u> 9 (a key), Department_code 9 (a non-key: 1,000 distinct values, 30 employees each), Address 40, Phone 10, Birth_date 8, Sex 1, Job_code 4, Salary 4, plus a 1-byte deletion marker.</p>
+      <p>Record size <strong>R = 30+9+9+40+10+8+1+4+4+1 = 116 B</strong>. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=45">M5 L9–10 p.45</a></p>
+      <p style="margin-bottom:0">Each section below asks a new question of this same file. The <a class="xref" href="#summary">summary</a> collects all the answers in one table.</p>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="blocking">Blocking factor and number of blocks</h2>
+    <p>The <strong>blocking factor</strong> bfr is the number of records per block. Everything depends on whether a record may cross a block boundary. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/32%20-%20Module%205%20Lecture%201A%20-%20File%20Organization.pdf#page=67">M5 L1A p.67</a></p>
+    <div class="grid2">
+      <div class="box">
+        <span class="tag">Unspanned (default)</span>
+        <p>A record must sit wholly inside one block.</p>
+        <p><strong>bfr = ⌊B/R⌋</strong> (needs B ≥ R)<br>wasted per block = B − bfr·R<br>with a K-byte block header: ⌊(B−K)/R⌋</p>
+      </div>
+      <div class="box">
+        <span class="tag">Spanned</span>
+        <p>A record may continue in another block; a pointer at the end of the block says where the rest is.</p>
+        <p><strong>bfr = B/R</strong> (no floor)<br>no waste per block (ignoring that pointer)<br>compulsory when R &gt; B</p>
+      </div>
+    </div>
+    <p>In both cases the number of blocks for r records is <strong>b = ⌈r / bfr⌉</strong>; only bfr differs. Spanned therefore reduces to b = ⌈r·R / B⌉.</p>
+    <figure>
+      <svg viewBox="0 0 820 170" xmlns="http://www.w3.org/2000/svg" font-family="Space Mono, monospace" font-size="13">
+        <defs><pattern id="hatch8" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#fff"/><line x1="0" y1="0" x2="0" y2="8" stroke="#141414" stroke-width="2"/></pattern></defs>
+        <text x="20" y="22" font-family="Poppins, sans-serif" font-weight="700">Unspanned</text>
+        <rect x="20" y="32" width="120" height="40" fill="#86D3FA" stroke="#141414" stroke-width="2"/><text x="80" y="57" text-anchor="middle">r1 · 40</text>
+        <rect x="140" y="32" width="120" height="40" fill="#86D3FA" stroke="#141414" stroke-width="2"/><text x="200" y="57" text-anchor="middle">r2 · 40</text>
+        <rect x="260" y="32" width="60" height="40" fill="url(#hatch8)" stroke="#141414" stroke-width="2"/>
+        <rect x="340" y="32" width="120" height="40" fill="#86D3FA" stroke="#141414" stroke-width="2"/><text x="400" y="57" text-anchor="middle">r3 · 40</text>
+        <rect x="460" y="32" width="120" height="40" fill="#86D3FA" stroke="#141414" stroke-width="2"/><text x="520" y="57" text-anchor="middle">r4 · 40</text>
+        <rect x="580" y="32" width="60" height="40" fill="url(#hatch8)" stroke="#141414" stroke-width="2"/>
+        <text x="660" y="50">bfr = ⌊100/40⌋ = 2</text><text x="660" y="68">20 B wasted / block</text>
+        <text x="20" y="104" font-family="Poppins, sans-serif" font-weight="700">Spanned</text>
+        <rect x="20" y="114" width="120" height="40" fill="#C3F07A" stroke="#141414" stroke-width="2"/><text x="80" y="139" text-anchor="middle">r1 · 40</text>
+        <rect x="140" y="114" width="120" height="40" fill="#C3F07A" stroke="#141414" stroke-width="2"/><text x="200" y="139" text-anchor="middle">r2 · 40</text>
+        <rect x="260" y="114" width="60" height="40" fill="#FBE04B" stroke="#141414" stroke-width="2"/><text x="290" y="139" text-anchor="middle">r3a</text>
+        <rect x="340" y="114" width="60" height="40" fill="#FBE04B" stroke="#141414" stroke-width="2"/><text x="370" y="139" text-anchor="middle">r3b</text>
+        <rect x="400" y="114" width="120" height="40" fill="#C3F07A" stroke="#141414" stroke-width="2"/><text x="460" y="139" text-anchor="middle">r4 · 40</text>
+        <rect x="520" y="114" width="120" height="40" fill="#C3F07A" stroke="#141414" stroke-width="2"/><text x="580" y="139" text-anchor="middle">r5 · 40</text>
+        <path d="M320 134 L338 134" stroke="#141414" stroke-width="2"/>
+        <text x="660" y="132">bfr = 100/40 = 2.5</text><text x="660" y="150">no waste</text>
+        <rect x="20" y="32" width="300" height="40" fill="none" stroke="#141414" stroke-width="3"/><rect x="340" y="32" width="300" height="40" fill="none" stroke="#141414" stroke-width="3"/>
+        <rect x="20" y="114" width="300" height="40" fill="none" stroke="#141414" stroke-width="3"/><rect x="340" y="114" width="300" height="40" fill="none" stroke="#141414" stroke-width="3"/>
+      </svg>
+      <figcaption>Block of 100 B, records of 40 B. Unspanned wastes the 20 B tail of every block; spanned splits r3 across two blocks. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/32%20-%20Module%205%20Lecture%201A%20-%20File%20Organization.pdf#page=66">M5 L1A p.66</a></figcaption>
+    </figure>
+    <div class="box pink">
+      <span class="tag">Trap · total bytes ÷ block size</span>
+      <p>9,999 fixed records of 240 B, B = 1,024 B, unspanned. bfr = ⌊1024/240⌋ = 4 (64 B wasted per block), so b = ⌈9999/4⌉ = <strong>2,500</strong>. The tempting ⌈9999 × 240 / 1024⌉ = ⌈2343.5⌉ = 2,344 treats the file as one byte stream flowing across block boundaries. That is the <em>spanned</em> answer; for unspanned it ignores the waste in every block. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/32%20-%20Module%205%20Lecture%201A%20-%20File%20Organization.pdf#page=89">M5 L1A p.89</a></p>
+    </div>
+    <div class="box green">
+      <span class="tag">Reading the question</span>
+      <p>Unless told otherwise: <strong>unspanned, fixed-length records, no header bytes</strong>. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/32%20-%20Module%205%20Lecture%201A%20-%20File%20Organization.pdf#page=86">M5 L1A p.86</a> Floor for "how many fit in a block", ceiling for "how many blocks are needed". "Blocking factor", "records per block" and "maximum records in one block" all mean bfr.</p>
+    </div>
+    <p><strong>Variable-length records.</strong> Records differ in size, so bfr is the <em>average</em> number of records per block and b = ⌈r / bfr⌉ still holds: 2,750 records with average bfr 4.5 need ⌈611.1⌉ = 612 blocks. Given an average record size R, spanned, with a K-byte header per block: b = ⌈r·R / (B − K)⌉, the same as treating every record as size R. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/32%20-%20Module%205%20Lecture%201A%20-%20File%20Organization.pdf#page=97">M5 L1A p.97</a></p>
+    <div class="box blue">
+      <span class="tag">Running example</span>
+      <p style="margin-bottom:0">bfr = ⌊512/116⌋ = <strong>4</strong> (4 × 116 = 464 B used, 48 B wasted per block), so <strong>b = ⌈30,000/4⌉ = 7,500 blocks</strong>. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=47">M5 L9–10 p.47</a> Had the file been spanned: ⌈30,000 × 116 / 512⌉ = 6,797 blocks.</p>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="file-orgs">Heap, sorted and hashed files</h2>
+    <p>A relation is a set, so logically the order of tuples doesn't matter. Physically it decides what every operation costs. The course compares three organizations on five operations (insert, equality search, range search, delete, scan), with b = number of blocks in the file. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/33%20-%20Module%205%20Lecture%201B%20-%20File%20Organization%20Types.pdf#page=20">M5 L1B p.20</a></p>
+
+    <h3 id="heap">Heap (unordered, "pile") file</h3>
+    <p>Records go wherever there is room, in practice at the end of the file (the last block's address is kept in the file header).</p>
+    <ul>
+      <li><strong>Insert:</strong> read the last block, add the record, write it back: <strong>2</strong> accesses.</li>
+      <li><strong>Equality search</strong> is a linear scan, block by block. If the condition is on a key and the record exists, you stop at the match: <strong>b/2</strong> on average, b in the worst case. If the field is a non-key (any number may match) or the record is absent, you must read <strong>all b</strong> blocks every time. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/33%20-%20Module%205%20Lecture%201B%20-%20File%20Organization%20Types.pdf#page=39">M5 L1B p.39</a></li>
+      <li><strong>Range search:</strong> matches can be anywhere: b. <strong>Scan:</strong> b, which is the minimum any organization can do.</li>
+      <li><strong>Delete:</strong> search + 1 write. Given the RID: 2 (read the block, write it back).</li>
+    </ul>
+
+    <h3 id="sorted">Sorted (sequential) file</h3>
+    <p>Records are physically ordered on one field, the <strong>ordering field</strong>. It may or may not be a key; if it is, it is the <strong>ordering key field</strong>. Only one field can be the ordering field at a time.</p>
+    <ul>
+      <li><strong>Equality on the ordering field:</strong> binary search over the blocks: <strong>⌈log₂ b⌉</strong> accesses, found or not. (⌈log₂ b⌉ is the standard convention in textbooks and answer keys; the strict worst case ⌊log₂ b⌋ + 1 differs only when b is a power of 2.) <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/33%20-%20Module%205%20Lecture%201B%20-%20File%20Organization%20Types.pdf#page=62">M5 L1B p.62</a></li>
+      <li><strong>Range on the ordering field:</strong> binary search for the first match, then read on through the contiguous matching blocks: ⌈log₂ b⌉ + (number of matching blocks).</li>
+      <li><strong>Any other field:</strong> the sort order is useless, so it is exactly a heap: b/2 or b. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/33%20-%20Module%205%20Lecture%201B%20-%20File%20Organization%20Types.pdf#page=59">M5 L1B p.59</a></li>
+      <li><strong>Insert / delete:</strong> keep the order, like inserting into a sorted array. Find the place (⌈log₂ b⌉), then shift every later record by one slot: on average read and rewrite half the file. Cost = search + b.</li>
+      <li><strong>Scan:</strong> b, and the records come out in sorted order.</li>
+    </ul>
+
+    <h3 id="hashed">Hashed file</h3>
+    <p>A hash function on the <strong>hash field</strong> names the bucket a record goes into, e.g. h(k) = k mod M for M buckets. A bucket is a primary block plus a linked chain of overflow blocks. To look up k, compute h(k) and read that bucket. Two standard assumptions: <strong>no overflow chains</strong> (long chains are hashing's weakness), and blocks are filled only to <strong>80%</strong> when the file is loaded, to leave room for inserts. The same data therefore needs b/0.8 = <strong>1.25 b</strong> blocks. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/33%20-%20Module%205%20Lecture%201B%20-%20File%20Organization%20Types.pdf#page=84">M5 L1B p.84</a></p>
+    <ul>
+      <li><strong>Equality on the hash field:</strong> 1 access, even if several records match (they are in the same bucket) or none does.</li>
+      <li><strong>Insert, delete:</strong> 2 (read the bucket block, write it back).</li>
+      <li><strong>Range:</strong> no help, since neighbouring values hash to unrelated buckets: scan all 1.25 b blocks. <strong>Scan:</strong> 1.25 b.</li>
+    </ul>
+    <p>A <em>hash index</em> applies the same idea to index entries instead of records: ⟨search-key value, pointer⟩ entries hashed into buckets. It is an <strong>unordered</strong> index, which settles two exam facts. It serves equality only, never a range (<a class="xref" href="#index-for-query">which index for which query</a>). And it must be <strong>dense</strong>: with no order there is no block anchor to fall back on, so every search-key value in the file needs its own entry (<a class="xref" href="#dense-sparse">dense and sparse</a>).</p>
+
+    <table>
+      <caption style="caption-side:top;text-align:left;font-family:var(--mono);font-weight:700;font-size:.85rem;padding:0 0 .3rem">Block accesses per operation (× D for time) · Ramakrishnan Fig. 8.1</caption>
+      <tr><th>File</th><th>Scan</th><th>Equality search</th><th>Range search</th><th>Insert</th><th>Delete</th></tr>
+      <tr><td>Heap</td><td class="ok">b</td><td>0.5 b</td><td>b</td><td class="ok">2</td><td>search + 1</td></tr>
+      <tr><td>Sorted</td><td class="ok">b</td><td class="ok">log₂ b</td><td class="ok">log₂ b + #matching blocks</td><td>search + b</td><td>search + b</td></tr>
+      <tr><td>Hashed</td><td>1.25 b</td><td class="ok">1</td><td>1.25 b</td><td class="ok">2</td><td class="ok">search + 1 = 2</td></tr>
+    </table>
+    <p style="font-size:.9rem">Equality and range costs for sorted and hashed files assume the condition is on the ordering or hash field. On any other field they need a linear scan, like a heap: b/2 or b for a sorted file, the same fractions of 1.25 b for a hashed file. Heap equality 0.5 b assumes a key that exists. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/33%20-%20Module%205%20Lecture%201B%20-%20File%20Organization%20Types.pdf#page=101">M5 L1B p.101</a></p>
+    <div class="box yellow">
+      <p style="margin:0"><strong>Heap</strong> → scans and inserts. <strong>Hashed</strong> → equality searches. <strong>Sorted</strong> → range searches. Scan is cheapest for heap and sorted (b), which is GATE CSE 2024's MSQ (<a class="xref" href="ch08-q.html#ch08-q04">practice</a>).</p>
+    </div>
+    <div class="box blue">
+      <span class="tag">Running example · no index</span>
+      <ul style="margin-bottom:0">
+        <li>Heap file, find Ssn = x: 3,750 blocks on average, 7,500 worst. Find all employees of one department: 7,500.</li>
+        <li>File sorted on Ssn, find Ssn = x: ⌈log₂ 7500⌉ = <strong>13</strong> (2¹³ = 8,192). Find by Address: back to 3,750 / 7,500. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=53">M5 L9–10 p.53</a></li>
+        <li>Insert into the sorted file: 13 + 7,500 (read and rewrite the last 3,750 blocks on average).</li>
+        <li>Hashed on Ssn: 1.25 × 7,500 = 9,375 blocks; Ssn = x costs 1.</li>
+      </ul>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="index-idea">What an index is</h2>
+    <p>Think of a textbook. The book is the <strong>data file</strong>. The subject index at the back is a separate, much smaller file, sorted on topic name, whose entries are ⟨topic, page number⟩. The book is <em>not</em> sorted by topic. A database index is the same: a separate file of <strong>index entries ⟨search-key value, pointer⟩</strong>, where the pointer is a block address or a record address. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/35%20-%20Module%205%20Lecture%204-6%20-%20Ordered%20Indexes.pdf#page=26">M5 L4–6 p.26</a></p>
+    <ul>
+      <li><strong>Words.</strong> Index file = index. Data file = main file = <em>indexed</em> file = "the file" (the "-ed" one is the data). The <strong>search key</strong> (= index field) is the attribute or attributes the index is built on. It has nothing to do with keys of the relation: a search key can be a non-key. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/35%20-%20Module%205%20Lecture%204-6%20-%20Ordered%20Indexes.pdf#page=32">M5 L4–6 p.32</a></li>
+      <li><strong>The index is ordered; the data file may or may not be.</strong> An <em>ordered index</em> keeps its entries sorted on the search key (the default in this course), so it can be binary-searched. The data file under it can be a heap or a sorted file. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/35%20-%20Module%205%20Lecture%204-6%20-%20Ordered%20Indexes.pdf#page=51">M5 L4–6 p.51</a></li>
+      <li><strong>Several indexes can coexist,</strong> one per search key. Student(sid, name, marks, state) can carry an index on each of its four attributes at the same time, and composite search keys such as (state, marks) add more: the number of indexes is not capped by the number of attributes.</li>
+      <li><strong>Map of the topic.</strong> Ordered (static) indexes: single-level, then multilevel. This chapter. Tree-based (dynamic) indexes: B-tree, B+ tree. <a class="xref" href="ch09.html#why-dynamic">Chapter 9</a>.</li>
+    </ul>
+
+    <h3 id="dense-sparse">Dense and sparse</h3>
+    <p>A <strong>dense</strong> index has an entry for every record of the data file. A <strong>sparse</strong> (nondense) index has entries for only some records, typically one per data block, holding the key of the block's first record, its <strong>block anchor</strong>. A sparse index only works when the file is sorted on the search key: to find k, take the largest entry ≤ k and read that one block. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/35%20-%20Module%205%20Lecture%204-6%20-%20Ordered%20Indexes.pdf#page=92">M5 L4–6 p.92</a></p>
+    <figure>
+      <svg viewBox="0 0 820 280" xmlns="http://www.w3.org/2000/svg" font-family="Space Mono, monospace" font-size="13">
+        <defs><marker id="ah1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#141414"/></marker></defs>
+        <text x="20" y="20" font-family="Poppins, sans-serif" font-weight="700">Dense: one entry per record</text>
+        <g stroke="#141414" stroke-width="2" fill="#FBE04B">
+          <rect x="20" y="36" width="56" height="22"/><rect x="20" y="58" width="56" height="22"/><rect x="20" y="80" width="56" height="22"/><rect x="20" y="102" width="56" height="22"/>
+          <rect x="20" y="132" width="56" height="22"/><rect x="20" y="154" width="56" height="22"/><rect x="20" y="176" width="56" height="22"/><rect x="20" y="198" width="56" height="22"/>
+        </g>
+        <g text-anchor="middle"><text x="48" y="52">10</text><text x="48" y="74">20</text><text x="48" y="96">30</text><text x="48" y="118">40</text><text x="48" y="148">50</text><text x="48" y="170">60</text><text x="48" y="192">70</text><text x="48" y="214">80</text></g>
+        <g stroke="#141414" stroke-width="2" fill="#86D3FA">
+          <rect x="230" y="36" width="110" height="22"/><rect x="230" y="58" width="110" height="22"/>
+          <rect x="230" y="84" width="110" height="22"/><rect x="230" y="106" width="110" height="22"/>
+          <rect x="230" y="132" width="110" height="22"/><rect x="230" y="154" width="110" height="22"/>
+          <rect x="230" y="180" width="110" height="22"/><rect x="230" y="202" width="110" height="22"/>
+        </g>
+        <g text-anchor="middle"><text x="285" y="52">10 …</text><text x="285" y="74">20 …</text><text x="285" y="100">30 …</text><text x="285" y="122">40 …</text><text x="285" y="148">50 …</text><text x="285" y="170">60 …</text><text x="285" y="196">70 …</text><text x="285" y="218">80 …</text></g>
+        <g stroke="#141414" stroke-width="1.5" marker-end="url(#ah1)">
+          <line x1="76" y1="47" x2="228" y2="47"/><line x1="76" y1="69" x2="228" y2="69"/><line x1="76" y1="91" x2="228" y2="95"/><line x1="76" y1="113" x2="228" y2="117"/>
+          <line x1="76" y1="143" x2="228" y2="143"/><line x1="76" y1="165" x2="228" y2="165"/><line x1="76" y1="187" x2="228" y2="191"/><line x1="76" y1="209" x2="228" y2="213"/>
+        </g>
+        <text x="350" y="62" font-size="11">block 1</text><text x="350" y="110" font-size="11">block 2</text><text x="350" y="158" font-size="11">block 3</text><text x="350" y="206" font-size="11">block 4</text>
+        <text x="440" y="20" font-family="Poppins, sans-serif" font-weight="700">Sparse: one entry per block (its anchor)</text>
+        <g stroke="#141414" stroke-width="2" fill="#FBE04B">
+          <rect x="440" y="36" width="56" height="22"/><rect x="440" y="58" width="56" height="22"/><rect x="440" y="80" width="56" height="22"/><rect x="440" y="102" width="56" height="22"/>
+        </g>
+        <g text-anchor="middle"><text x="468" y="52">10</text><text x="468" y="74">30</text><text x="468" y="96">50</text><text x="468" y="118">70</text></g>
+        <g stroke="#141414" stroke-width="2" fill="#86D3FA">
+          <rect x="650" y="36" width="110" height="22"/><rect x="650" y="58" width="110" height="22"/>
+          <rect x="650" y="84" width="110" height="22"/><rect x="650" y="106" width="110" height="22"/>
+          <rect x="650" y="132" width="110" height="22"/><rect x="650" y="154" width="110" height="22"/>
+          <rect x="650" y="180" width="110" height="22"/><rect x="650" y="202" width="110" height="22"/>
+        </g>
+        <g text-anchor="middle"><text x="705" y="52">10 …</text><text x="705" y="74">20 …</text><text x="705" y="100">30 …</text><text x="705" y="122">40 …</text><text x="705" y="148">50 …</text><text x="705" y="170">60 …</text><text x="705" y="196">70 …</text><text x="705" y="218">80 …</text></g>
+        <g stroke="#141414" stroke-width="1.5" marker-end="url(#ah1)">
+          <line x1="496" y1="47" x2="648" y2="47"/><line x1="496" y1="69" x2="648" y2="95"/><line x1="496" y1="91" x2="648" y2="143"/><line x1="496" y1="113" x2="648" y2="191"/>
+        </g>
+        <text x="440" y="250" font-size="12">find 60: largest entry ≤ 60 is 50 → read block 3</text>
+        <text x="440" y="268" font-size="12">find 85: entry 70 → block 4 → not there</text>
+      </svg>
+      <figcaption>The same four data blocks (2 records each, sorted on the key) under a dense and a sparse index. A dense index may point to records or to blocks; the number of block reads is the same, because data is always read a block at a time. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/35%20-%20Module%205%20Lecture%204-6%20-%20Ordered%20Indexes.pdf#page=90">M5 L4–6 p.90</a></figcaption>
+    </figure>
+    <p><strong>Which indexes can be sparse?</strong> Only an <em>ordered</em> index over a file <em>sorted on the same search key</em>, because the block anchors do the rest of the work: primary and clustering indexes, ISAM, and a B+ tree whose leaves hold one ⟨first key, block pointer⟩ entry per data block (<a class="xref" href="ch09.html#bplus">chapter 9</a>). A secondary index (the file is not in its order) and a hash index (its entries are in no order at all) must have an entry for every search-key value: dense in Silberschatz's sense, the one GATE 2026 used. (Elmasri's per-record counting calls a secondary index with indirection nondense, since it has one entry per value: <a class="xref" href="#terminology">same words, different books</a>.)</p>
+
+    <!-- ===================================================== -->
+    <h2 id="three-indexes" data-short="Primary, clustering, secondary">Primary, clustering and secondary indexes</h2>
+    <p>Two questions about the indexed field F decide the type of a single-level index: <em>is the data file physically sorted on F?</em> and <em>is F a key (unique in every record)?</em> <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=18">M5 L9–10 p.18</a></p>
+    <table>
+      <tr><th></th><th>File physically sorted on F</th><th>File not sorted on F</th></tr>
+      <tr><th>F is a key</th><td class="hi"><strong>Primary index</strong><br>sparse, entries = data blocks</td><td><strong>Secondary index on a key</strong><br>dense, entries = records</td></tr>
+      <tr><th>F is a non-key</th><td class="hi"><strong>Clustering index</strong><br>entries = distinct values</td><td><strong>Secondary index on a non-key</strong><br>default: one entry per distinct value + a bucket of pointers</td></tr>
+    </table>
+    <p>A file has only one physical order, so at most one field is the ordering field. That single fact produces most of the rules in <a class="xref" href="#which-index">which indexes a file can have</a>.</p>
+
+    <h3 id="primary">Primary index</h3>
+    <p>If the data file is physically sorted on a <strong>key</strong> field F (its ordering key field), the index on F is the <strong>primary index</strong>. Both conditions are needed. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/35%20-%20Module%205%20Lecture%204-6%20-%20Ordered%20Indexes.pdf#page=58">M5 L4–6 p.58</a></p>
+    <ul>
+      <li><strong>Sparse by default:</strong> one entry per data block, ⟨key of the block anchor, block pointer⟩. So <strong>#entries = b</strong>, and the pointer is a block pointer (a record pointer would make no sense here). A dense primary index (one entry per record) is possible, but it is not what "primary index" means by default. The index order is the file order. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/35%20-%20Module%205%20Lecture%204-6%20-%20Ordered%20Indexes.pdf#page=110">M5 L4–6 p.110</a></li>
+      <li>A heap file can't have one. A file can have <strong>at most one</strong>.</li>
+      <li>The Silberschatz instructor file in ID order has a primary index on ID. The same rows stored in dept_name order have <em>no</em> possible primary index: dept_name is the ordering field but not a key, and ID is a key but not the ordering field. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/35%20-%20Module%205%20Lecture%204-6%20-%20Ordered%20Indexes.pdf#page=75">M5 L4–6 p.75</a></li>
+    </ul>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p style="margin:0">"Primary index" does <strong>not</strong> mean "index on the primary key". An index on the declared primary key of a heap file, or of a file sorted on some other field, is a secondary index. What decides it is the physical order. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/35%20-%20Module%205%20Lecture%204-6%20-%20Ordered%20Indexes.pdf#page=77">M5 L4–6 p.77</a></p>
+    </div>
+
+    <h3 id="clustering">Clustering index</h3>
+    <p>If the data file is physically sorted on a <strong>non-key</strong> field F (the clustering field; the file is a clustered file), the index on F is the <strong>clustering index</strong>. Records with equal F values sit together in a "cluster". <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/35%20-%20Module%205%20Lecture%204-6%20-%20Ordered%20Indexes.pdf#page=148">M5 L4–6 p.148</a></p>
+    <ul>
+      <li>One entry per <strong>distinct value</strong>: ⟨value, pointer to the first block containing that value⟩. <strong>#entries = #distinct values.</strong></li>
+      <li>Lookup: read the pointed block, then keep reading the following blocks while the value continues. In Elmasri's Figure 17.2 (Dept_number blocks [1 1 1 2] [2 3 3 3] [3 3 4 4] …) the entry for 3 points to block 2, and the 3s run on into block 3. Entry 2 points to block 1, where the first 2 is. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=28">M5 L7–8 p.28</a></li>
+      <li><strong>Blocks read for one value</strong> with n matching records and bfr records per block: ⌈n/bfr⌉ if every value starts a new block. Without that guarantee the run can start at the last slot of a block, so the worst case is 1 + ⌈(n − 1)/bfr⌉ (n = 300, bfr = 40: 8 vs 9 blocks; <a class="xref" href="ch08-q.html#ch08-q07">practice</a>). <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=39">M5 L7–8 p.39</a></li>
+      <li>It has fewer entries than records, so in Elmasri's counting it is nondense. It is block-anchored only if every new value starts a new block.</li>
+      <li>Not on a heap file; at most one per file; <strong>never together with a primary index</strong>, because one needs the file sorted on a key and the other on a non-key.</li>
+    </ul>
+
+    <h3 id="secondary">Secondary index</h3>
+    <p>An index on any <strong>non-ordering</strong> field, key or non-key, is a <strong>secondary index</strong>. The file can be a heap or sorted on something else; the index itself is still sorted. A file can have many. The index at the back of a book is a secondary index: sorted on topic, while the book is not. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=65">M5 L7–8 p.65</a></p>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p style="margin:0">"Index on a non-candidate-key is a secondary index": false. It may be a clustering index if the file is sorted on that field. "Index on a key is a primary index": false, for the same reason. Key-ness alone never decides the type; order decides first. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=70">M5 L7–8 p.70</a></p>
+    </div>
+    <p><strong>On a key</strong> (a secondary key): there's no order to anchor on, so the index needs one entry per record. It is <strong>dense, #entries = r</strong>. The pointer may be a record pointer or a block pointer; the block-read count is the same. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=77">M5 L7–8 p.77</a></p>
+    <div class="box green">
+      <span class="tag">Reading the question</span>
+      <p style="margin:0">If a question gives both a record-pointer and a block-pointer size, use the <strong>record pointer for a dense (secondary) first level</strong> and block pointers everywhere else. If it gives only one pointer size, use that. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=85">M5 L7–8 p.85</a></p>
+    </div>
+    <p><strong>On a non-key</strong>, a value repeats in many scattered records. Three implementations (named by what they do, since books number them differently): <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=92">M5 L7–8 p.92</a></p>
+    <ul>
+      <li><strong>One entry per record, value repeated</strong> (⟨700, B2⟩, ⟨700, B3⟩): dense, #entries = r. Not preferred: the repeated values mean the index has no distinct-valued field, so no higher level can be built on it (see <a class="xref" href="#multilevel">multilevel</a>).</li>
+      <li><strong>One entry per distinct value holding all its pointers</strong> (⟨700, B2, B3⟩), like a book index listing several pages: entries have variable length. Not preferred.</li>
+      <li><strong>One fixed-length entry per distinct value, pointing to a bucket block of record pointers</strong>: an extra level of indirection. This is the default. If a value has more pointers than fit in one block, its bucket chains to an overflow block.</li>
+    </ul>
+    <figure>
+      <svg viewBox="0 0 820 300" xmlns="http://www.w3.org/2000/svg" font-family="Space Mono, monospace" font-size="13">
+        <defs><marker id="ah2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#141414"/></marker></defs>
+        <text x="20" y="22" font-family="Poppins, sans-serif" font-weight="700">Index on balance</text>
+        <text x="200" y="22" font-family="Poppins, sans-serif" font-weight="700">Buckets</text>
+        <text x="460" y="22" font-family="Poppins, sans-serif" font-weight="700">Data file (sorted on account_number)</text>
+        <g stroke="#141414" stroke-width="2" fill="#FBE04B">
+          <rect x="20" y="40" width="70" height="34"/><rect x="20" y="74" width="70" height="34"/><rect x="20" y="108" width="70" height="34"/><rect x="20" y="142" width="70" height="34"/><rect x="20" y="176" width="70" height="34"/><rect x="20" y="210" width="70" height="34"/>
+        </g>
+        <g text-anchor="middle"><text x="55" y="62">350</text><text x="55" y="96">400</text><text x="55" y="130">500</text><text x="55" y="164">700</text><text x="55" y="198">750</text><text x="55" y="232">900</text></g>
+        <g stroke="#141414" stroke-width="2" fill="#C9B8FB">
+          <rect x="200" y="44" width="40" height="26"/><rect x="200" y="78" width="40" height="26"/><rect x="200" y="112" width="40" height="26"/><rect x="200" y="146" width="40" height="26"/><rect x="240" y="146" width="40" height="26"/><rect x="200" y="180" width="40" height="26"/><rect x="200" y="214" width="40" height="26"/>
+        </g>
+        <g text-anchor="middle" font-size="12"><text x="220" y="62">B4</text><text x="220" y="96">B1</text><text x="220" y="130">B1</text><text x="220" y="164">B2</text><text x="260" y="164">B3</text><text x="220" y="198">B3</text><text x="220" y="232">B2</text></g>
+        <g stroke="#141414" stroke-width="1.5" marker-end="url(#ah2)">
+          <line x1="90" y1="57" x2="198" y2="57"/><line x1="90" y1="91" x2="198" y2="91"/><line x1="90" y1="125" x2="198" y2="125"/><line x1="90" y1="159" x2="198" y2="159"/><line x1="90" y1="193" x2="198" y2="193"/><line x1="90" y1="227" x2="198" y2="227"/>
+        </g>
+        <g stroke="#141414" stroke-width="2" fill="#86D3FA">
+          <rect x="460" y="40" width="200" height="26"/><rect x="460" y="66" width="200" height="26"/>
+          <rect x="460" y="102" width="200" height="26"/><rect x="460" y="128" width="200" height="26"/>
+          <rect x="460" y="164" width="200" height="26"/><rect x="460" y="190" width="200" height="26"/>
+          <rect x="460" y="226" width="200" height="26"/><rect x="460" y="252" width="200" height="26" fill="#fff"/>
+        </g>
+        <g font-size="12"><text x="470" y="58">A-101 Downtown   500</text><text x="470" y="84">A-102 Perryridge 400</text><text x="470" y="120">A-201 Brighton   900</text><text x="470" y="146">A-215 Mianus     700</text><text x="470" y="182">A-217 Brighton   750</text><text x="470" y="208">A-222 Redwood    700</text><text x="470" y="244">A-305 Round Hill 350</text></g>
+        <g font-family="Poppins, sans-serif" font-weight="700" font-size="13"><text x="670" y="70">B1</text><text x="670" y="132">B2</text><text x="670" y="194">B3</text><text x="670" y="256">B4</text></g>
+        <g stroke="#141414" stroke-width="1.5" marker-end="url(#ah2)" fill="none">
+          <path d="M240 57 C 350 57, 380 250, 458 252"/>
+          <path d="M240 91 C 330 91, 380 66, 458 66"/>
+          <path d="M240 125 C 330 125, 380 72, 458 70"/>
+          <path d="M240 159 C 330 159, 390 130, 458 128"/>
+          <path d="M280 159 C 360 159, 400 190, 458 190"/>
+          <path d="M240 193 C 330 193, 400 196, 458 194"/>
+          <path d="M240 227 C 340 227, 390 136, 458 134"/>
+        </g>
+      </svg>
+      <figcaption>Secondary index on the non-key <code>balance</code> with a level of indirection: one fixed-length entry per distinct value, each pointing to a bucket of pointers (block pointers here; Elmasri's version stores record pointers). 700 is the repeated value. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=58">M5 L7–8 p.58</a></figcaption>
+    </figure>
+    <p>A secondary index has to reach every record, since there is no sort order to fall back on. On a key, that means one entry per record. With indirection on a non-key, the first level has one entry per distinct value (Elmasri's table counts this level as nondense), but the buckets point to every record.</p>
+
+    <h3 id="terminology">Same words, different books</h3>
+    <div class="box purple">
+      <ul style="margin:0">
+        <li><strong>Elmasri–Navathe (this course; GATE CSE 2008):</strong> primary = on the ordering <em>key</em> field; clustering = on the ordering <em>non-key</em> field; secondary = on a non-ordering field. Dense means an entry for every <em>record</em>, so primary and clustering indexes are both sparse. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=154">M5 L7–8 p.154</a></li>
+        <li><strong>Silberschatz (Korth):</strong> a <em>primary</em> index, also called a <em>clustering</em> index, is any index whose search key defines the file's sequential order, key or not; secondary = nonclustering. There can be at most one. Dense means an entry for every <em>search-key value</em>. So the index on dept_name with one entry per department, which Elmasri calls a sparse clustering index, is a <em>dense</em> index in Silberschatz, where secondary indexes must always be dense.</li>
+        <li><strong>Ramakrishnan; GATE CSE 2013 and 2015:</strong> an index is <em>clustered</em> when the data records are stored in the same (or nearly the same) order as the index entries, otherwise <em>unclustered</em>. Under this meaning primary and clustering indexes are clustered, and unclustered = secondary.</li>
+      </ul>
+    </div>
+    <p>So read the stem. "Clustering index is defined on fields of type…" wants Elmasri's <em>non-key and ordering</em>. "An index is clustered if…" wants <em>same order as the data</em>. "Dense or sparse?" is a separate question from "clustered or not?": the first is about how many entries, the second about order.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="which-index">Which indexes a file can have</h2>
+    <div class="box yellow">
+      <ul style="margin:0">
+        <li><strong>At most one of {primary, clustering}</strong>, never both: one physical order. So at most one clustered index.</li>
+        <li><strong>A heap file has only secondary indexes.</strong> So a file need not have any clustered index.</li>
+        <li><strong>Any number of secondary indexes.</strong> A relation with at least two attributes can always get one: a sorted file has an unordered attribute, a heap file has no ordered attribute at all.</li>
+        <li>With single-attribute search keys on n attributes: a sorted file gets 1 primary-or-clustering + (n−1) secondary; a heap gets n secondary. With composite search keys there is no fixed cap. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=74">M5 L7–8 p.74</a></li>
+        <li>Index order = file order → primary or clustering (clustered). Index order ≠ file order → secondary (unclustered). <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=134">M5 L7–8 p.134</a></li>
+      </ul>
+    </div>
+    <p>Drill: R(A, B, C, D) with A and B both keys. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=126">M5 L7–8 p.126</a></p>
+    <table class="rel">
+      <tr><th>File stored as</th><th>index on A</th><th>on B</th><th>on C</th><th>on D</th></tr>
+      <tr><td>sorted on A</td><td class="hi">primary</td><td>SI on key</td><td>SI on non-key</td><td>SI on non-key</td></tr>
+      <tr><td>sorted on C</td><td>SI on key</td><td>SI on key</td><td class="hi">clustering</td><td>SI on non-key</td></tr>
+      <tr><td>heap</td><td>SI on key</td><td>SI on key</td><td>SI on non-key</td><td>SI on non-key</td></tr>
+    </table>
+    <p>Each row is 4 simultaneous indexes.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="single-level-cost" data-short="Sizing a single-level index">Sizing and searching a single-level index</h2>
+    <p>Every index numerical follows one chain. Floors for "per block", ceilings for "how many blocks". <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/35%20-%20Module%205%20Lecture%204-6%20-%20Ordered%20Indexes.pdf#page=132">M5 L4–6 p.132</a></p>
+    <pre>1. data file      bfr = ⌊B / R⌋,          b = ⌈r / bfr⌉
+2. index entry    Rᵢ = V + P               (search key + pointer)
+3. index bfr      fo = ⌊B / Rᵢ⌋            (= fan-out)
+4. entries        r₁ = b                   primary (one per data block)
+                     = #distinct values    clustering; SI on non-key with indirection
+                     = r                   SI on key (dense)
+5. index blocks   b₁ = ⌈r₁ / fo⌉
+6. search         ⌈log₂ b₁⌉ + 1            binary search on the index + 1 data block</pre>
+    <p>Compare with no index: ⌈log₂ b⌉ if the file is sorted on the field, b/2 or b if it isn't. The index wins for two reasons: it has fewer entries (a primary index has one per block), and each entry is small (two short fields), so many more fit in a block than records do. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/35%20-%20Module%205%20Lecture%204-6%20-%20Ordered%20Indexes.pdf#page=123">M5 L4–6 p.123</a></p>
+    <table>
+      <caption style="caption-side:top;text-align:left;font-family:var(--mono);font-weight:700;font-size:.85rem;padding:0 0 .3rem">Elmasri Table 17.2 · properties of index types</caption>
+      <tr><th>Type</th><th>First-level entries</th><th>Dense?</th><th>Block anchoring</th></tr>
+      <tr><td>Primary</td><td>data blocks</td><td>nondense</td><td>yes</td></tr>
+      <tr><td>Clustering</td><td>distinct values</td><td>nondense</td><td>yes if each value starts a new block</td></tr>
+      <tr><td>Secondary, key</td><td>records</td><td>dense</td><td>no</td></tr>
+      <tr><td>Secondary, non-key</td><td>records (repeated values) or distinct values (variable list, indirection)</td><td>dense or nondense</td><td>no</td></tr>
+    </table>
+    <div class="box blue">
+      <span class="tag">Running example · one level of index</span>
+      <table style="box-shadow:none;margin:.4rem 0">
+        <tr><th>Index</th><th>Rᵢ</th><th>fo</th><th>r₁</th><th>b₁</th><th>search</th><th>no index</th></tr>
+        <tr><td>Primary on Ssn (file sorted on Ssn)</td><td>9+6 = 15</td><td>34</td><td>7,500</td><td>221</td><td>⌈log₂ 221⌉+1 = 9</td><td>13</td></tr>
+        <tr><td>Secondary on Ssn (file not sorted on it)</td><td>9+7 = 16</td><td>32</td><td>30,000</td><td>938</td><td>⌈log₂ 938⌉+1 = 11</td><td>3,750 avg</td></tr>
+        <tr><td>Clustering on Dept_code (sorted, each value starts a block)</td><td>9+6 = 15</td><td>34</td><td>1,000</td><td>30</td><td>⌈log₂ 30⌉ + 8 = 13 for all 30 records</td><td>13 + 7 = 20</td></tr>
+        <tr><td>Secondary on Dept_code, indirection</td><td>9+6 = 15</td><td>34</td><td>1,000</td><td>30 (+1,000 buckets)</td><td>5 + 1 + 30 = 36 for all 30</td><td>7,500</td></tr>
+      </table>
+      <p style="margin-bottom:0;font-size:.9rem">The clustering row: 30 records at 4 per block fill exactly ⌈30/4⌉ = 8 contiguous blocks. The last row: 1 bucket block, then up to 30 different data blocks, because the file isn't ordered on Dept_code. All four drop sharply once the index is made <a class="xref" href="#multilevel">multilevel</a>.</p>
+    </div>
+
+    <h3 id="when-index-hurts">When an index does not help</h3>
+    <p>Following a secondary (unclustered) index costs about one data-block access <em>per matching record</em>, because the matches are scattered across the file. For a point query (age = 50, a few matches) that's excellent. For a condition many records satisfy (age &gt; 30 when most employees are over 30), or any wide range, the matches touch nearly every block: index blocks + up to one access per match costs more than simply scanning the b blocks. A clustered index puts a range's records in consecutive blocks: find the first match, then read on. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/36%20-%20Module%205%20Lecture%207-8%20-%20Secondary%20Index.pdf#page=178">M5 L7–8 p.178</a></p>
+    <ul>
+      <li>"A range query using an unclustered index is always faster than a file scan": <strong>false</strong>.</li>
+      <li>Secondary indexes pay off when the query touches few data blocks: point queries, high selectivity.</li>
+    </ul>
+
+    <h3 id="index-for-query" data-short="Which index for which query">Which index speeds up which query</h3>
+    <p>An index helps a condition when it can go straight to the matching entries without reading the rest. Whether it can depends on one thing: does the index keep its search-key values in order? A hash index does not. A B+ tree (<a class="xref" href="ch09.html#bplus-search">next chapter</a>), an ISAM index and any sorted single-level index do.</p>
+    <table>
+      <tr><th>Query uses attribute A as</th><th>Hash index on A</th><th>Ordered index on A (B+ tree, ISAM)</th></tr>
+      <tr><td>A = c &nbsp;(A IN (c₁, c₂): one lookup each)</td><td class="ok">yes: one bucket</td><td class="ok">yes: one descent</td></tr>
+      <tr><td>A &gt; c, A BETWEEN c AND d</td><td>no: neighbouring values sit in unrelated buckets</td><td class="ok">yes: find c, then read on in key order</td></tr>
+      <tr><td>ORDER BY A, MIN(A), MAX(A)</td><td>no</td><td class="ok">yes: the entries are already sorted</td></tr>
+      <tr><td>equality join R.A = S.B, index on S.B</td><td class="ok">yes</td><td class="ok">yes</td></tr>
+    </table>
+    <p><strong>Joins.</strong> For R ⋈<sub>R.A = S.B</sub> S with an index on S.B, take the tuples of R one at a time and look each A value up in the index. Only the matching S tuples are read, instead of all of S once per R tuple. Any index that answers equality does this, hash or B+ tree, and an index on R.A works the same way with the roles swapped. A join on R.A &lt; S.B is a range lookup per tuple, so only an ordered index helps it.</p>
+    <div class="box green">
+      <span class="tag">Reading the options</span>
+      <p>“This query can be sped up using option X”, where X names an index for each attribute, means <strong>the indexes X names help evaluate the query</strong>. Pair each condition in the WHERE clause with the index X gives its attribute. If X puts a hash index on an attribute that appears only in a range condition, that part of X does nothing, and the option is wrong even when its other indexes help. GATE DA 2024 was keyed this way: B+ trees everywhere ✓; a hash index on the equality attribute with B+ trees elsewhere ✓; a hash index on the range attribute ✗; hash everywhere ✗ (<a class="xref" href="ch08-q.html#ch08-q29">practice</a>).</p>
+      <p style="margin-bottom:0">The question is whether the index <em>type</em> can serve the condition at all. Whether an unclustered index beats a scan for a wide range (above) is a different question, and these options don't ask it.</p>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="multilevel">Multilevel indexes</h2>
+    <p>A single-level index still costs ⌈log₂ b₁⌉ disk reads to binary-search. Keeping the index in memory removes that, but only works when it is tiny (2–3 blocks, plausible for a sparse primary index); memory has other work to do. The fix is to index the index. The reason is not "the index doesn't fit in one block" (a 3-block index could just sit in memory); it is that binary search over many disk blocks is expensive. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=21">M5 L9–10 p.21</a></p>
+    <p><strong>Construction.</strong> The first-level index, whatever its type, is a file sorted on a field with distinct values, so that field is an ordering key field of the index file and a <em>primary index</em> can be built on it. That is level 2. Build a primary index on level 2 to get level 3, and so on, until a level fits in one block: the <strong>top level</strong>. (Silberschatz calls a two-level index's levels the <em>inner</em> index, on the data, and the <em>outer</em> index, on the inner one.) <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=39">M5 L9–10 p.39</a> <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=29">M5 L9–10 p.29</a></p>
+    <div class="box yellow">
+      <ul style="margin:0">
+        <li><strong>Level k (k ≥ 2) is a primary index on level k−1:</strong> always sparse, one entry per block of the level below, block pointers. Only level 1 can be dense, a clustering index or a secondary index.</li>
+        <li>Entries at level k+1 = blocks at level k: <strong>r<sub>k+1</sub> = ⌈r<sub>k</sub> / fo⌉</strong>, repeated until it reaches 1.</li>
+        <li>Every entry is one key + one block pointer, so <strong>fo is the same at every level</strong>, unless level 1 uses record pointers.</li>
+        <li><strong>Levels t = ⌈log<sub>fo</sub> r₁⌉</strong> (when every level shares fo). Total index blocks = sum over the levels.</li>
+        <li><strong>Search = t + 1</strong>: one block per level, no binary search, then the data block. Add 1 for an indirection bucket, and more for extra data blocks when fetching many records. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=79">M5 L9–10 p.79</a></li>
+      </ul>
+    </div>
+    <p><strong>Why level 2 must be sparse.</strong> A dense level 2 would hold one entry per level-1 entry: a copy of level 1, just as many blocks, and it would never shrink to one block. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=36">M5 L9–10 p.36</a> The scheme works for any first level as long as its entries are fixed-length with distinct values. That is why a secondary index on a non-key uses indirection. Repeated values or variable-length lists can't have a level built on top of them.</p>
+    <figure>
+      <svg viewBox="0 0 830 270" xmlns="http://www.w3.org/2000/svg" font-family="Space Mono, monospace" font-size="12">
+        <defs><marker id="ah3" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#141414"/></marker></defs>
+        <text x="20" y="38" font-family="Poppins, sans-serif" font-weight="700" font-size="13">top level</text>
+        <g stroke="#141414" stroke-width="2" fill="#F6A8D6"><rect x="330" y="20" width="40" height="28"/><rect x="370" y="20" width="40" height="28"/><rect x="410" y="20" width="40" height="28"/><rect x="450" y="20" width="40" height="28"/></g>
+        <g text-anchor="middle"><text x="350" y="39">2</text><text x="390" y="39">35</text><text x="430" y="39">55</text><text x="470" y="39">85</text></g>
+        <text x="20" y="128" font-family="Poppins, sans-serif" font-weight="700" font-size="13">first level</text>
+        <g stroke="#141414" stroke-width="2" fill="#FBE04B">
+          <rect x="20" y="138" width="34" height="28"/><rect x="54" y="138" width="34" height="28"/><rect x="88" y="138" width="34" height="28"/><rect x="122" y="138" width="34" height="28"/>
+          <rect x="220" y="138" width="34" height="28"/><rect x="254" y="138" width="34" height="28"/><rect x="288" y="138" width="34" height="28"/><rect x="322" y="138" width="34" height="28"/>
+          <rect x="420" y="138" width="34" height="28"/><rect x="454" y="138" width="34" height="28"/><rect x="488" y="138" width="34" height="28"/><rect x="522" y="138" width="34" height="28"/>
+          <rect x="620" y="138" width="34" height="28"/><rect x="654" y="138" width="34" height="28" fill="#fff"/><rect x="688" y="138" width="34" height="28" fill="#fff"/><rect x="722" y="138" width="34" height="28" fill="#fff"/>
+        </g>
+        <g text-anchor="middle"><text x="37" y="157">2</text><text x="71" y="157">8</text><text x="105" y="157">15</text><text x="139" y="157">24</text>
+          <text x="237" y="157">35</text><text x="271" y="157">39</text><text x="305" y="157">44</text><text x="339" y="157">51</text>
+          <text x="437" y="157">55</text><text x="471" y="157">63</text><text x="505" y="157">71</text><text x="539" y="157">80</text>
+          <text x="637" y="157">85</text></g>
+        <g stroke="#141414" stroke-width="1.5" marker-end="url(#ah3)">
+          <line x1="350" y1="48" x2="88" y2="136"/><line x1="390" y1="48" x2="288" y2="136"/><line x1="430" y1="48" x2="488" y2="136"/><line x1="470" y1="48" x2="688" y2="136"/>
+        </g>
+        <g stroke="#141414" stroke-width="2" fill="#86D3FA">
+          <rect x="14" y="222" width="52" height="28"/><rect x="76" y="222" width="52" height="28"/><rect x="138" y="222" width="52" height="28"/><rect x="200" y="222" width="52" height="28"/><rect x="262" y="222" width="52" height="28"/><rect x="324" y="222" width="52" height="28"/><rect x="386" y="222" width="52" height="28"/><rect x="448" y="222" width="52" height="28"/><rect x="510" y="222" width="52" height="28"/><rect x="572" y="222" width="52" height="28"/><rect x="634" y="222" width="52" height="28"/><rect x="696" y="222" width="52" height="28"/><rect x="758" y="222" width="52" height="28"/>
+        </g>
+        <g text-anchor="middle" font-size="11"><text x="40" y="241">2,5</text><text x="102" y="241">8,12</text><text x="164" y="241">15,21</text><text x="226" y="241">24,29</text><text x="288" y="241">35,36</text><text x="350" y="241">39,41</text><text x="412" y="241">44,46</text><text x="474" y="241">51,52</text><text x="536" y="241">55,58</text><text x="598" y="241">63,66</text><text x="660" y="241">71,78</text><text x="722" y="241">80,82</text><text x="784" y="241">85,89</text></g>
+        <g stroke="#141414" stroke-width="1.2" marker-end="url(#ah3)">
+          <line x1="37" y1="166" x2="40" y2="220"/><line x1="71" y1="166" x2="102" y2="220"/><line x1="105" y1="166" x2="164" y2="220"/><line x1="139" y1="166" x2="226" y2="220"/>
+          <line x1="237" y1="166" x2="288" y2="220"/><line x1="271" y1="166" x2="350" y2="220"/><line x1="305" y1="166" x2="412" y2="220"/><line x1="339" y1="166" x2="474" y2="220"/>
+          <line x1="437" y1="166" x2="536" y2="220"/><line x1="471" y1="166" x2="598" y2="220"/><line x1="505" y1="166" x2="660" y2="220"/><line x1="539" y1="166" x2="722" y2="220"/>
+          <line x1="637" y1="166" x2="784" y2="220"/>
+        </g>
+      </svg>
+      <figcaption>A two-level primary index (Elmasri Fig. 17.6, the shape of ISAM). Data blocks hold 2 records; index blocks hold 4 entries. The first level is a sparse primary index on the data (one anchor per data block); the top level is a sparse primary index on the first level (one anchor per first-level block). Finding 66: top 55 → first-level block 3, entry 63 → data block [63, 66]. 3 accesses. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=90">M5 L9–10 p.90</a></figcaption>
+    </figure>
+    <p><strong>The payoff, on one ordered file of 9,500 blocks</strong> (B = 4 KB, key 15 B, block pointer 6 B, so fo = ⌊4096/21⌋ = 195): no index ⌈log₂ 9500⌉ = 14; single-level index of ⌈9500/195⌉ = 49 blocks: ⌈log₂ 49⌉ + 1 = 7; two-level index (49 entries fit in 1 top block): 2 + 1 = <strong>3</strong>. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/35%20-%20Module%205%20Lecture%204-6%20-%20Ordered%20Indexes.pdf#page=125">M5 L4–6 p.125</a> <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=42">M5 L9–10 p.42</a></p>
+
+    <div class="box blue">
+      <span class="tag">Running example · Ex. 17.18 (c)–(f), multilevel</span>
+      <p><strong>(c) File sorted on Ssn, primary index.</strong> Every level: 9 + 6 = 15 B, fo = ⌊512/15⌋ = 34. Level 1: 7,500 entries (one per data block) → ⌈7500/34⌉ = 221 blocks; level 2: 221 → 7; level 3: 7 → 1. <strong>3 levels, 1 + 7 + 221 = 229 blocks, 3 + 1 = 4 accesses.</strong> <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=53">M5 L9–10 p.53</a></p>
+      <p><strong>(d) File not sorted on Ssn, secondary index.</strong> Level 1 is dense with record pointers: 9 + 7 = 16 B, fo₁ = 32; 30,000 entries → 938 blocks. Levels 2+ are primary indexes with block pointers: fo = 34; 938 → 28 → 1. <strong>3 levels, 1 + 28 + 938 = 967 blocks, 4 accesses.</strong> Same speed as (c), but about four times the space, because level 1 has one entry per record instead of per block. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=60">M5 L9–10 p.60</a></p>
+      <p style="font-size:.9rem">That 967 rests on the assumption "record pointers at level 1, block pointers above". With record pointers at every level: 938 → 30 → 1 = 969. With block pointers everywhere: 30,000/34 → 883 → 26 → 1 = 910. The number of levels and the 4 accesses don't change.</p>
+      <p><strong>(e) File not sorted on the non-key Department_code; secondary index with indirection.</strong> 30 record pointers per value × 7 B = 210 B, which fits in one bucket block (up to ⌊512/7⌋ = 73 would), so 1,000 bucket blocks. Level 1: 1,000 entries of 9 + 6 = 15 B (block pointer to the bucket), fo = 34 → 30 blocks; level 2: 30 → 1. <strong>2 index levels + the indirection level; 1 + 30 + 1,000 = 1,031 blocks.</strong> Fetching all employees of one department: 2 index blocks + 1 bucket + up to 30 data blocks (the 30 records may sit in 30 different blocks) = <strong>33</strong> in the worst case. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=74">M5 L9–10 p.74</a></p>
+      <p style="margin-bottom:0"><strong>(f) File sorted on Department_code, each new value starting a new block; clustering index.</strong> 15 B entries, fo = 34. Level 1: 1,000 entries → 30 blocks; level 2: 1. <strong>2 levels, 31 blocks.</strong> One department's 30 records fill ⌈30/4⌉ = 8 contiguous blocks, so fetching them all costs 2 + 8 = <strong>10</strong>. Same data as (e): sorting the file on the field takes the cost from 33 to 10. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=76">M5 L9–10 p.76</a></p>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="isam">ISAM: the static multilevel index</h2>
+    <p><strong>ISAM</strong> (indexed sequential access method), an <strong>indexed-sequential file</strong>: a data file sorted on its key with a <strong>multilevel primary index</strong> on that key. Less often the same thing over a file sorted on a non-key, with a multilevel clustering index. Old IBM business systems used it widely. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=83">M5 L9–10 p.83</a></p>
+    <div class="box green">
+      <span class="tag">Reading the question</span>
+      <p style="margin:0">"ISAM file", "indexed sequential file": the data is sorted on the key, and the index is multilevel primary. So level-1 entries = number of data blocks; then apply the multilevel recipe. The <strong>master index</strong> is the top level. GATE CSE 1993 and 1990 are exactly this (<a class="xref" href="ch08-q.html#ch08-q15">practice</a>).</p>
+    </div>
+    <p><strong>Why it is "static".</strong> Insert a record into block 1 of the sorted file and every later record shifts. Every later block gets a new anchor, so the sparse index entries change too. A dense index would need almost every entry rewritten, and a multilevel index is worse still. These indexes are fine only when the data rarely changes. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/37%20-%20Module%205%20Lecture%209-10%20-%20Multilevel%20Index%20and%20ISAM.pdf#page=129">M5 L9–10 p.129</a></p>
+    <p>The fix is a multilevel index that stays balanced under inserts and deletes: nodes are kept partly empty and split or merge locally instead of shifting the whole file. That is the <a class="xref" href="ch09.html#why-dynamic">B-tree and B+ tree</a>. A B+ tree is a multilevel index whose levels are ≈ log<sub>fo</sub>(entries) and whose search cost is still levels + 1. Its leaf level plays the part of ISAM's first level: over a file sorted on the key it can hold one entry per data block (sparse, as here); over any other file it needs an entry for every search-key value (dense). The fan-out step of this chapter (how many ⟨key, pointer⟩ entries fit in one block) becomes the <a class="xref" href="ch09.html#order-from-block">order inequality</a> there, the same count with one extra pointer per node: with B = 4,096, key 4 B and pointer 8 B, an index block here holds ⌊4096/12⌋ = 341 entries, and a B+ internal node has order 341.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="summary">The chapter on one card</h2>
+    <p><strong>Cost to find one record by a key value</strong>, from worst to best:</p>
+    <pre>heap, or file not sorted on the field   b/2 average, b worst      (non-key or absent: b)
+file sorted on the field                 ⌈log₂ b⌉
+single-level index                       ⌈log₂ b₁⌉ + 1
+multilevel index (ISAM, and B+ trees)    t + 1,   t = ⌈log_fo r₁⌉
+hashed on the field                      1        (but ranges cost a full scan)</pre>
+    <div class="box blue">
+      <span class="tag">Running example · all answers</span>
+      <table style="box-shadow:none;margin:.4rem 0">
+        <tr><th>Setup (30,000 records; 7,500 blocks, 8,000 in (f) where each department starts a new block)</th><th>Index blocks</th><th>Levels</th><th>Block accesses</th></tr>
+        <tr><td>no index, heap / sorted on Ssn</td><td>—</td><td>—</td><td>3,750 avg / 13</td></tr>
+        <tr><td>(c) primary on Ssn</td><td>229</td><td>3</td><td>4</td></tr>
+        <tr><td>(d) secondary on Ssn</td><td>967</td><td>3</td><td>4</td></tr>
+        <tr><td>(e) secondary on Dept_code, indirection</td><td>31 + 1,000 buckets = 1,031</td><td>2 (+1)</td><td>33 for one department</td></tr>
+        <tr><td>(f) clustering on Dept_code</td><td>31</td><td>2</td><td>10 for one department</td></tr>
+      </table>
+    </div>
+
+    <div class="pager">
+      <a href="ch07.html"><small>← Previous</small>SQL</a>
+      <a href="ch08-q.html"><small>Practice →</small>Questions for this chapter</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>

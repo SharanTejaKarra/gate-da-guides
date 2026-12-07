@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data &amp; data transformation · DBMS &amp; Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch11" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <span>11 · Data &amp; data transformation</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch11-q.html">Practice →</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 11 · Module 8, Lectures 1–9</span>
+    <h1>Data &amp; data <span class="hl">transformation.</span></h1>
+    <p class="lede">What kinds of attributes there are, and the four things you do to data before it is mined or loaded into a warehouse: rescale it (normalization), bucket it (discretization), cut it down (sampling) and shrink it (compression). Light in GATE, mostly definitions plus small calculations, so get every formula and convention exactly right.</p>
+
+    <p>A warehouse is filled by a pipeline: <em>clean → integrate → transform → load → refresh</em>. This chapter is the <strong>transform</strong> step and the vocabulary it needs. The warehouse itself (cube, OLAP, star and snowflake schemas, concept hierarchies, measures) is <a class="xref" href="ch12.html#what-is-dw">Chapter 12</a>.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="attribute-types">Attributes and their types</h2>
+    <p>A data set is usually a table: <strong>rows</strong> are data objects (instances, records), <strong>columns</strong> are <strong>attributes</strong>, also called features, variables or dimensions. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=26">M8 L1–5 p.26</a></p>
+    <p>The one idea that decides every classification question: <mark>an attribute's type is set by which operations are meaningful on it, not by what its values look like.</mark> Employee ID and Age are both stored as integers. Averaging ages makes sense; averaging IDs doesn't. So Age is numeric and ID is just a label. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=27">M8 L1–5 p.27</a></p>
+
+    <figure>
+      <svg viewBox="0 0 660 250" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" font-size="13">
+        <g stroke="#141414" stroke-width="2" fill="none">
+          <line x1="330" y1="48" x2="175" y2="88"/><line x1="330" y1="48" x2="485" y2="88"/>
+          <line x1="175" y1="120" x2="95" y2="158"/><line x1="175" y1="120" x2="255" y2="158"/>
+          <line x1="485" y1="120" x2="405" y2="158"/><line x1="485" y1="120" x2="565" y2="158"/>
+        </g>
+        <g stroke="#141414" stroke-width="2">
+          <rect x="270" y="16" width="120" height="32" fill="#FBE04B"/>
+          <rect x="90" y="88" width="170" height="32" fill="#F6A8D6"/>
+          <rect x="400" y="88" width="170" height="32" fill="#86D3FA"/>
+          <rect x="40" y="158" width="110" height="32" fill="#fff"/>
+          <rect x="200" y="158" width="110" height="32" fill="#fff"/>
+          <rect x="350" y="158" width="110" height="32" fill="#fff"/>
+          <rect x="510" y="158" width="110" height="32" fill="#fff"/>
+        </g>
+        <g text-anchor="middle" font-weight="600">
+          <text x="330" y="37">Attribute</text>
+          <text x="175" y="109">Categorical</text>
+          <text x="485" y="109">Numeric</text>
+          <text x="95" y="179">Nominal</text>
+          <text x="255" y="179">Ordinal</text>
+          <text x="405" y="179">Interval</text>
+          <text x="565" y="179">Ratio</text>
+        </g>
+        <g text-anchor="middle" font-family="Space Mono, monospace" font-size="11">
+          <text x="95" y="208">= ≠</text>
+          <text x="255" y="208">… &lt; &gt;</text>
+          <text x="405" y="208">… + −</text>
+          <text x="565" y="208">… × ÷</text>
+          <text x="175" y="238">binary (2 values) can be either</text>
+          <text x="485" y="238">each one also discrete or continuous</text>
+        </g>
+      </svg>
+      <figcaption>The four scales. Each type keeps every operation of the types to its left ("…"). Binary and discrete/continuous are separate axes, not extra boxes (categorical attributes are always discrete). <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=29">M8 L1–5 p.29–32</a></figcaption>
+    </figure>
+
+    <table>
+      <tr><th>Type</th><th>What the values tell you</th><th>New operations</th><th>Examples</th></tr>
+      <tr><td><strong>Nominal</strong></td><td>Only names: enough to tell objects apart</td><td><code>=</code> <code>≠</code></td><td>zip code, employee ID, eye colour, gender, Team A/B/C</td></tr>
+      <tr><td><strong>Ordinal</strong></td><td>An order, but gaps between values mean nothing</td><td><code>&lt;</code> <code>&gt;</code></td><td>grades A–E, {good, better, best}, low/medium/high, mineral hardness, street numbers, social class</td></tr>
+      <tr><td><strong>Interval</strong></td><td>Differences are meaningful (there is a unit), but zero is arbitrary</td><td><code>+</code> <code>−</code></td><td>calendar dates, temperature in °C or °F, IQ</td></tr>
+      <tr><td><strong>Ratio</strong></td><td>Differences <em>and</em> ratios are meaningful: there is a true zero</td><td><code>×</code> <code>÷</code></td><td>length, weight, counts, income, age, temperature in kelvin</td></tr>
+    </table>
+    <p><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=43">M8 L1–5 p.43</a> Nominal and ordinal are <em>categorical</em> (qualitative). Interval and ratio are <em>numeric</em> (quantitative). The line between interval and ratio is the <strong>true zero</strong>. 0 °C is not "no temperature", so "20 °C is twice as hot as 10 °C" is meaningless. 0 kg is no weight, so "20 kg is twice 10 kg" is fine. Income on an axis starting at $0 is ratio; IQ (95, 100, 105…) has equal steps but no meaningful zero, so it is interval. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=44">M8 L1–5 p.44</a></p>
+    <p><strong>Binary</strong> is not a fifth scale. It is any attribute with exactly two values. Male/female is a binary <em>nominal</em> attribute; low/high is a binary <em>ordinal</em> one. Han's textbook defines binary as a nominal attribute with two states (0/1), and calls it <em>symmetric</em> if both states matter equally (gender) and <em>asymmetric</em> if only one does (a positive test result). <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=34">M8 L1–5 p.34</a></p>
+    <p><strong>Discrete vs continuous</strong> is a second, independent axis. A <em>discrete</em> attribute takes a finite or countably infinite set of values, which need not be numbers: every nominal, ordinal and binary attribute is discrete (eye colour, grade, smoker yes/no), and so are counts (number of items sold). A <em>continuous</em> attribute takes real values (height, weight, temperature). The choice is only open for numeric attributes: item count is ratio and discrete; height is ratio and continuous; °C is interval and continuous.</p>
+
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p><strong>Numbers are not automatically numeric.</strong> Zip codes, roll numbers and employee IDs are nominal: you can only test equality. Grades coded 1–5 are still ordinal: 5−4 and 2−1 need not be the same "amount". And interval data has no meaningful ratios: dates and °C fail "twice as much".</p>
+    </div>
+
+    <h3 id="dataset-types">Kinds of data sets</h3>
+    <p>Beyond single attributes, whole data sets come in three shapes. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=46">M8 L1–5 p.46</a></p>
+    <table>
+      <tr><th>Kind</th><th>Structure</th><th>Examples</th></tr>
+      <tr><td><strong>Record</strong></td><td>Each row has the same fixed set of attributes; no explicit links between records</td><td>data matrix, document data, transaction data; any relational table or spreadsheet</td></tr>
+      <tr><td><strong>Graph</strong></td><td>Nodes = objects, edges = relationships; nodes may carry attributes</td><td>web pages and links, molecules, social networks (the data GNNs use)</td></tr>
+      <tr><td><strong>Ordered</strong></td><td>Position in a sequence, in time or in space matters</td><td>sequential data, time series, spatial data, genetic sequences</td></tr>
+    </table>
+    <p>Two ordered types are easy to mix up. <strong>Sequence</strong> data has an order but not necessarily time stamps (DNA strings over {A,C,G,T}, ordered events). <strong>Time-series</strong> data has explicit time stamps, usually at regular intervals (stock prices, daily temperatures), and shows <em>autocorrelation</em>: points close in time tend to be similar. <strong>Spatial</strong> data ties each value to a location (temperature by latitude and longitude). <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=54">M8 L1–5 p.54–57</a></p>
+
+    <!-- ===================================================== -->
+    <h2 id="normalization" data-short="Normalization (rescaling)">Normalization: rescaling numeric attributes</h2>
+    <div class="box blue">
+      <p><strong>Not normal forms.</strong> In this syllabus line, "normalization" means rescaling attribute values. It has nothing to do with 1NF/2NF/3NF/BCNF, which split relations to remove redundancy (<a class="xref" href="ch03.html#why">Chapter 3</a>).</p>
+    </div>
+    <p><strong>Data normalization</strong> scales the values of an attribute so they fall in a chosen range, such as 0.0 to 1.0. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/44%20-%20Module%208%20Lecture%206-7%20-%20Data%20Normalization.pdf#page=2">M8 L6–7 p.2</a> Why bother: an attribute with a large range (income in lakhs) would otherwise <em>overpower</em> one with a small range (age, a binary flag). In KNN the Euclidean distance would be decided almost entirely by income; neural networks also train faster on normalized inputs. The aim is for <mark>all features to contribute on comparable scales</mark>. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/44%20-%20Module%208%20Lecture%206-7%20-%20Data%20Normalization.pdf#page=3">M8 L6–7 p.3</a></p>
+    <p>Each feature column is normalized <strong>separately</strong>, using its own min/max or mean/σ. The target label (e.g. Loan = Y/N) is left alone. The running example for the whole lecture: <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/44%20-%20Module%208%20Lecture%206-7%20-%20Data%20Normalization.pdf#page=4">M8 L6–7 p.4</a></p>
+    <table class="rel">
+      <caption>Customers (running example)</caption>
+      <tr><th>ID</th><th>Age</th><th>Income ($)</th><th>Credit score</th></tr>
+      <tr><td>1</td><td>25</td><td>30,000</td><td>650</td></tr>
+      <tr><td>2</td><td>30</td><td>45,000</td><td>700</td></tr>
+      <tr><td>3</td><td>35</td><td>60,000</td><td>750</td></tr>
+      <tr><td>4</td><td>40</td><td>80,000</td><td>800</td></tr>
+      <tr><td>5</td><td>45</td><td>100,000</td><td>850</td></tr>
+    </table>
+
+    <h3 id="min-max">Min-max normalization</h3>
+    <div class="box yellow">
+      <p>To [0, 1]: &nbsp; <strong>v′ = (v − min<sub>A</sub>) / (max<sub>A</sub> − min<sub>A</sub>)</strong></p>
+      <p>To [new_min, new_max]: &nbsp; <strong>v′ = (v − min<sub>A</sub>) / (max<sub>A</sub> − min<sub>A</sub>) · (new_max − new_min) + new_min</strong></p>
+    </div>
+    <p>Read the second form as three moves: map to [0, 1], stretch by the new width, shift by new_min. The minimum goes to new_min, the maximum to new_max, and everything in between keeps its relative position. It is a linear map, so order and relative gaps are preserved. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/44%20-%20Module%208%20Lecture%206-7%20-%20Data%20Normalization.pdf#page=7">M8 L6–7 p.7, p.12</a></p>
+    <p><strong>Income = 45,000</strong> (min 30,000, max 100,000): to [0, 1], v′ = 15,000 / 70,000 = <strong>0.2143</strong>; to [0, 100], v′ = 0.2143 × 100 = <strong>21.43</strong>. For Age = 30: (30 − 25)/(45 − 25) = 0.25. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/44%20-%20Module%208%20Lecture%206-7%20-%20Data%20Normalization.pdf#page=11">M8 L6–7 p.11–14</a></p>
+
+    <h3 id="z-score">z-score normalization</h3>
+    <div class="box yellow">
+      <p><strong>v′ = (v − Ā) / σ<sub>A</sub></strong> &nbsp; (Ā = mean, σ<sub>A</sub> = standard deviation of A)</p>
+      <p>Default σ: the <strong>population</strong> standard deviation, σ = √( Σ(v − Ā)² / n ). Use n − 1 only if the question asks for the sample standard deviation.</p>
+    </div>
+    <p>Also called <strong>zero-mean normalization</strong> or standardization: after it, the attribute has mean 0 and standard deviation 1. v′ says how many standard deviations v sits from the mean; values below the mean go negative. The output is <strong>not bounded</strong> to any fixed range. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/44%20-%20Module%208%20Lecture%206-7%20-%20Data%20Normalization.pdf#page=18">M8 L6–7 p.18</a></p>
+    <p><strong>Income = 45,000.</strong> Mean = 315,000 / 5 = 63,000. Deviations: −33,000, −18,000, −3,000, +17,000, +37,000. Squares sum to 3.08 × 10⁹; ÷ 5 = 6.16 × 10⁸, so σ = <strong>24,819.3</strong>. Then v′ = −18,000 / 24,819.3 = <strong>−0.725</strong>. (With n − 1: σ = 27,748.9, v′ = −0.649.) <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/44%20-%20Module%208%20Lecture%206-7%20-%20Data%20Normalization.pdf#page=19">M8 L6–7 p.19</a></p>
+
+    <h3 id="decimal-scaling">Decimal scaling</h3>
+    <div class="box yellow">
+      <p><strong>v′ = v / 10<sup>j</sup></strong>, where j is the <strong>smallest</strong> integer such that <strong>max |v′| &lt; 1</strong>.</p>
+    </div>
+    <p>You shift the decimal point left by j places, and j is set by the largest <em>absolute</em> value in the column (so a large negative value counts too). <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/44%20-%20Module%208%20Lecture%206-7%20-%20Data%20Normalization.pdf#page=23">M8 L6–7 p.23–25</a></p>
+    <ul>
+      <li>Age: max 45 → j = 2 → 0.25 … 0.45.</li>
+      <li>Credit score: max 850 → j = 3 → 0.65 … 0.85.</li>
+      <li>Income: max 100,000. With j = 5 the max becomes exactly 1, and 1 is not &lt; 1, so <strong>j = 6</strong>. Income 45,000 → <strong>0.045</strong>; the column becomes 0.03, 0.045, 0.06, 0.08, 0.1.</li>
+    </ul>
+    <div class="box green">
+      <span class="tag">Shortcut</span>
+      <p>For max|v| ≥ 1, <strong>j = number of digits before the decimal point in max|v|</strong>. 45 → 2, 850 → 3, 999 → 3, 1000 → 4, 100,000 → 6. An exact power of ten always needs the extra place.</p>
+    </div>
+
+    <h3 id="out-of-bounds">Train/test discipline and the out-of-bounds error</h3>
+    <p>The parameters (min, max, mean, σ) are computed on the <strong>training</strong> data, and the <em>same</em> transformation is applied to test or future data. Never recompute them on the test set. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/44%20-%20Module%208%20Lecture%206-7%20-%20Data%20Normalization.pdf#page=27">M8 L6–7 p.27</a></p>
+    <p>A consequence for min-max: a test value outside the training range lands outside [new_min, new_max]. A test income of 120,000 with the training range [30,000, 100,000] gives v′ = 90,000 / 70,000 = <strong>1.2857</strong>, above 1. That is the <strong>out-of-bounds error</strong>. A value below 30,000 would go negative. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/44%20-%20Module%208%20Lecture%206-7%20-%20Data%20Normalization.pdf#page=26">M8 L6–7 p.26–29</a> z-score has no fixed target range, so it has no such "error". Min-max is also at the mercy of outliers, because a single extreme value sets min or max and squashes everyone else.</p>
+
+    <table>
+      <tr><th>Method</th><th>Output</th><th>Uses</th><th>Recognise it by</th></tr>
+      <tr><td>Min-max</td><td>exactly [new_min, new_max] on training data</td><td>min, max</td><td>"rescale into a fixed range"</td></tr>
+      <tr><td>z-score</td><td>unbounded; mean 0, SD 1</td><td>mean, σ</td><td>"standardize", "zero-mean"</td></tr>
+      <tr><td>Decimal scaling</td><td>(−1, 1)</td><td>max |v|</td><td>"shift the decimal point"</td></tr>
+    </table>
+    <div class="box blue">
+      <p>Normalization is not dimensionality reduction (that is PCA, <a class="xref" href="#compression">below</a>) and not noise removal (that is smoothing by binning, <a class="xref" href="#binning">below</a>). MCQ distractors use exactly these two. The z-score here is the same standardization as the standard normal Z in probability.</p>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="discretization">Discretization</h2>
+    <p><strong>Discretization</strong> turns a continuous attribute into a categorical one by dividing its range into intervals and giving each interval a label. Example: Age = {21, 34, 65, 42, 19, 25} with Young (&lt; 30), Middle-aged (30 to &lt; 60) and Old (≥ 60) becomes {Young, Middle-aged, Old, Middle-aged, Young, Young}. The result is ordinal (Young &lt; Middle-aged &lt; Old). <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=61">M8 L1–5 p.61</a></p>
+    <p>Why: some classification algorithms need categorical attributes, and association-pattern algorithms need binary ones. The same idea also applies to a <em>categorical</em> attribute with too many or too rare values: merge them into fewer categories (five grades A–E into three groups). So discretization is not only for continuous data. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=62">M8 L1–5 p.62–64</a></p>
+    <p>Any method has to answer two questions: <strong>how many</strong> categories, and <strong>how to map</strong> values to them. Methods differ on two axes: whether they use the class label (<strong>supervised</strong>) or not (<strong>unsupervised</strong>), and whether they <strong>split top-down</strong> (start from the whole range and cut) or <strong>merge bottom-up</strong> (start from single values and join neighbours). All of them can be applied recursively. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=65">M8 L1–5 p.65</a></p>
+    <table>
+      <tr><th>Method</th><th>Uses class labels?</th><th>Direction</th></tr>
+      <tr><td>Binning (equal-width / equal-frequency)</td><td>No: unsupervised</td><td>top-down split</td></tr>
+      <tr><td>Histogram analysis</td><td>No: unsupervised</td><td>top-down split</td></tr>
+      <tr><td>Cluster analysis</td><td>No: unsupervised</td><td>top-down split <strong>or</strong> bottom-up merge</td></tr>
+      <tr><td>Decision-tree (entropy) analysis</td><td><strong>Yes: supervised</strong></td><td>top-down split</td></tr>
+      <tr><td>χ² analysis (ChiMerge)</td><td><strong>Yes: supervised</strong></td><td><strong>bottom-up merge</strong></td></tr>
+    </table>
+    <p><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=69">M8 L1–5 p.69–70</a> The pattern to remember: <mark>ChiMerge is the only purely bottom-up method; clustering goes either way; the two that look at the class are the entropy split and ChiMerge.</mark> Some widely copied summaries tag χ² analysis "unsupervised"; the method needs class counts, so supervised is the right answer, but recognise that wording if an option echoes it.</p>
+
+    <h3 id="binning">Binning</h3>
+    <p>Binning is two independent choices: <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=72">M8 L1–5 p.72–73</a></p>
+    <ol>
+      <li><strong>Make the bins</strong>: equal-width <em>or</em> equal-frequency.</li>
+      <li><strong>Replace each value</strong> (smoothing): by its bin mean <em>or</em> bin median <em>or</em> nearest bin boundary.</li>
+    </ol>
+    <div class="grid2">
+      <div class="box">
+        <span class="tag">Equal-width (equi-width)</span>
+        <p>Width <strong>w = (max − min) / k</strong> for k bins. Bin i covers [min + (i−1)w, min + iw); the last bin also includes max. Bins have equal <em>ranges</em>; counts can be anything.</p>
+      </div>
+      <div class="box">
+        <span class="tag">Equal-frequency (equidepth)</span>
+        <p><strong>Sort first</strong> (compulsory), then put n/k values in each bin (as near n/k as possible when k does not divide n). Bins have equal <em>counts</em>; widths can be anything.</p>
+      </div>
+    </div>
+    <p>Same 12 sorted prices, 3 bins both ways: 5, 10, 11, 13, 15, 35, 50, 55, 72, 92, 204, 215. Equal-width: w = (215 − 5)/3 = 70, so the bins are [5, 75), [75, 145), [145, 215]. Equal-frequency: 12/3 = 4 per bin. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=79">M8 L1–5 p.79–84</a></p>
+    <figure>
+      <svg viewBox="0 0 680 200" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" font-size="12">
+        <text x="40" y="22" font-weight="700">Equal-width (w = 70)</text>
+        <g stroke="#141414" stroke-width="2">
+          <rect x="53.5" y="34" width="189" height="34" fill="#FBE04B"/>
+          <rect x="242.5" y="34" width="189" height="34" fill="#86D3FA"/>
+          <rect x="431.5" y="34" width="189" height="34" fill="#F6A8D6"/>
+        </g>
+        <g text-anchor="middle" font-family="Space Mono, monospace" font-size="11">
+          <text x="148" y="86">bin 1: 9 values</text><text x="337" y="86">bin 2: 1 value</text><text x="526" y="86">bin 3: 2 values</text>
+        </g>
+        <text x="40" y="118" font-weight="700">Equal-frequency (4 per bin)</text>
+        <g stroke="#141414" stroke-width="2">
+          <rect x="53.5" y="130" width="24" height="34" fill="#FBE04B"/>
+          <rect x="80.5" y="130" width="108" height="34" fill="#86D3FA"/>
+          <rect x="234.4" y="130" width="386" height="34" fill="#F6A8D6"/>
+        </g>
+        <g text-anchor="middle" font-family="Space Mono, monospace" font-size="11">
+          <text x="66" y="182">5–13</text><text x="135" y="182">15–55</text><text x="427" y="182">72–215</text>
+        </g>
+        <g fill="#141414">
+          <circle cx="53.5" cy="51" r="3.5"/><circle cx="67" cy="51" r="3.5"/><circle cx="69.7" cy="51" r="3.5"/><circle cx="75.1" cy="51" r="3.5"/><circle cx="80.5" cy="51" r="3.5"/><circle cx="134.5" cy="51" r="3.5"/><circle cx="175" cy="51" r="3.5"/><circle cx="188.5" cy="51" r="3.5"/><circle cx="234.4" cy="51" r="3.5"/><circle cx="288.4" cy="51" r="3.5"/><circle cx="590.8" cy="51" r="3.5"/><circle cx="620.5" cy="51" r="3.5"/>
+          <circle cx="53.5" cy="147" r="3.5"/><circle cx="67" cy="147" r="3.5"/><circle cx="69.7" cy="147" r="3.5"/><circle cx="75.1" cy="147" r="3.5"/><circle cx="80.5" cy="147" r="3.5"/><circle cx="134.5" cy="147" r="3.5"/><circle cx="175" cy="147" r="3.5"/><circle cx="188.5" cy="147" r="3.5"/><circle cx="234.4" cy="147" r="3.5"/><circle cx="288.4" cy="147" r="3.5"/><circle cx="590.8" cy="147" r="3.5"/><circle cx="620.5" cy="147" r="3.5"/>
+        </g>
+      </svg>
+      <figcaption>The same 12 prices on one scale. Two outliers (204, 215) stretch the range, so equal-width crams 9 of 12 values into bin 1. Equal-frequency keeps counts equal and lets the widths vary instead.</figcaption>
+    </figure>
+
+    <p><strong>Smoothing.</strong> Sorted prices {4, 8, 15, 21, 21, 24, 25, 28, 34}, equal-frequency with 3 per bin: Bin 1 {4, 8, 15}, Bin 2 {21, 21, 24}, Bin 3 {25, 28, 34}. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=74">M8 L1–5 p.74–78</a></p>
+    <table>
+      <tr><th>Replace by</th><th>Rule</th><th>Result</th></tr>
+      <tr><td>bin means</td><td>every value → mean of its bin (9, 22, 29)</td><td><code>9 9 9 | 22 22 22 | 29 29 29</code></td></tr>
+      <tr><td>bin medians</td><td>every value → median of its bin (8, 21, 28)</td><td><code>8 8 8 | 21 21 21 | 28 28 28</code></td></tr>
+      <tr><td>bin boundaries</td><td>min and max stay; every other value → the <em>closer</em> of the bin's min and max</td><td><code>4 4 15 | 21 21 24 | 25 25 34</code></td></tr>
+    </table>
+    <p>In bin 1, 8 is 4 away from 4 and 7 away from 15, so it becomes 4; in bin 3, 28 → 25. Boundary smoothing keeps up to two distinct values per bin (six here); means and medians keep one. The textbook rule is only "replace by the closest boundary", so a value exactly midway (e.g. 10 in a bin with boundaries 4 and 16) has no standard answer. This guide sends a tie to the <strong>lower</strong> boundary; a well-posed question either avoids ties or states its rule, and none of the examples here has one.</p>
+
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p><strong>"Boundaries" are the smallest and largest values actually in the bin, not the interval edges.</strong> Unsorted data [4, 34, 31, 30, 21, 31, 21, 25, 22, 28, 10, 15], equal-width, 3 bins: sort, w = (34 − 4)/3 = 10, intervals [4, 14), [14, 24), [24, 34]. Bin 2 = {15, 21, 21, 22}, so its boundaries are 15 and 22, not 14 and 24. Each 21 → 22. Final: 4, 10, 15, 22, 22, 22, 25, 25, 34, 34, 34, 34. The interval edges only decide which bin a value falls in. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=92">M8 L1–5 p.92–94</a></p>
+      <p><strong>Equal-frequency can split equal values.</strong> 20 IQ scores into 5 bins of 4: the sorted list has 107, 107 at positions 16 and 17, so one 107 goes to Bin 4 and the other to Bin 5. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=99">M8 L1–5 p.99–101</a></p>
+    </div>
+    <p>The IQ data (20 values, 72 to 120) shows how the two schemes differ. Equal-width with w = (120 − 72)/5 = 9.6 gives edges 72, 81.6, 91.2, 100.8, 110.4, 120 and counts <strong>1, 3, 6, 7, 3</strong>, a bell shape. Equal-frequency gives <strong>4, 4, 4, 4, 4</strong>, flat by design. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=95">M8 L1–5 p.95–101</a></p>
+    <div class="grid2">
+      <div class="box green">
+        <span class="tag">For binning</span>
+        <p>Reduces the effect of noise (that's the smoothing); turns continuous data into discrete; useful for data reduction and for <strong>generating concept hierarchies</strong>.</p>
+      </div>
+      <div class="box pink">
+        <span class="tag">Against binning</span>
+        <p>Loses information, the more so the coarser the bins; sensitive to the user-chosen number of bins and to outliers (equal-width especially).</p>
+      </div>
+    </div>
+    <p><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=85">M8 L1–5 p.85</a></p>
+
+    <h3 id="histogram-analysis">Histogram analysis</h3>
+    <p>Mechanically this is binning plus looking at the counts. You draw a histogram to see how the data is spread, and use that to choose the binning strategy (equal-width or equal-frequency) and where to cut. A crowded bucket can then be <strong>split further</strong>, recursively and top-down. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=104">M8 L1–5 p.104–106</a></p>
+    <p>Example: 52 prices of items sold, from $1 to $30. Equal-width buckets $1–10, $11–20, $21–30 hold 13, 25 and 14 items. The middle bucket is crowded, so it is split into $11–15 (10 items) and $16–20 (15). <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=107">M8 L1–5 p.107–109</a> Storing bucket counts instead of 52 values is also a form of data reduction (see <a class="xref" href="#compression">compression</a>).</p>
+
+    <h3 id="cluster-analysis">Cluster analysis</h3>
+    <p>Run a clustering algorithm on the values of attribute A. Each cluster becomes a bin, and every value is replaced by the cluster representative (its centroid plays the role of the bin mean). Clustering looks at the distribution of A <em>and</em> at how close the points are, so it can give high-quality intervals that do not cut through a natural group. It can work <strong>top-down</strong> (split a cluster into sub-clusters) or <strong>bottom-up</strong> (start with each point as its own cluster and merge), the divisive and agglomerative hierarchical clustering of ML. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=111">M8 L1–5 p.111–115</a></p>
+
+    <h3 id="entropy-split" data-short="Decision-tree (entropy) split">Decision-tree (entropy-based) discretization</h3>
+    <p>This one uses the class label. Pick the cut point that makes the two sides as <strong>pure</strong> as possible, i.e. with the <strong>smallest expected information</strong> (weighted entropy). Then repeat inside each side, recursively. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=118">M8 L1–5 p.118</a></p>
+    <div class="box yellow">
+      <p>Entropy(D) = − Σ p<sub>i</sub> log₂ p<sub>i</sub> &nbsp;&nbsp; (p<sub>i</sub> = fraction of D in class i)</p>
+      <p>Info for a cut at T: &nbsp; <strong>|D₁|/|D| · Entropy(D₁) + |D₂|/|D| · Entropy(D₂)</strong>. Choose the T that minimises it (equivalently, maximises the gain Entropy(D) − Info).</p>
+    </div>
+    <p>Temperature with class play = yes/no (14 rows, 9 yes and 5 no; candidate cuts lie midway between neighbouring distinct values): <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=119">M8 L1–5 p.119</a></p>
+    <pre>temp   64  65  68  69  70  71  72  75  80  81  83  85
+play   y   n   y   y   y   n   n,y y,y n   y   y   n</pre>
+    <ul>
+      <li>Entropy of the whole set: H(9/14, 5/14) = 0.940.</li>
+      <li>Cut A at 84: left = 13 rows (9 y, 4 n), right = {85} (pure n). Info = 13/14 · H(9/13, 4/13) = 13/14 · 0.890 = <strong>0.827</strong>, the lowest of all cuts. For comparison, a cut at 71.5 gives 6/14 · H(4/6, 2/6) + 8/14 · H(5/8, 3/8) = 0.939, which is barely better than not cutting.</li>
+      <li>Recurse on 64–83: cut B at 80.5 (right side {81, 83} is all yes) gives 11/13 · H(7/11, 4/11) = 0.800.</li>
+      <li>Continuing gives cuts at 84, 80.5, 77.5, 73.5, 70.5 and 66.5: six cuts, seven bins. Most bins are pure. {71, 72} cannot be made pure because the value 72 itself occurs with both classes; {64, 65} is simply left uncut in the final result. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=120">M8 L1–5 p.120–126</a></li>
+    </ul>
+    <p>The payoff: because the cuts are placed where the class changes, a few well-placed intervals separate the classes that equal-sized intervals would chop up. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=127">M8 L1–5 p.127</a> This is exactly the split criterion of ID3/C4.5 decision trees in ML.</p>
+
+    <h3 id="chimerge">χ² analysis: ChiMerge</h3>
+    <p>ChiMerge works <strong>bottom-up</strong>: <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=130">M8 L1–5 p.130–133</a></p>
+    <ol>
+      <li>Start with every distinct value as its own interval, e.g. A = {2, 3, 5, 6, 8, 10, 11, 14, 15} → [2], [3], [5], … , [15].</li>
+      <li>For every pair of <em>adjacent</em> intervals, compute χ² on the 2 × (number of classes) table of class counts.</li>
+      <li>Merge the pair with the <strong>lowest χ²</strong>.</li>
+      <li>Repeat until a stopping criterion holds: every adjacent pair has χ² above a significance threshold, or the number of intervals reaches a set limit.</li>
+    </ol>
+    <p>χ² = Σ (observed − expected)² / expected, with expected = row total × column total / N. A <strong>low χ²</strong> means the class distribution is about the same in both intervals, so the boundary between them carries no class information and can go. A high χ² means the classes differ, so keep them apart. Because the test is between interval and class, <mark>ChiMerge uses class labels: it is supervised.</mark> (Worked numbers: <a class="xref" href="ch11-q.html#ch11-q28">practice question</a>.)</p>
+
+    <h3 id="concept-hierarchy" data-short="Split/merge → concept hierarchies">Top-down vs bottom-up, and concept hierarchies</h3>
+    <p>Splitting starts from the whole range and finds cut points; merging starts from single values and joins neighbours. Either way, applying the method recursively produces a <strong>hierarchy of intervals</strong>, coarse at the top and fine at the bottom. That hierarchy is a <strong>concept hierarchy</strong> for a numeric attribute, which is why "concept hierarchy generation" is listed among the uses of binning. The prices example becomes:</p>
+    <figure>
+      <svg viewBox="0 0 640 200" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" font-size="13">
+        <g stroke="#141414" stroke-width="2" fill="none">
+          <line x1="320" y1="52" x2="120" y2="92"/><line x1="320" y1="52" x2="320" y2="92"/><line x1="320" y1="52" x2="520" y2="92"/>
+          <line x1="320" y1="124" x2="240" y2="152"/><line x1="320" y1="124" x2="400" y2="152"/>
+        </g>
+        <g stroke="#141414" stroke-width="2">
+          <rect x="250" y="20" width="140" height="32" fill="#FBE04B"/>
+          <rect x="60" y="92" width="120" height="32" fill="#C9B8FB"/>
+          <rect x="260" y="92" width="120" height="32" fill="#C9B8FB"/>
+          <rect x="460" y="92" width="120" height="32" fill="#C9B8FB"/>
+          <rect x="180" y="152" width="120" height="32" fill="#fff"/>
+          <rect x="340" y="152" width="120" height="32" fill="#fff"/>
+        </g>
+        <g text-anchor="middle" font-family="Space Mono, monospace" font-size="12">
+          <text x="320" y="41">$1–30 (52)</text>
+          <text x="120" y="113">$1–10 (13)</text>
+          <text x="320" y="113">$11–20 (25)</text>
+          <text x="520" y="113">$21–30 (14)</text>
+          <text x="240" y="173">$11–15 (10)</text>
+          <text x="400" y="173">$16–20 (15)</text>
+        </g>
+      </svg>
+      <figcaption>Recursive top-down splitting of price (item counts in brackets) builds a concept hierarchy. Roll-up moves up this tree; drill-down moves down it.</figcaption>
+    </figure>
+    <div class="box blue">
+      <p>Concept hierarchies are what roll-up and drill-down walk along in a data cube (city → country, month → quarter, and numeric ranges like these). See <a class="xref" href="ch12.html#hierarchies">Chapter 12</a>.</p>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="sampling">Sampling</h2>
+    <p>Mining all of a huge data set is expensive, so you work on a <strong>representative subset</strong>. Four schemes are in scope: two forms of simple random sampling, cluster sampling and stratified sampling. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/45%20-%20Module%208%20Lecture%208%20-%20Sampling.pdf#page=2">M8 L8 p.2–3</a></p>
+
+    <h3 id="srs">Simple random sampling: with and without replacement</h3>
+    <p>In both, every unit still in the pool has an equal chance at each draw. The only difference is whether a drawn unit goes back. Ten balls numbered 1–10, four draws: <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/45%20-%20Module%208%20Lecture%208%20-%20Sampling.pdf#page=5">M8 L8 p.5–14</a></p>
+    <div class="grid2">
+      <div class="box">
+        <span class="tag">SRSWOR (without)</span>
+        <p>Draw 5 (N = 10), 7 (N = 9), 10 (N = 8), 1 (N = 7) → {1, 10, 7, 5}. The pool shrinks; no duplicates possible.</p>
+      </div>
+      <div class="box">
+        <span class="tag">SRSWR (with)</span>
+        <p>Draw 5, 7, 10, 5, with N = 10 every time → (5, 7, 10, 5). The repeated 5 is the signature of "with replacement".</p>
+      </div>
+    </div>
+    <table>
+      <tr><th></th><th>SRSWOR</th><th>SRSWR</th></tr>
+      <tr><td>Unit put back?</td><td>no</td><td>yes</td></tr>
+      <tr><td>Duplicates?</td><td>impossible</td><td>possible</td></tr>
+      <tr><td>Pool at each draw</td><td>N, N−1, N−2, …</td><td>N every time</td></tr>
+      <tr><td>Draws independent?</td><td>no</td><td>yes</td></tr>
+      <tr><td class="hi"><strong>Number of possible samples</strong></td><td class="hi"><strong>C(N, n)</strong> (unordered sets)</td><td class="hi"><strong>Nⁿ</strong> (ordered draw sequences)</td></tr>
+      <tr><td class="hi"><strong>P(one particular sample)</strong></td><td class="hi"><strong>1 / C(N, n)</strong></td><td class="hi"><strong>1 / Nⁿ</strong></td></tr>
+      <tr><td>P(a given unit ends up in the sample)</td><td>n / N</td><td>1 − (1 − 1/N)ⁿ</td></tr>
+    </table>
+    <p><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/45%20-%20Module%208%20Lecture%208%20-%20Sampling.pdf#page=16">M8 L8 p.16–17</a> <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/45%20-%20Module%208%20Lecture%208%20-%20Sampling.pdf#page=23">M8 L8 p.23–24</a></p>
+    <p><strong>Why 1/C(N, n) for SRSWOR.</strong> Taken on its own, each draw picks a given unit with probability 1/N: for the second draw, (N−1)/N · 1/(N−1) = 1/N. That is what makes the wrong shortcut tempting. The draws are not independent, so you cannot multiply n factors of 1/N (that would give 1/Nⁿ, the SRSWR answer). <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/45%20-%20Module%208%20Lecture%208%20-%20Sampling.pdf#page=17">M8 L8 p.17</a> Instead, multiply the conditional chances that each next draw lands somewhere in the target set {u₁, …, uₙ} among the units still left:</p>
+    <pre>P = n/N · (n−1)/(N−1) · (n−2)/(N−2) ··· 1/(N−n+1) = n!(N−n)!/N! = 1/C(N,n)</pre>
+    <p>Check with N = 4, n = 2: six samples {12, 13, 14, 23, 24, 34}, each with probability 2/4 · 1/3 = 1/6. For SRSWR the draws <em>are</em> independent, so (1/N)·(1/N)···(1/N) = 1/Nⁿ is legitimate. <mark>Counting convention: an SRSWOR sample is an unordered set, so C(N, n); an SRSWR sample is an ordered sequence of draws, so Nⁿ.</mark> (Counted as ordered sequences, SRSWOR would give N(N−1)···(N−n+1), which is n! sequences per set; the probability of a particular set is still 1/C(N, n). Counted as unordered multisets, SRSWR has C(N+n−1, n) samples, but they are not equally likely: (5, 5) has probability 1/N² while {5, 7} has 2/N². That is why SRSWR is counted as ordered sequences.)</p>
+    <div class="box green">
+      <span class="tag">Shortcut</span>
+      <p>For fixed n, C(N, n) grows with N, so the chance of any one SRSWOR sample <strong>falls</strong> as the population grows (but never reaches 0). For fixed N, C(N, n) rises then falls in n and peaks at <strong>n = N/2</strong> (for odd N, at the two middle values). So in a "most possible samples" question, an option with both the largest N and n = N/2 wins outright; otherwise compare the counts, because a large N with a lopsided n can lose (C(100, 10) ≈ 1.7 × 10¹³ &lt; C(50, 25) ≈ 1.3 × 10¹⁴). <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/45%20-%20Module%208%20Lecture%208%20-%20Sampling.pdf#page=19">M8 L8 p.19–22</a></p>
+    </div>
+
+    <h3 id="cluster-stratified">Cluster and stratified sampling</h3>
+    <p>Both start by <strong>partitioning</strong> the population into groups (every element in exactly one group). They differ in what happens next.</p>
+    <figure>
+      <svg viewBox="0 0 660 210" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" font-size="12">
+        <text x="20" y="20" font-weight="700">Cluster: pick some groups, take them whole</text>
+        <g stroke="#141414" stroke-width="2">
+          <circle cx="60" cy="70" r="30" fill="#C3F07A"/><circle cx="135" cy="70" r="30" fill="#fff"/><circle cx="210" cy="70" r="30" fill="#fff"/>
+          <circle cx="60" cy="145" r="30" fill="#fff"/><circle cx="135" cy="145" r="30" fill="#C3F07A"/><circle cx="210" cy="145" r="30" fill="#fff"/>
+        </g>
+        <g fill="#141414">
+          <circle cx="50" cy="62" r="4"/><circle cx="70" cy="62" r="4"/><circle cx="50" cy="80" r="4"/><circle cx="70" cy="80" r="4"/>
+          <circle cx="125" cy="62" r="4"/><circle cx="145" cy="62" r="4"/><circle cx="125" cy="80" r="4"/><circle cx="145" cy="80" r="4"/>
+          <circle cx="200" cy="62" r="4"/><circle cx="220" cy="62" r="4"/><circle cx="200" cy="80" r="4"/><circle cx="220" cy="80" r="4"/>
+          <circle cx="50" cy="137" r="4"/><circle cx="70" cy="137" r="4"/><circle cx="50" cy="155" r="4"/><circle cx="70" cy="155" r="4"/>
+          <circle cx="125" cy="137" r="4"/><circle cx="145" cy="137" r="4"/><circle cx="125" cy="155" r="4"/><circle cx="145" cy="155" r="4"/>
+          <circle cx="200" cy="137" r="4"/><circle cx="220" cy="137" r="4"/><circle cx="200" cy="155" r="4"/><circle cx="220" cy="155" r="4"/>
+        </g>
+        <text x="20" y="200" font-family="Space Mono, monospace" font-size="11">2 of 6 clusters chosen at random → all 8 people</text>
+        <text x="350" y="20" font-weight="700">Stratified: every group, a few from each</text>
+        <g stroke="#141414" stroke-width="2">
+          <rect x="350" y="35" width="290" height="40" fill="#FBE04B"/>
+          <rect x="350" y="85" width="290" height="40" fill="#86D3FA"/>
+          <rect x="350" y="135" width="290" height="40" fill="#F6A8D6"/>
+        </g>
+        <g font-family="Space Mono, monospace" font-size="11">
+          <text x="358" y="59">youth (4)</text><text x="358" y="109">middle (8)</text><text x="358" y="159">senior (2)</text>
+        </g>
+        <g stroke="#141414" stroke-width="2" fill="#fff">
+          <circle cx="470" cy="55" r="5"/><circle cx="495" cy="55" r="5"/><circle cx="520" cy="55" r="5"/><circle cx="545" cy="55" r="5"/>
+          <circle cx="470" cy="105" r="5"/><circle cx="490" cy="105" r="5"/><circle cx="510" cy="105" r="5"/><circle cx="530" cy="105" r="5"/><circle cx="550" cy="105" r="5"/><circle cx="570" cy="105" r="5"/><circle cx="590" cy="105" r="5"/><circle cx="610" cy="105" r="5"/>
+          <circle cx="470" cy="155" r="5"/><circle cx="495" cy="155" r="5"/>
+        </g>
+        <g fill="#141414">
+          <circle cx="470" cy="55" r="5"/><circle cx="520" cy="55" r="5"/>
+          <circle cx="490" cy="105" r="5"/><circle cx="530" cy="105" r="5"/><circle cx="570" cy="105" r="5"/><circle cx="610" cy="105" r="5"/>
+          <circle cx="495" cy="155" r="5"/>
+        </g>
+        <text x="350" y="200" font-family="Space Mono, monospace" font-size="11">random 50% of every stratum → 2 + 4 + 1 = 7</text>
+      </svg>
+      <figcaption>Filled dots = selected. Cluster sampling leaves whole groups out; stratified sampling never does.</figcaption>
+    </figure>
+    <p><strong>Cluster sampling.</strong> Form clusters, choose one or more clusters <strong>at random</strong> (each cluster equally likely), and study the elements of the chosen clusters (all of them, or a random sample inside each, which is two-stage cluster sampling). Clusters are typically natural, convenient units. In a database they can be disk pages: with tuples stored 100 per block, a cluster sample with s = 2 takes, say, all of T201–T300 and T701–T800, one block read per cluster, which makes it cheap (records grouped into blocks, as in <a class="xref" href="ch08.html#blocks">Chapter 8</a>). <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/45%20-%20Module%208%20Lecture%208%20-%20Sampling.pdf#page=25">M8 L8 p.25–29</a></p>
+    <p><strong>Stratified sampling.</strong> Divide a heterogeneous population into strata that are each homogeneous, draw a simple random sample from <strong>every</strong> stratum, and combine: n = n₁ + n₂ + … + n<sub>k</sub>. Every subgroup is guaranteed to be represented. With 14 tuples by age (youth 4, middle-aged 8, senior 2), sampling 50% of each stratum gives 2 + 4 + 1 = 7 and keeps the 4 : 8 : 2 mix (proportional allocation). A plain SRSWOR of 7 from the 14 would miss both seniors with probability C(12,7)/C(14,7) = 792/3432 = 3/13 ≈ 23%. That is why stratification suits skewed data. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/45%20-%20Module%208%20Lecture%208%20-%20Sampling.pdf#page=30">M8 L8 p.30–32</a></p>
+    <div class="box blue">
+      <p>In ML, <code>train_test_split(X, y, test_size=0.25, stratify=y)</code> is stratified sampling with the class label as the stratum: with four 0s and four 1s, the 2-row test set gets one of each. Stratified k-fold cross-validation uses the same idea. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/45%20-%20Module%208%20Lecture%208%20-%20Sampling.pdf#page=33">M8 L8 p.33</a></p>
+    </div>
+
+    <h3 id="identify-scheme" data-short="Naming the scheme">Naming the scheme in a word problem</h3>
+    <div class="box green">
+      <span class="tag">Shortcut</span>
+      <ul>
+        <li><strong>Some groups</strong> chosen at random, everyone in them studied (or sampled) → <strong>cluster</strong>. Not every group appears.</li>
+        <li><strong>Every group</strong> appears, a random few taken from each → <strong>stratified</strong>. The goal words are "ensure coverage of each …".</li>
+        <li>One random draw from the whole list, no grouping → <strong>simple random</strong>. Then ask whether the same unit can be picked twice: yes → SRSWR, no → SRSWOR.</li>
+        <li>Whoever is easiest to reach, no random choice at all → <strong>convenience</strong> sampling. It turns up as a distractor option; any scheme above involves a random choice. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/45%20-%20Module%208%20Lecture%208%20-%20Sampling.pdf#page=41">M8 L8 p.41</a></li>
+      </ul>
+    </div>
+    <p>Applied: 5 random trains, survey everyone aboard → cluster. Checkpoints at random road locations, inspect every driver there → cluster. 3 random students from <em>each</em> student organization → stratified. Random dorms, then a random sample of students in each chosen dorm → still cluster (two-stage), because only some dorms appear. Ensuring both sexes are covered within each dorm → stratified. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/45%20-%20Module%208%20Lecture%208%20-%20Sampling.pdf#page=35">M8 L8 p.35–42</a> (All of these are worked on the <a class="xref" href="ch11-q.html#ch11-q21">practice page</a>.)</p>
+
+    <!-- ===================================================== -->
+    <h2 id="compression">Compression and dimensionality reduction</h2>
+    <p><strong>Data compression</strong> represents data (text, images, sound, tables) in as few bits as possible while still meeting the minimum requirement for reconstruction. It works by removing redundancy. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/46%20-%20Module%208%20Lecture%209-14%20-%20Data%20Warehousing.pdf#page=12">M8 L9–14 p.12</a> The two families are split by what reconstruction gives back: <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/46%20-%20Module%208%20Lecture%209-14%20-%20Data%20Warehousing.pdf#page=13">M8 L9–14 p.13–17</a></p>
+    <figure>
+      <svg viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" font-size="13">
+        <g stroke="#141414" stroke-width="2">
+          <rect x="20" y="20" width="150" height="40" fill="#FBE04B"/>
+          <rect x="300" y="20" width="160" height="40" fill="#C9B8FB"/>
+          <rect x="300" y="98" width="230" height="40" fill="#F6A8D6"/>
+        </g>
+        <g stroke="#141414" stroke-width="2" fill="none">
+          <line x1="170" y1="34" x2="294" y2="34"/><polyline points="286,29 296,34 286,39"/>
+          <line x1="300" y1="50" x2="176" y2="50"/><polyline points="184,45 174,50 184,55"/>
+          <line x1="415" y1="60" x2="415" y2="92"/><polyline points="410,84 415,94 420,84"/>
+        </g>
+        <g text-anchor="middle">
+          <text x="95" y="45" font-weight="600">Original data</text>
+          <text x="380" y="45" font-weight="600">Compressed</text>
+          <text x="415" y="123" font-weight="600">Original, approximated</text>
+        </g>
+        <g font-family="Space Mono, monospace" font-size="11">
+          <text x="200" y="26">compress</text>
+          <text x="180" y="72">lossless: exact</text>
+          <text x="425" y="82">lossy</text>
+        </g>
+      </svg>
+    </figure>
+    <ul>
+      <li><strong>Lossless</strong>: the original can be reconstructed <em>exactly</em> from the compressed version. Nothing is lost.</li>
+      <li><strong>Lossy</strong>: only an approximation can be reconstructed. Some insignificant detail is thrown away, which buys a much better compression ratio; there is a trade-off between quality and speed.</li>
+    </ul>
+    <p><strong>Dimensionality reduction</strong> compresses by cutting the number of attributes. <strong>PCA</strong> replaces the original d attributes with a few new ones (principal components), the directions along which the data varies most. Keeping only, say, 5 components stores each row in 5 numbers instead of d. Reconstruction from those 5 is approximate, so PCA used this way is <strong>lossy</strong>; only keeping every component gives the data back exactly. <a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/46%20-%20Module%208%20Lecture%209-14%20-%20Data%20Warehousing.pdf#page=12">M8 L9–14 p.12, p.15</a></p>
+    <div class="box blue">
+      <p><strong>One family.</strong> Several things in this chapter shrink the data in different ways: sampling keeps fewer <em>rows</em>, PCA keeps fewer <em>columns</em>, and histograms, binning and clustering keep fewer <em>distinct values</em> (bucket counts or representatives). In general none of these can give the original back exactly, so they are lossy in the compression sense. PCA itself is covered under dimensionality reduction in the ML part of the syllabus.</p>
+    </div>
+
+    <div class="pager">
+      <a href="ch10.html"><small>← Previous</small>ER model</a>
+      <a href="ch11-q.html"><small>Practice →</small>Questions for this chapter</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>

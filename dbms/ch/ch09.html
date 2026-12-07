@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B-trees &amp; B+ trees · DBMS & Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch09" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <span>09 · B-trees &amp; B+ trees</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch09-q.html">Practice →</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 09 · Module 5, Lectures 11–19</span>
+    <h1>B-trees &amp; <span class="hl">B+ trees.</span></h1>
+    <p class="lede">A multilevel index that keeps itself balanced as the file changes. One node is one disk block, so the questions are about counting: how many pointers fit in a block, how many keys fit in a few levels, and how many blocks a search reads.</p>
+
+
+    <!-- ===================================================== -->
+    <h2 id="why-dynamic">Why a dynamic, disk-shaped tree</h2>
+
+    <p>Every index in the previous chapter (primary, clustering, secondary, multilevel, ISAM) is <strong>static</strong>. It is built over a file that rarely changes, and an insert or delete can force index blocks to be rewritten level by level. For a <em>dynamic</em> file you want a multilevel index that rebalances itself on every insert and delete. That is what B-trees and B+ trees are: dynamic multilevel indexes, “modification friendly”. <a class="xref" href="ch08.html#multilevel">Multilevel index and ISAM</a> <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=16">M5 L11–15 p.16</a></p>
+
+    <p><strong>Why not just a balanced BST or AVL tree?</strong> In memory a node is a few bytes. On disk the unit of transfer is a block (typically 4 KB), so each node would be its own block, holding one key and wasting the rest.</p>
+
+    <div class="box blue">
+      <span class="tag">Worked</span>
+      <p><strong>10<sup>6</sup> records, balanced BST/AVL as the index.</strong> A perfectly balanced binary tree needs ⌈log₂(10⁶+1)⌉ = 20 levels (2²⁰ − 1 = 1,048,575 ≥ 10⁶). One node per block means 20 index-block reads, plus 1 for the data block: <strong>21 block accesses</strong> per lookup. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=27">M5 L11–15 p.27</a></p>
+      <p>The fix is to make <strong>one node = one block</strong> and pack hundreds of keys into it. The B+ tree built later in this chapter holds the same million keys in 3 levels: <strong>4 accesses instead of 21</strong> (<a class="xref" href="#bplus-capacity">worked out here</a>).</p>
+    </div>
+
+    <p>A disk tree has two goals: <strong>few levels</strong> (each level costs one I/O) and <strong>full blocks</strong> (no wasted space). A plain multiway search tree guarantees neither. The B-tree adds two constraints that do: <em>all leaves on one level</em> (balance, so the height stays logarithmic) and <em>every node at least half full</em>.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="b-tree">B-tree of order p</h2>
+
+    <p>A <strong>multiway search tree</strong> generalises the BST: a node holds k keys in sorted order, and they split the key space into k+1 ranges, one per child. A B-tree is a multiway search tree with balance and occupancy rules on top.</p>
+
+    <div class="box yellow">
+      <span class="tag">Convention</span>
+      <p><strong>Order p = the maximum number of child pointers in a node.</strong> (Knuth's definition, used by Navathe and Korth, and the default in GATE.) So a node holds at most p − 1 keys. In every node: <strong>q child pointers ⇔ q − 1 keys</strong>, whatever the book calls “order”. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=46">M5 L11–15 p.46</a></p>
+    </div>
+
+    <h3 id="node-structure">Pointers and the node layout</h3>
+
+    <ul>
+      <li><strong>Block pointer</strong> (Pb; written P in the previous chapter, where the search key is V and the record pointer P<sub>R</sub>): the address of a block. Since a node is a block, block pointer ≡ node pointer ≡ tree pointer ≡ child pointer ≡ “index pointer”.</li>
+      <li><strong>Record pointer</strong> (Pr): block address + offset of the record inside the block, so normally Pr ≥ Pb.</li>
+      <li><strong>Data pointer</strong>: whatever a key uses to reach its record. A record pointer by default; a block pointer if the question says so (or gives only one pointer size).</li>
+    </ul>
+
+    <p>A B-tree node interleaves child pointers with ⟨key, data pointer⟩ pairs:</p>
+    <pre>P1 ⟨K1, Pr1⟩ P2 ⟨K2, Pr2⟩ P3 … ⟨K(q−1), Pr(q−1)⟩ Pq          (q ≤ p)
+subtree under P1 : X &lt; K1      under Pi : K(i−1) &lt; X &lt; Ki      under Pq : X &gt; K(q−1)</pre>
+
+    <p><strong>Every key carries its own record pointer</strong>, in internal nodes too. A leaf has exactly the same layout, with all its child pointers NULL. So in a B-tree <mark>all nodes have the same structure</mark>, and the NULL pointer slots in leaves still take space. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=55">M5 L11–15 p.55</a></p>
+
+    <figure>
+      <svg viewBox="0 0 700 230" xmlns="http://www.w3.org/2000/svg" font-family="Space Mono, monospace" font-size="13">
+        <g stroke="#141414" stroke-width="2">
+          <!-- row 1: B-tree node -->
+          <rect x="190" y="14" width="440" height="40" fill="#fff" stroke-dasharray="5 4"/>
+          <rect x="190" y="14" width="30" height="40" fill="#86D3FA"/>
+          <rect x="220" y="14" width="40" height="40" fill="#FBE04B"/>
+          <rect x="260" y="14" width="34" height="40" fill="#F6A8D6"/>
+          <rect x="294" y="14" width="30" height="40" fill="#86D3FA"/>
+          <rect x="324" y="14" width="40" height="40" fill="#FBE04B"/>
+          <rect x="364" y="14" width="34" height="40" fill="#F6A8D6"/>
+          <rect x="398" y="14" width="30" height="40" fill="#86D3FA"/>
+          <rect x="428" y="14" width="40" height="40" fill="#FBE04B"/>
+          <rect x="468" y="14" width="34" height="40" fill="#F6A8D6"/>
+          <rect x="502" y="14" width="30" height="40" fill="#86D3FA"/>
+          <!-- row 2: B+ internal -->
+          <rect x="190" y="94" width="440" height="40" fill="#fff" stroke-dasharray="5 4"/>
+          <rect x="190" y="94" width="30" height="40" fill="#86D3FA"/>
+          <rect x="220" y="94" width="40" height="40" fill="#FBE04B"/>
+          <rect x="260" y="94" width="30" height="40" fill="#86D3FA"/>
+          <rect x="290" y="94" width="40" height="40" fill="#FBE04B"/>
+          <rect x="330" y="94" width="30" height="40" fill="#86D3FA"/>
+          <rect x="360" y="94" width="40" height="40" fill="#FBE04B"/>
+          <rect x="400" y="94" width="30" height="40" fill="#86D3FA"/>
+          <rect x="430" y="94" width="40" height="40" fill="#FBE04B"/>
+          <rect x="470" y="94" width="30" height="40" fill="#86D3FA"/>
+          <rect x="500" y="94" width="40" height="40" fill="#FBE04B"/>
+          <rect x="540" y="94" width="30" height="40" fill="#86D3FA"/>
+          <!-- row 3: B+ leaf -->
+          <rect x="190" y="174" width="440" height="40" fill="#fff" stroke-dasharray="5 4"/>
+          <rect x="190" y="174" width="40" height="40" fill="#FBE04B"/>
+          <rect x="230" y="174" width="34" height="40" fill="#F6A8D6"/>
+          <rect x="264" y="174" width="40" height="40" fill="#FBE04B"/>
+          <rect x="304" y="174" width="34" height="40" fill="#F6A8D6"/>
+          <rect x="338" y="174" width="40" height="40" fill="#FBE04B"/>
+          <rect x="378" y="174" width="34" height="40" fill="#F6A8D6"/>
+          <rect x="412" y="174" width="40" height="40" fill="#FBE04B"/>
+          <rect x="452" y="174" width="34" height="40" fill="#F6A8D6"/>
+          <rect x="486" y="174" width="30" height="40" fill="#86D3FA"/>
+          <line x1="516" y1="194" x2="648" y2="194"/>
+          <polygon points="648,188 660,194 648,200" fill="#141414"/>
+        </g>
+        <g fill="#141414" text-anchor="middle">
+          <text x="205" y="39">P</text><text x="240" y="39">K</text><text x="277" y="39">Pr</text>
+          <text x="309" y="39">P</text><text x="344" y="39">K</text><text x="381" y="39">Pr</text>
+          <text x="413" y="39">P</text><text x="448" y="39">K</text><text x="485" y="39">Pr</text>
+          <text x="517" y="39">P</text>
+          <text x="205" y="119">P</text><text x="240" y="119">K</text><text x="275" y="119">P</text><text x="310" y="119">K</text>
+          <text x="345" y="119">P</text><text x="380" y="119">K</text><text x="415" y="119">P</text><text x="450" y="119">K</text>
+          <text x="485" y="119">P</text><text x="520" y="119">K</text><text x="555" y="119">P</text>
+          <text x="210" y="199">K</text><text x="247" y="199">Pr</text><text x="284" y="199">K</text><text x="321" y="199">Pr</text>
+          <text x="358" y="199">K</text><text x="395" y="199">Pr</text><text x="432" y="199">K</text><text x="469" y="199">Pr</text>
+          <text x="501" y="199">P</text>
+          <text x="664" y="198" font-size="11" text-anchor="start">next</text>
+        </g>
+        <g font-family="Poppins, sans-serif" font-size="13" fill="#141414">
+          <text x="0" y="31" font-weight="700">B-tree node</text>
+          <text x="0" y="48" font-size="11">(leaf: same, P = NULL)</text>
+          <text x="0" y="111" font-weight="700">B+ internal node</text>
+          <text x="0" y="128" font-size="11">keys + child pointers only</text>
+          <text x="0" y="191" font-weight="700">B+ leaf node</text>
+          <text x="0" y="208" font-size="11">(key, Pr) pairs + 1 next ptr</text>
+        </g>
+      </svg>
+      <figcaption>The dashed outline is one block. Blue = block (child) pointer, yellow = key, pink = record pointer. Dropping the record pointers lets a B+ internal node fit more keys and children in the same block. That is the whole fan-out argument of this chapter.</figcaption>
+    </figure>
+
+    <h3 id="occupancy">The rules</h3>
+    <ol>
+      <li><strong>Search-tree order:</strong> keys sorted inside a node; a child holds only keys between its two neighbouring keys.</li>
+      <li><strong>All leaves on the same level.</strong></li>
+      <li><strong>At least half full (≥ 50% of the order):</strong> the root has 2 to p children (unless it is the only node); every other node has ⌈p/2⌉ to p children.</li>
+      <li>A node with q children has q − 1 keys and q − 1 data pointers.</li>
+    </ol>
+
+    <table>
+      <tr><th>B-tree, order p</th><th>child pointers</th><th>keys</th></tr>
+      <tr><td>Root</td><td>2 … p</td><td>1 … p − 1</td></tr>
+      <tr><td>Every other node</td><td>⌈p/2⌉ … p</td><td>⌈p/2⌉ − 1 … p − 1</td></tr>
+    </table>
+    <p>Example: order 7 → root holds 1–6 keys, every other node 3–6 keys. Write <strong>t = ⌈p/2⌉</strong> for the minimum number of children of a non-root node. The capacity formulas below use it. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=59">M5 L11–15 p.59</a></p>
+
+    <p>Because a key's left subtree holds only smaller keys and its right subtree only larger ones, <strong>a B-tree on distinct keys never stores a key twice</strong>. Hold on to that: it is the first thing that changes in a B+ tree.</p>
+
+    <h3 id="legal-orders">Which orders make a given tree legal?</h3>
+
+    <div class="box green">
+      <span class="tag">Method</span>
+      <p>Let k<sub>max</sub> = the most keys in any node and k<sub>min</sub> = the fewest keys in any <em>non-root</em> node.</p>
+      <ul>
+        <li>Upper occupancy: p − 1 ≥ k<sub>max</sub> ⇒ <strong>p ≥ k<sub>max</sub> + 1</strong>.</li>
+        <li>Lower occupancy: ⌈p/2⌉ − 1 ≤ k<sub>min</sub> ⇒ <strong>⌈p/2⌉ ≤ k<sub>min</sub> + 1</strong>.</li>
+      </ul>
+      <p>Ignore the root for the lower bound: it only needs one key. Then check that the keys are in search-tree order and the leaves are level.</p>
+    </div>
+
+    <div class="box blue">
+      <span class="tag">Worked</span>
+      <p>The Cormen exercise tree <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=68">M5 L11–15 p.68</a>:</p>
+<pre>                    [M]
+          [D H]                [Q T X]
+   [B C] [F G] [J K L]   [N P] [R S] [V W] [Y Z]</pre>
+      <p>k<sub>max</sub> = 3 ([J K L], [Q T X]) ⇒ p ≥ 4. k<sub>min</sub> = 2 ⇒ ⌈p/2⌉ ≤ 3 ⇒ p ≤ 6. <strong>Legal for p = 4, 5, 6.</strong> At p = 3, [Q T X] has 4 children (too many). At p = 7 every non-root node needs ≥ 3 keys, and [D H] and [B C] fail. Order 1 is never possible: a single key already needs two children.</p>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="order-from-block">Order from block size</h2>
+
+    <p>One node must fit in one block. Count what a full node holds (p child pointers, p − 1 keys, p − 1 data pointers) and take the largest integer p that fits:</p>
+    <pre>B-tree:    p·Pb + (p − 1)·(K + Pr)  ≤  B  − (block header, if any)</pre>
+    <p>This is the fan-out step of the <a class="xref" href="ch08.html#single-level-cost">previous chapter</a>, fo = ⌊B / (key + pointer)⌋, with a node's contents counted exactly: one more child pointer than keys, and here a record pointer with every key. Everything after it is the same arithmetic too: levels from fan-out (<a class="xref" href="ch08.html#multilevel">r<sub>k+1</sub> = ⌈r<sub>k</sub>/fo⌉</a>), and a search reads at most one block per level plus the data block.</p>
+
+    <div class="box blue" id="running-example">
+      <span class="tag">Running example</span>
+      <p>The rest of the chapter reuses this setup: <strong>block 4096 B, key 4 B, block pointer 8 B</strong>, no header (Ullman Ex. 14.10). <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=88">M5 L11–15 p.88</a></p>
+      <ul>
+        <li><strong>Pr = 8 B:</strong> 8p + 12(p − 1) ≤ 4096 ⇒ 20p ≤ 4108 ⇒ p ≤ 205.4 ⇒ <strong>p = 205</strong> (204 keys per node).</li>
+        <li><strong>Pr = 9 B:</strong> 8p + 13(p − 1) ≤ 4096 ⇒ 21p ≤ 4109 ⇒ p ≤ 195.7 ⇒ <strong>p = 195</strong>.</li>
+      </ul>
+      <p>Keep 205 in mind. The B+ tree will reach <strong>341</strong> with the same block.</p>
+    </div>
+
+    <p>If the block has a header, subtract it first. Example: 2 KB block, 56 B header, 12 B pointers, 8 B key gives (y + 1)·12 + y·(8 + 12) ≤ 1992 ⇒ 32y ≤ 1980 ⇒ y = 61 keys, so order 62.</p>
+
+    <h3 id="other-order-defs" data-short="Other definitions of “order”">When a question defines “order” differently</h3>
+    <p>Do not memorise a formula per definition. Find <strong>t = the maximum number of child pointers that fit</strong> from the default inequality, then translate t into the question's wording. Pointers = keys + 1 under every definition. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=198">M5 L11–15 p.198</a></p>
+
+    <table>
+      <tr><th>Question's definition of order p</th><th>Translate</th><th>1 KB, K 9, Pr 7, Pb 6 (t = 47)</th></tr>
+      <tr><td>max child pointers (default)</td><td>p = t</td><td>47</td></tr>
+      <tr><td>max keys per node</td><td>p = t − 1</td><td>46</td></tr>
+      <tr><td>non-root: p to 2p keys</td><td>2p ≤ t − 1</td><td>23</td></tr>
+      <tr><td>non-root: p to 2p pointers (Cormen's minimum degree)</td><td>2p ≤ t</td><td>23 (max 45 keys)</td></tr>
+      <tr><td>“order of a <em>leaf</em>” = max (key, Pr) pairs</td><td>same as internal: t − 1</td><td>46</td></tr>
+    </table>
+    <p>Here 6t + 16(t − 1) ≤ 1024 ⇒ 22t ≤ 1040 ⇒ t = 47.</p>
+
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p><strong>A B-tree leaf has the same order as an internal node.</strong> Its NULL child pointers still occupy their slots, so “order of a leaf node of a B-tree” is answered with the same inequality (46 above, not 1024/16 = 64). Use p·(K + Pr) ≤ B only if the question explicitly describes a variant whose leaves store no child pointers (CLRS 18.2-5). That variant gives 64 keys per leaf and 46 per internal node here. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=207">M5 L11–15 p.207</a></p>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="search">Searching a B-tree, and its cost</h2>
+
+    <p>Start at the root. Binary-search the keys in the node. If the key is there, follow its record pointer to the data. Otherwise go down the child whose range contains it, and repeat. Each node visited is one block read.</p>
+
+<pre>                         [24]                                   order 4
+             [15 20]                    [33 45 48]
+   [10 12] [18] [21 23]     [30 31] [38] [47] [50 52 60]</pre>
+    <ul>
+      <li><strong>Search 46</strong>: 24 → [33 45 48] → [47], not found. <strong>3 block reads, unsuccessful.</strong></li>
+      <li><strong>Search 15</strong>: found in level 2. Index I/O = 2, plus 1 data block = <strong>3</strong>.</li>
+      <li><strong>Search 24</strong>: found in the root. <strong>1 + 1 = 2</strong>. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=93">M5 L11–15 p.93</a></li>
+    </ul>
+    <p>Because internal keys carry record pointers, <strong>a successful search can stop at any level</strong>. An unsuccessful search always reaches a leaf. Worst case = number of levels + 1 data block.</p>
+
+    <p><strong>CPU time.</strong> The worst case is the tallest tree, where every node is minimally filled, so the height is O(log<sub>p/2</sub> n). Each node costs a binary search, O(log₂(p/2)). The product is log₂n / log₂(p/2) × log₂(p/2) = <strong>O(log₂ n)</strong>, the same as an AVL tree. The B-tree's gain is not CPU time. It is far fewer levels, and so far fewer disk reads. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=109">M5 L11–15 p.109</a></p>
+
+    <!-- ===================================================== -->
+    <h2 id="insertion">Insertion: always at a leaf, split upward</h2>
+
+    <ol>
+      <li>Search for the key. The search ends at a leaf, and <strong>insertion always starts at that leaf</strong>. Never place a new key in an internal node directly.</li>
+      <li>If the leaf has room (fewer than p − 1 keys), insert it in sorted position. Done.</li>
+      <li>If the leaf now has <strong>p keys, it overflows</strong>. Split it into two nodes and <strong>move the middle key up</strong> into the parent.</li>
+      <li>If the parent overflows, split it the same way, and so on upward. If the root splits, the middle key becomes a new root and <strong>the height grows by one</strong>. This is the only way a B-tree grows, which is why all leaves stay on one level. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=117">M5 L11–15 p.117</a></li>
+    </ol>
+
+    <h3 id="odd-order">Odd order: the middle is unique</h3>
+    <p>With odd p, an overflowing node has p keys, an odd number, so it has one middle key.</p>
+    <div class="box blue">
+      <span class="tag">Worked</span>
+      <p><strong>Order 3</strong> (1–2 keys per node). Insert 78, 52, 81, 40, 33, 90, 85, 20, 38. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=127">M5 L11–15 p.127</a></p>
+<pre>78, 52      [52 78]
+81          52 78 81 overflows → 78 up        [78] / [52] [81]
+40          leaf [40 52]                       (not into the root!)
+33          33 40 52 → 40 up                   [40 78] / [33] [52] [81]
+90          leaf [81 90]
+85          81 85 90 → 85 up → parent 40 78 85 overflows → 78 up (new root)
+            [78] / [40] [85] / [33] [52] [81] [90]
+20          leaf [20 33]
+38          20 33 38 → 33 up into [40] → [33 40]
+
+final:                [78]
+               [33 40]        [85]
+           [20] [38] [52]   [81] [90]          3 levels, 5 splits</pre>
+    </div>
+
+    <h3 id="even-order">Even order: choose a bias, and never mix</h3>
+    <p>With even p the overflowing node has p keys, an even number, so there are two middles. One half must get the extra key:</p>
+    <ul>
+      <li><strong>Right-biased split:</strong> the right node gets more. The lower middle (position p/2) goes up.</li>
+      <li><strong>Left-biased split:</strong> the left node gets more. The upper middle (position p/2 + 1) goes up.</li>
+    </ul>
+    <div class="box blue">
+      <span class="tag">Worked</span>
+      <p>Order 4 (1–3 keys). Insert 5 into <code>[30] / [10 20 25] [50 70]</code>. The leaf becomes 5 10 20 25. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=148">M5 L11–15 p.148</a></p>
+      <div class="grid2">
+<pre>right-biased: 10 up
+     [10 30]
+ [5] [20 25] [50 70]</pre>
+<pre>left-biased: 20 up
+     [20 30]
+ [5 10] [25] [50 70]</pre>
+      </div>
+    </div>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p>There is no universal default bias for B-trees. Both results are legal B-trees, so an even-order question has to tell you the bias (or its options will reveal it). <strong>Apply one bias to every split in a question</strong>. Switching halfway produces a tree that neither convention generates. The same keys can even give different heights under the two biases (see the order-4 exercise in the practice set).</p>
+    </div>
+
+    <h3 id="insertion-order">The insertion order changes the tree</h3>
+    <p>The same key set inserted in a different order can give a different tree, even a different height. <strong>Order 3, keys {1,…,7}</strong>: <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=156">M5 L11–15 p.156</a></p>
+    <div class="grid2">
+<pre>1,2,3,4,5,6,7 (sorted)
+          [4]
+     [2]       [6]
+  [1]  [3]  [5]  [7]
+  3 levels</pre>
+<pre>2,4,1,6,5,3,7
+        [2 5]
+  [1]  [3 4]  [6 7]
+  2 levels</pre>
+    </div>
+    <p>Sorted (monotone) insertion is the worst case. With odd p every split leaves the left node at minimum fill and it is never topped up again, so you get the tallest tree possible for that many keys. With even p the direction matters. Ascending keys under a right-biased split (descending under a left-biased one) leave every node behind them at minimum fill, so this is the tall build. The other direction leaves them fuller: order 4, keys 1…10 ascending, gives 3 levels right-biased but only 2 left-biased. Even the tall build can fall a level short of the maximum: order 4 keeps 3 keys in one node, though [2] / [1] [3] is legal. This is the B-tree side of the bulk-loading idea used for <a class="xref" href="#bplus-capacity">B+ trees</a>.</p>
+
+    <h3 id="split-count" data-short="Counting splits">Counting splits, and the “maximum splits” question</h3>
+    <p>A split adds one node. A root split adds two (the new sibling and the new root) and one level. A tree starts as one node on one level, so at the end <strong>splits = nodes − levels</strong>. Use it to check a trace: the order-3 example above ends with 8 nodes on 3 levels, so 5 splits.</p>
+    <ul>
+      <li><strong>Fixed sequence, even order: the count depends on the bias.</strong> Order 4, insert 1, 2, …, 10:
+        <div class="grid2">
+<pre>right-biased: 5 splits
+            [4]
+     [2]          [6 8]
+  [1]  [3]    [5]  [7]  [9 10]</pre>
+<pre>left-biased: 3 splits
+        [3 6 9]
+ [1 2] [4 5] [7 8] [10]</pre>
+        </div>
+        Right-biased, each split keeps 2 keys in the right half, and that is where the next keys land, so it overflows again after 2 more. Left-biased, the right half keeps 1 key and needs 3 more.</li>
+      <li><strong>“Maximum number of splits” for n insertions</strong> means the worst insertion order, and the worst bias too if the question doesn't fix one. Sorted insertion toward the heavier half gives it: ascending for right-biased, descending for left-biased. For order 4 that means a split at the 4th key, then a leaf split every 2 keys (6, 8, 10), and the root [2 4 6] splits at the 10th: 4 + 1 = <strong>5</strong> for 10 keys, under either bias. No order does better. 4 levels need at least 2·2³ − 1 = 15 keys, and a 3-level tree with only 10 keys has at most 8 nodes, so splits ≤ 8 − 3 = 5 (GATE CSE 2008, <a class="xref" href="ch09-q.html#ch09-q39">practice</a>).</li>
+      <li><strong>B+ trees: the same choice for leaves.</strong> A leaf that holds an even number of keys overflows with an odd number, so one half gets the extra key. The two conventions are mirror images: right-biased (the right leaf gets the extra key, its first key is copied up, &lt; goes left) and left-biased (the left leaf gets the extra key, its last key is copied up, ≤ goes left). GATE CSE 2009 (leaves hold 2, insert 10, 3, 6, 8, 4, 2, 1) gives 3 leaf splits right-biased and 4 left-biased. The “maximum” is therefore 4, GATE's answer (<a class="xref" href="ch09-q.html#ch09-q40">practice</a>). Silberschatz's procedure mixes the two (the left leaf keeps the extra key, but the right leaf's first key is copied up) and splits 5 times on this sequence; the maximum is taken over the two mirror conventions only.</li>
+    </ul>
+
+    <!-- ===================================================== -->
+    <h2 id="structure-facts">Structural facts GATE asks as true/false</h2>
+    <ul>
+      <li><strong>A tree with a single node:</strong> that node is the root <em>and</em> a leaf (all its child pointers are NULL).</li>
+      <li><strong>The immediate predecessor of every key in a non-leaf node is in a leaf.</strong> Take the pointer left of K, then keep taking the rightmost pointer down to a leaf. The last key of that leaf is K's predecessor. An internal node's last key always has a non-empty right subtree, so the largest key of any subtree sits in a leaf. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=172">M5 L11–15 p.172</a></li>
+      <li><strong>The immediate successor of every key in a non-leaf node is in a leaf</strong> (mirror: the right pointer, then leftmost pointers down; the first key of that leaf).</li>
+      <li>The converse is <strong>false</strong>: the successor of a leaf key is usually the next key <em>in the same leaf</em>. Only a leaf's last key has its successor in an ancestor.</li>
+      <li><strong>No key repeats</strong> (distinct keys).</li>
+      <li><strong>Deletion</strong> always ends at a leaf, by the predecessor/successor rule above: an internal key is replaced by its predecessor (or successor), which sits in a leaf, and that leaf copy is removed. If the leaf drops below ⌈p/2⌉ − 1 keys, it borrows from an adjacent sibling by rotation (the parent's separator comes down, the sibling's nearest key goes up), or, if neither sibling can spare a key, merges with a sibling plus the separator pulled down from the parent. The parent may then underflow in turn. These are the moves of <a class="xref" href="#bplus-delete">B+ tree deletion</a>.</li>
+    </ul>
+
+    <div class="box green">
+      <span class="tag">Result</span>
+      <p><strong>#leaf nodes = 1 + #keys in non-leaf nodes</strong>, and this holds for B-trees and for B+ trees alike. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=183">M5 L11–15 p.183</a></p>
+      <p><em>Proof by counting edges.</em> Let I = the number of internal nodes, L = the number of leaves, and K = the total number of keys in internal nodes. An internal node with k keys has k + 1 children, so there are K + I edges in all. Every node except the root has exactly one parent edge, so there are I + L − 1 edges. Hence L = K + 1. (Another view: each internal key K has its own “predecessor leaf”, and the rightmost leaf is nobody's predecessor.)</p>
+    </div>
+<pre>                 [20 40]                     internal keys: 2 + 6 = 8
+     [5 10]      [25 30]      [45 50]         leaves: 9 = 8 + 1
+   L1 L2 L3     L4 L5 L6     L7 L8 L9         non-leaf NODES: 4 (≠ 8)</pre>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p>“#leaves = 1 + #non-leaf <em>nodes</em>” is false. It counts keys, not nodes. The two agree only when every internal node holds exactly one key, as in a binary tree.</p>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="capacity">Capacity and height</h2>
+
+    <div class="box yellow">
+      <span class="tag">Convention for this guide</span>
+      <p><strong>Levels are counted from 1 at the root. Height h = levels − 1</strong> = the number of edges from the root to a leaf. A lone root is 1 level, height 0. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=247">M5 L11–15 p.247</a></p>
+      <p>Textbooks differ: Navathe numbers the root as level 0, and some textbooks use “height” for the number of levels. Read the question's wording. If it says “height” without defining it, state which convention you used. The two readings differ by one level, and usually change the answer.</p>
+    </div>
+
+    <h3 id="capacity-max" data-short="Max keys for given levels">Most keys in ℓ levels: fill every node</h3>
+    <p>Each node has p children and p − 1 keys. Each level has p times as many nodes as the one above:</p>
+    <table>
+      <tr><th>level</th><th>nodes</th><th>keys</th></tr>
+      <tr><td>1 (root)</td><td>1</td><td>p − 1</td></tr>
+      <tr><td>2</td><td>p</td><td>p(p − 1)</td></tr>
+      <tr><td>3</td><td>p²</td><td>p²(p − 1)</td></tr>
+      <tr><td>ℓ</td><td>p<sup>ℓ−1</sup></td><td>p<sup>ℓ−1</sup>(p − 1)</td></tr>
+    </table>
+    <p><strong>Max keys = p<sup>ℓ</sup> − 1</strong> (= p<sup>h+1</sup> − 1), and <strong>max nodes = (p<sup>ℓ</sup> − 1)/(p − 1)</strong>.</p>
+
+    <h3 id="capacity-min" data-short="Min keys for given levels">Fewest keys in ℓ levels: fill as little as allowed</h3>
+    <p>The root has 1 key and 2 children. Every other node has t = ⌈p/2⌉ children and t − 1 keys:</p>
+    <table>
+      <tr><th>level</th><th>nodes</th><th>keys</th></tr>
+      <tr><td>1 (root)</td><td>1</td><td>1</td></tr>
+      <tr><td>2</td><td>2</td><td>2(t − 1)</td></tr>
+      <tr><td>3</td><td>2t</td><td>2t(t − 1)</td></tr>
+      <tr><td>ℓ</td><td>2t<sup>ℓ−2</sup></td><td>2t<sup>ℓ−2</sup>(t − 1)</td></tr>
+    </table>
+    <p><strong>Min keys = 2t<sup>ℓ−1</sup> − 1</strong> (= 2t<sup>h</sup> − 1), and <strong>min nodes = 1 + 2(t<sup>ℓ−1</sup> − 1)/(t − 1)</strong>, for ℓ ≥ 2.</p>
+    <p>The closed forms are just these tables summed. In the exam, writing the 3–5 rows is faster and safer than recalling a formula. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=259">M5 L11–15 p.259</a></p>
+
+    <div class="box blue">
+      <span class="tag">Worked</span>
+      <p><strong>Max records indexed by a 3-level B-tree</strong>: 2 KB blocks, 12 B pointers, 56 B header, 8 B key (Stanford CS245). <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=238">M5 L11–15 p.238</a></p>
+      <p>Order: 61 keys / 62 children per node (computed <a class="xref" href="#order-from-block">above</a>). Every key in a B-tree has its own record pointer, so records indexed = keys stored.</p>
+      <p>Max = 61 + 62·61 + 62²·61 = 62³ − 1 = <strong>238,327</strong>. Min (t = 31): 1 + 2·30 + 2·31·30 = 2·31² − 1 = <strong>1,921</strong>.</p>
+    </div>
+
+    <h3 id="height-from-keys" data-short="Height from number of keys">Reverse question: n keys → how many levels?</h3>
+    <div class="box green">
+      <span class="tag">Method</span>
+      <ul>
+        <li><strong>Maximum levels ⇔ minimum fill.</strong> The largest ℓ with 2t<sup>ℓ−1</sup> − 1 ≤ n. Closed form h<sub>max</sub> = ⌊log<sub>t</sub>((n + 1)/2)⌋ (floor: one more level would need more keys than you have).</li>
+        <li><strong>Minimum levels ⇔ maximum fill.</strong> The smallest ℓ with p<sup>ℓ</sup> − 1 ≥ n. Closed form h<sub>min</sub> = ⌈log<sub>p</sub>(n + 1)⌉ − 1 (ceiling: one level fewer can't hold them).</li>
+      </ul>
+      <p>Hook: max height → base t, floor. Min height → base p, ceiling.</p>
+    </div>
+    <div class="box blue">
+      <span class="tag">Worked</span>
+      <p><strong>400 distinct keys, order 5</strong> (t = 3). <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=276">M5 L11–15 p.276</a></p>
+      <ul>
+        <li>Minimum keys by level count: 1, 5, 17, 53, <strong>161</strong> (5 levels), <strong>485</strong> (6 levels). Since 161 ≤ 400 &lt; 485, the tree has <strong>at most 5 levels</strong> (height 4).</li>
+        <li>Maximum keys: 4, 24, <strong>124</strong> (3 levels), <strong>624</strong> (4 levels). Since 124 &lt; 400 ≤ 624, the tree has <strong>at least 4 levels</strong> (height 3).</li>
+      </ul>
+    </div>
+    <p><strong>Average fill.</strong> Navathe Ex. 5 assumes every node is 69% full: with p = 23 that is 0.69 × 23 ≈ 16 children and 15 keys per node. Four levels then hold 16⁴ − 1 = 65,535 keys: 15 + 240 + 3,840 + 61,440. Same table, with 16 in place of p. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/38%20-%20Module%205%20Lecture%2011-15%20-%20B%20Tree.pdf#page=283">M5 L11–15 p.283</a></p>
+
+    <!-- ===================================================== -->
+    <h2 id="bplus">B+ tree: route above, store below</h2>
+
+    <p>A B+ tree changes two things in the B-tree: <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/39%20-%20Module%205%20Lecture%2016%20-%20B%20Plus%20Tree.pdf#page=16">M5 L16 p.16</a></p>
+    <ol>
+      <li><strong>Every key is at the leaf level, with its data pointer.</strong> Internal nodes hold only keys and child pointers. Their keys are signposts that route the search, and they have <strong>no data pointers</strong>.</li>
+      <li><strong>Each leaf has one extra pointer to the next leaf</strong>, so the leaf level is a sorted linked list.</li>
+    </ol>
+
+    <figure>
+      <svg viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg" font-family="Space Mono, monospace" font-size="15">
+        <g stroke="#141414" stroke-width="2">
+          <rect x="130" y="20" width="60" height="34" fill="#C3F07A"/>
+          <rect x="40" y="110" width="80" height="34" fill="#FBE04B"/>
+          <rect x="200" y="110" width="80" height="34" fill="#FBE04B"/>
+          <line x1="148" y1="54" x2="80" y2="110"/>
+          <line x1="172" y1="54" x2="240" y2="110"/>
+          <rect x="490" y="20" width="60" height="34" fill="#C3F07A"/>
+          <rect x="385" y="110" width="90" height="34" fill="#FBE04B"/>
+          <rect x="540" y="110" width="125" height="34" fill="#FBE04B"/>
+          <line x1="508" y1="54" x2="430" y2="110"/>
+          <line x1="532" y1="54" x2="602" y2="110"/>
+          <line x1="475" y1="127" x2="532" y2="127"/>
+          <polygon points="532,121 542,127 532,133" fill="#141414"/>
+          <line x1="410" y1="144" x2="410" y2="160" stroke-width="1.5"/>
+          <line x1="450" y1="144" x2="450" y2="160" stroke-width="1.5"/>
+          <line x1="565" y1="144" x2="565" y2="160" stroke-width="1.5"/>
+          <line x1="602" y1="144" x2="602" y2="160" stroke-width="1.5"/>
+          <line x1="640" y1="144" x2="640" y2="160" stroke-width="1.5"/>
+        </g>
+        <g fill="#141414" text-anchor="middle">
+          <text x="160" y="43">3</text>
+          <text x="80" y="133">1  2</text>
+          <text x="240" y="133">4  5</text>
+          <text x="520" y="43">3</text>
+          <text x="430" y="133">1  2</text>
+          <text x="602" y="133">3  4  5</text>
+        </g>
+        <g font-family="Poppins, sans-serif" font-size="12" fill="#141414" text-anchor="middle">
+          <text x="160" y="180">B-tree: each key stored once,</text>
+          <text x="160" y="196">every key has its record pointer</text>
+          <text x="525" y="180">B+ tree: all keys in leaves (ticks = record pointers);</text>
+          <text x="525" y="196">3 is repeated in the root as a signpost; leaves linked</text>
+        </g>
+      </svg>
+      <figcaption>Keys 1, 2, 3, 4, 5 inserted in order, order 5. The fifth key overflows the single node. The B-tree moves 3 up. The B+ tree copies 3 up and keeps it in the right leaf. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/39%20-%20Module%205%20Lecture%2016%20-%20B%20Plus%20Tree.pdf#page=20">M5 L16 p.20</a></figcaption>
+    </figure>
+
+    <p>Consequences, each a standard true/false item:</p>
+    <ul>
+      <li>A value <em>may</em> be stored twice: once in a leaf, and possibly once more in an internal node. It is never repeated <em>among</em> internal nodes. A figure with repeated keys is therefore a B+ tree, not a B-tree.</li>
+      <li><strong>Right biasing is the default</strong>: under separator K, the left child gets keys &lt; K and the right child gets keys ≥ K. So every separator is a copy of <strong>the smallest key in the subtree to its right</strong>. (Left biasing is the mirror image: ≤ goes left, and the separator is the largest key on its left.)</li>
+      <li>The leaf level is a sorted index on the search key, and it is usually <strong>dense</strong>, but not always. A B+ tree on a non-ordering field is a secondary index, so it must be dense: one leaf entry per record (or per value). Over a file sorted on the key, the leaves may instead hold one ⟨first key, block pointer⟩ entry per data block, exactly like ISAM's first level (<a class="xref" href="ch08.html#isam">previous chapter</a>), and then the B+ tree is a <strong>sparse</strong> primary index. A hash index, having no order, can never be sparse (<a class="xref" href="ch08.html#dense-sparse">dense and sparse</a>). Unless a question says otherwise, take the leaves as dense, with one key per record, as the counts in this chapter do.</li>
+    </ul>
+
+    <h3 id="bplus-structure" data-short="Order and occupancy">Order and occupancy</h3>
+    <div class="box yellow">
+      <span class="tag">Convention</span>
+      <p><strong>Order p of a B+ tree = the maximum number of <em>total</em> pointers in a node.</strong> <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/39%20-%20Module%205%20Lecture%2016%20-%20B%20Plus%20Tree.pdf#page=31">M5 L16 p.31</a></p>
+      <ul>
+        <li><strong>Internal node</strong>: p child pointers and p − 1 keys, no data pointers.</li>
+        <li><strong>Leaf node</strong>: p − 1 ⟨key, data pointer⟩ pairs plus 1 next-leaf pointer = p pointers in total.</li>
+      </ul>
+      <p>For a B-tree, order counts child pointers only; its data pointers are not counted.</p>
+    </div>
+
+    <table>
+      <tr><th>B+ tree, order p</th><th>keys</th><th>pointers</th></tr>
+      <tr><td>Root</td><td>1 … p − 1</td><td>2 … p children (if internal); a lone root is a leaf</td></tr>
+      <tr><td>Internal (non-root)</td><td>⌈p/2⌉ − 1 … p − 1</td><td>⌈p/2⌉ … p children</td></tr>
+      <tr><td>Leaf</td><td><strong>⌈(p − 1)/2⌉</strong> … p − 1</td><td>as many data pointers as keys, + 1 next pointer</td></tr>
+    </table>
+    <p>Example (Korth, n = 4): each leaf holds 2 or 3 keys, but an internal node may hold 1 key (2 children). <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/39%20-%20Module%205%20Lecture%2016%20-%20B%20Plus%20Tree.pdf#page=47">M5 L16 p.47</a></p>
+
+    <p><strong>Why the leaf minimum is different.</strong> An overflowing node has p keys. A <em>leaf</em> split copies its separator up, so all p keys stay in the two leaves, and the smaller half has ⌊p/2⌋ = ⌈(p − 1)/2⌉ keys. An <em>internal</em> split moves its separator up, leaving p − 1 keys, and the smaller half has ⌈p/2⌉ − 1. The two values differ when p is even.</p>
+    <p>Example: order 4, full leaf [2 4 6], insert 8. The leaf minimum of 2 forces [2 4] | [6 8] with 6 copied up. The lopsided [2 4 6] | [8] would be allowed by the internal minimum (1 key) but not by the leaf rule. (Under left biasing the same even split copies 4, the largest key of the left leaf, up instead.) <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/40%20-%20Module%205%20Lecture%2017-19%20-%20B%20Plus%20Tree%20Practice.pdf#page=171">M5 L17–19 p.171</a></p>
+
+    <div class="box blue">
+      <span class="tag">Worked</span>
+      <p><strong>For what p is this a legal B+ tree?</strong> <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/40%20-%20Module%205%20Lecture%2017-19%20-%20B%20Plus%20Tree%20Practice.pdf#page=56">M5 L17–19 p.56</a></p>
+<pre>                  [17]
+         [5 14]             [27]
+  [2 4]→[5]→[14 15]   →   [17]→[27 32]</pre>
+      <p>Nodes hold up to 2 keys, so p ≥ 3. At <strong>p = 3</strong>: leaves need ⌈2/2⌉ = 1 to 2 keys ✓; internal nodes need 2–3 children ✓ ([5 14] has 3, [27] has 2). At p = 4 a leaf needs ⌈3/2⌉ = 2 keys, but [5] and [17] have 1 ✗, and larger p only raises the minimum. <strong>Only p = 3.</strong> The repeated keys (5, 14, 17, 27) also tell you it cannot be a B-tree.</p>
+    </div>
+
+    <h3 id="bplus-order" data-short="Order from block size">Order from block size: internal and leaf separately</h3>
+    <pre>internal (p children):        p·Pb + (p − 1)·K   ≤ B
+leaf (n key/Pr pairs):    n·(K + Pr) + Pb       ≤ B        ← the + Pb is the next-leaf pointer</pre>
+    <p>The internal inequality is the ISAM index block of the <a class="xref" href="ch08.html#multilevel">previous chapter</a> plus one pointer: with B = 4,096, K = 4 and Pb = 8, ⌊4096/12⌋ = 341 entries per index block there, order 341 here. If a question says leaves are linked both ways (previous and next), the leaf has 2·Pb instead of Pb; the default is one next pointer. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/40%20-%20Module%205%20Lecture%2017-19%20-%20B%20Plus%20Tree%20Practice.pdf#page=87">M5 L17–19 p.87</a></p>
+
+    <div class="box pink">
+      <span class="tag">Trap · leaf order, y vs y − 1</span>
+      <p>Always solve for <strong>n = the number of ⟨key, record pointer⟩ pairs a leaf holds</strong> first, then translate:</p>
+      <ul>
+        <li>Under this course's definition (order = total pointers), leaf order <strong>y = n + 1</strong>.</li>
+        <li>Navathe's p<sub>leaf</sub> and GATE 2007's “order of a leaf = max (value, record pointer) pairs” are <strong>n</strong> itself.</li>
+      </ul>
+      <p>The two readings differ by exactly one, and exam options usually contain both. Every leaf-order answer in the practice set states which one it gives. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/40%20-%20Module%205%20Lecture%2017-19%20-%20B%20Plus%20Tree%20Practice.pdf#page=155">M5 L17–19 p.155</a></p>
+    </div>
+
+    <div class="box blue">
+      <span class="tag">Worked · running example</span>
+      <p>Block 4096 B, key 4 B, block pointer 8 B. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/40%20-%20Module%205%20Lecture%2017-19%20-%20B%20Plus%20Tree%20Practice.pdf#page=75">M5 L17–19 p.75</a></p>
+      <table>
+        <tr><th></th><th>Pr = 8 B (= Pb)</th><th>Pr = 9 B (&gt; Pb)</th></tr>
+        <tr><td>B-tree order (children)</td><td>205</td><td>195</td></tr>
+        <tr><td>B+ internal order: 8p + 4(p − 1) ≤ 4096</td><td><strong>341</strong> (340 keys)</td><td><strong>341</strong></td></tr>
+        <tr><td>B+ leaf pairs n: n(4 + Pr) + 8 ≤ 4096</td><td>340</td><td>314 (13n ≤ 4088)</td></tr>
+        <tr><td>B+ leaf order, course convention y = n + 1</td><td>341</td><td>315</td></tr>
+      </table>
+      <ul>
+        <li><strong>Fan-out 205 → 341.</strong> Dropping the record pointer from internal nodes is the whole gain.</li>
+        <li><strong>The internal order does not depend on Pr at all.</strong> A record-pointer size given in a “non-leaf node” question is a distractor (GATE 2015).</li>
+        <li><strong>DP = Pb ⇒ leaf order = internal order</strong>; when only one “pointer” size is given, both orders come out the same (GATE 2002).</li>
+        <li><strong>Pr &gt; Pb ⇒ a leaf holds fewer keys than an internal node.</strong> If the question instead fixes one order for all nodes, the internal blocks are the ones left partly empty.</li>
+      </ul>
+    </div>
+
+    <h3 id="bplus-search" data-short="Search and range I/O">Search and range queries: count the blocks</h3>
+    <p>Internal keys have no data pointers, so <strong>every search, successful or not, goes all the way to a leaf</strong>. With all leaves on one level, every search costs exactly the same:</p>
+    <div class="box green">
+      <span class="tag">Cost</span>
+      <ul>
+        <li><strong>Equality search:</strong> index I/O = <strong>number of levels</strong> (Θ(h); a B-tree is O(h) because it can stop early). Add 1 block to fetch the record.</li>
+        <li><strong>Range search a ≤ K ≤ b:</strong> descend to the leaf where a belongs (levels), then follow next-leaf pointers. Index I/O = <strong>levels + extra leaves read</strong>. Then add the data blocks: few and consecutive if the file is clustered on the key, up to one per matching record for a secondary index.</li>
+        <li><strong>Stopping rule:</strong> every key in the next leaf is ≥ its separator, which is greater than every key in the current leaf. So once the current leaf's last key is ≥ b, stop without reading the next leaf.</li>
+      </ul>
+    </div>
+    <p>Example: a 3-level tree with range 30 ≤ K ≤ 85. Descend to leaf [20 30 40 50] (3 reads), then walk [60 65] and [80 85 90]: index I/O = 3 + 2 = <strong>5</strong>. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/40%20-%20Module%205%20Lecture%2017-19%20-%20B%20Plus%20Tree%20Practice.pdf#page=86">M5 L17–19 p.86</a></p>
+
+    <h3 id="bplus-insert" data-short="B+ insertion">Insertion: copy up at a leaf, move up inside</h3>
+    <p>B+ insertion is B-tree insertion except at a <strong>leaf split</strong>: <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/40%20-%20Module%205%20Lecture%2017-19%20-%20B%20Plus%20Tree%20Practice.pdf#page=116">M5 L17–19 p.116</a></p>
+    <ul>
+      <li><strong>Leaf split:</strong> left leaf = keys below the split point, right leaf = the rest. The right leaf's first key is <strong>copied</strong> up and also stays in the leaf. When the count is odd, the right leaf gets the extra key: [1 2] | [3 4 5]. (The mirror, left leaf gets the extra, can change how many splits a sequence causes: <a class="xref" href="#split-count">counting splits</a>.)</li>
+      <li><strong>Internal split:</strong> exactly as in a B-tree. The middle key <strong>moves</strong> up and is not kept below. With even order there are two middles; either choice gives a legal tree, so (as for B-trees) the question has to say which.</li>
+    </ul>
+    <p>Example: full leaf [20 25], insert 18. A B-tree gives [18] | [25] with 20 moved up. A B+ tree gives [18] | [20 25] with 20 copied up.</p>
+
+    <div class="box blue">
+      <span class="tag">Worked</span>
+      <p>Max 2 keys per node (order 3), right-biased. Insert 28, 25, 8, 15 in turn. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/40%20-%20Module%205%20Lecture%2017-19%20-%20B%20Plus%20Tree%20Practice.pdf#page=110">M5 L17–19 p.110</a></p>
+<pre>start:              [13]
+             [5 10]          [20]
+      [1 4] [5 9] [10 12]  [13 18] [20]
+
+28   leaf [20 28]                                   no split
+25   20 25 28 → [20] [25 28], 25 copied up → [20 25]   1 split
+8    5 8 9 → [5] [8 9], 8 copied up → 5 8 10 overflows
+     → internal split, 8 MOVES up → root [8 13]       2 splits
+15   13 15 18 → [13] [15 18], 15 copied up → 15 20 25 overflows
+     → 20 moves up → root 8 13 20 overflows → 13 moves up   3 splits, height + 1
+
+final:                       [13]
+                  [8]                      [20]
+           [5]         [10]          [15]         [25]
+       [1 4] [5]   [8 9] [10 12]  [13] [15 18]  [20] [25 28]</pre>
+      <p>Check: 8 leaves, 7 internal keys (13, 8, 20, 5, 10, 15, 25). Every internal key is the first key of the leftmost leaf to its right.</p>
+    </div>
+    <p>As in a B-tree, the insertion order changes the result. With order 3 and keys 1–5, sorted insertion gives 3 levels, while 2, 4, 3, 1, 5 gives 2 levels (practice set). <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/40%20-%20Module%205%20Lecture%2017-19%20-%20B%20Plus%20Tree%20Practice.pdf#page=131">M5 L17–19 p.131</a></p>
+
+    <h3 id="bplus-delete" data-short="B+ deletion">Deletion: borrow first, merge if you must</h3>
+    <p>Deletion is insertion run backwards. Remove the key at its leaf, and repair only if a node falls below its minimum from the <a class="xref" href="#bplus-structure">occupancy table</a>: a leaf needs ⌈(p − 1)/2⌉ keys, a non-root internal node ⌈p/2⌉ children, an internal root 2 children.</p>
+    <ol>
+      <li><strong>Delete at the leaf.</strong> If the leaf still has its minimum, stop. A copy of the key in an internal node may stay: it still separates the subtrees correctly.</li>
+      <li><strong>Leaf underflow: borrow.</strong> If an adjacent sibling (same parent) has more than the minimum, move its nearest key across. Then reset the separator between the two leaves to the right leaf's new first key.</li>
+      <li><strong>Leaf underflow: merge.</strong> If neither sibling can spare a key, merge the leaf with a sibling and delete the separator between them (and one child pointer) from the parent. Nothing comes down, since every key is still in a leaf.</li>
+      <li><strong>Internal underflow</strong> (the parent lost a pointer and has fewer than ⌈p/2⌉ children) is handled exactly as in a B-tree. To <em>borrow through the parent</em>, the parent's separator comes down into the node, the sibling's nearest key goes up in its place, and the sibling's nearest child pointer moves across with it. To <em>merge</em>, combine the node with a sibling and pull the separator between them down from the parent into the merged node. Either may make the next parent up underflow.</li>
+      <li><strong>Root.</strong> If the root is left with no keys and one child, delete it. The child becomes the root and the height drops by 1. This is the only way a B+ tree gets shorter, the mirror of a root split.</li>
+    </ol>
+    <p>Borrowing before merging is Elmasri's rule and the one used here. Silberschatz's algorithm merges whenever the two nodes fit in one and borrows only when they don't, and some books try the left sibling first. These choices can change the tree, so a question that depends on them has to fix them. The GATE questions in the practice set come out the same under every one of them.</p>
+
+    <div class="box blue">
+      <span class="tag">Worked</span>
+      <p>Order 3 (leaves 1–2 keys, internal nodes 2–3 children), right-biased. Start from the final tree of the insertion example above and delete 5, then 4.</p>
+<pre>start:                       [13]
+                  [8]                      [20]
+           [5]         [10]          [15]         [25]
+       [1 4] [5]   [8 9] [10 12]  [13] [15 18]  [20] [25 28]
+
+delete 5   leaf [5] is empty. Its sibling [1 4] has a key to spare:
+           borrow 4 → [1] [4], separator 5 → 4               (borrow)
+           left subtree now:      [8]
+                            [4]          [10]
+                         [1]   [4]   [8 9] [10 12]
+
+delete 4   leaf [4] is empty, and its sibling [1] is at the minimum:
+           merge → [1], drop separator 4                      (leaf merge)
+           → internal node [ ] has 1 child. Sibling [10] has only 2:
+           merge, pulling 8 down → [8 10]                     (internal merge)
+           → [ ] under the root has 1 child. Sibling [20] has only 2:
+           merge, pulling 13 down → [13 20]                   (internal merge)
+           → the root has no keys and 1 child: remove it      (height − 1)
+
+final:                [13 20]
+           [8 10]            [15]          [25]
+     [1] [8 9] [10 12]   [13] [15 18]   [20] [25 28]</pre>
+      <p><strong>Borrowing through the parent.</strong> Order 3 again. Delete 40 from the tree on the left. The leaf merges into [30], and its parent [40] is left with one child. Its sibling [10 20] has three children, one to spare. The root's 30 comes down, 20 goes up, and the leaf [20] moves across with it:</p>
+      <div class="grid2">
+<pre>             [30]
+      [10 20]         [40]
+ [5] [10 15] [20]   [30] [40]</pre>
+<pre>              [20]
+      [10]             [30]
+ [5] [10 15]       [20]   [30]</pre>
+      </div>
+      <p style="margin-bottom:0">Check both results: every separator is still the smallest key of the subtree to its right, and every node meets its minimum.</p>
+    </div>
+    <p>A deleted key can survive as a separator. In the [13 20] tree above, delete 13: leaf [13] borrows 15 from [15 18] and its parent's separator becomes 18, but 13 stays in the root and still routes correctly (everything left of it is smaller). So “every internal value is also in a leaf” holds for trees built by insertions only.</p>
+
+    <h3 id="bplus-facts" data-short="Facts about B+ keys">Facts about where keys live</h3>
+    <ul>
+      <li>A key reaches an internal node only by being the split point of a leaf split. Under right biasing, <strong>the first key of every leaf except the leftmost</strong> appears in exactly one internal node.</li>
+      <li>Every internal value is also in a leaf (true for a tree built by insertions; a <a class="xref" href="#bplus-delete">deletion</a> can leave a stale separator). Every leaf value is also in an internal node (false; e.g. [1] | [2 3] under root [2]). <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/40%20-%20Module%205%20Lecture%2017-19%20-%20B%20Plus%20Tree%20Practice.pdf#page=136">M5 L17–19 p.136</a></li>
+      <li>Values in internal nodes are all distinct (internal splits move rather than copy).</li>
+      <li><strong>#leaves = 1 + #keys in non-leaf nodes</strong> (same edge-counting proof as the B-tree). It is not 1 + #non-leaf nodes: the tree [3 4] / [1 2] [3] [4 5] has 3 leaves and 1 internal node.</li>
+      <li>All searches have the same index I/O (= levels). A single-node tree is a leaf.</li>
+    </ul>
+
+    <h3 id="bplus-capacity" data-short="Capacity and bulk loading">Capacity, height and bulk loading</h3>
+    <p>Internal keys are only copies, so <strong>count the leaf level only</strong>. Let I = max keys in an internal node and L = max keys in a leaf (equal when DP = Pb). With height h = levels − 1:</p>
+    <pre>max keys  =  (I + 1)^h · L                            (h + 1 levels, all full)
+min keys  =  2 · ⌈p/2⌉^(h−1) · ⌈(p−1)/2⌉                (h ≥ 1: root 2 children, others minimum)</pre>
+    <div class="box blue">
+      <span class="tag">Worked</span>
+      <p><strong>Same Stanford setup, 3-level B+ tree</strong> (2 KB block, 56 B header, 12 B pointers, 8 B key). Internal: 12n + 8(n − 1) ≤ 1992 ⇒ n = 100 children (99 keys). Leaf: 20·99 + 12 = 1992 ⇒ 99 keys. Max records = 100² × 99 = <strong>990,000</strong>, against 238,327 for the B-tree. Summing keys over all three levels (99 + 100·99 + 100²·99) is the classic wrong answer: the internal keys are repeats. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/40%20-%20Module%205%20Lecture%2017-19%20-%20B%20Plus%20Tree%20Practice.pdf#page=181">M5 L17–19 p.181</a></p>
+      <p><strong>The million-record payoff</strong> (running example, Pr = Pb = 8): 2 levels hold at most 341 × 340 = 115,940 keys. Three levels hold 341² × 340 ≈ 39.5 million, so 10⁶ keys need 3 levels: <strong>3 + 1 = 4 block accesses</strong>, against 21 for the AVL tree. Counted the multilevel-index way: ⌈10⁶/340⌉ = 2,942 leaves, ⌈2942/341⌉ = 9 internal nodes, 1 root. A 3-level B-tree with p = 205 holds at most 205³ − 1 ≈ 8.6 million.</p>
+    </div>
+
+    <p><strong>Given a set of n keys, the min and max height: build bottom-up (bulk loading).</strong> In a B+ tree the leaf level holds every key, so decide the leaves first and stack parent levels on them until one root remains. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/40%20-%20Module%205%20Lecture%2017-19%20-%20B%20Plus%20Tree%20Practice.pdf#page=203">M5 L17–19 p.203</a></p>
+    <div class="box blue">
+      <span class="tag">Worked</span>
+      <p><strong>13 keys, order 5</strong>: leaves hold 2–4 keys, internal nodes 3–5 children, the root 2–5.</p>
+      <ul>
+        <li><strong>Min height:</strong> pack the leaves full, so ⌈13/4⌉ = 4 leaves. 4 pointers fit in one root. <strong>Height 1</strong> (2 levels, 5 nodes).</li>
+        <li><strong>Max height:</strong> fill the leaves minimally, so ⌊13/2⌋ = 6 leaves (one takes the extra key). The next level gets ⌊6/3⌋ = 2 internal nodes, then a root with 2 children. <strong>Height 2</strong> (3 levels, 9 nodes). Height 3 would need at least 2·3²·2 = 36 keys.</li>
+      </ul>
+      <p>Use floors at each level for the max (the leftovers go into existing nodes, which stay within the maximum). Keep adding a level while the current level can still be grouped into at least two minimum-size nodes (⌊count/⌈p/2⌉⌋ ≥ 2); when it cannot, the remaining 2 to p nodes go under the root, which needs only 2 children. Here, inserting the 13 keys one at a time in sorted order produces exactly this max-height tree; in general sorted insertion builds a tall tree but can fall a level short of the bottom-up maximum, so count bottom-up.</p>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="b-vs-bplus">B-tree vs B+ tree</h2>
+    <table>
+      <tr><th></th><th>B-tree</th><th>B+ tree</th></tr>
+      <tr><td>Data pointers</td><td>with every key, in every node</td><td>leaves only</td></tr>
+      <tr><td>Keys repeated?</td><td>never</td><td>internal keys are copies of leaf keys</td></tr>
+      <tr><td>Order counts</td><td>child pointers</td><td>total pointers</td></tr>
+      <tr><td>Leaf vs internal layout</td><td>same (leaf pointers NULL)</td><td>different, so the orders can differ</td></tr>
+      <tr><td>Fan-out, same block</td><td>lower (205)</td><td>higher (341)</td></tr>
+      <tr><td>Equality search</td><td>may stop early: O(h)</td><td>always to a leaf: Θ(h), uniform cost</td></tr>
+      <tr><td>Range query / sequential scan</td><td>in-order walk through all levels</td><td>one descent, then walk the leaf chain</td></tr>
+      <tr><td>Split</td><td>middle key moves up</td><td>leaf: copy up; internal: move up</td></tr>
+      <tr><td>Underflow on delete</td><td>borrow by rotation through the parent, or merge with the separator pulled down</td><td>leaf: borrow and reset the separator, or merge and drop it; internal: as a B-tree</td></tr>
+      <tr><td>#leaves = 1 + #non-leaf keys</td><td>yes</td><td>yes</td></tr>
+    </table>
+    <div class="box pink">
+      <span class="tag">Trap · “which has fewer levels?”</span>
+      <p>The answer depends on what is held fixed. <a class="src" href="../../GO%20Classes/05%20-%20File%20Organization%20and%20Indexing/40%20-%20Module%205%20Lecture%2017-19%20-%20B%20Plus%20Tree%20Practice.pdf#page=213">M5 L17–19 p.213</a></p>
+      <ul>
+        <li><strong>Same block size</strong> (the realistic case): the <strong>B+ tree</strong> has fewer or equal levels, because its higher fan-out more than pays for the repeated keys. This is a fact about realistic sizes, not a theorem: if keys were huge next to pointers, both trees could get the same fan-out and the B+ tree's repeated keys would cost it a level.</li>
+        <li><strong>Same order p</strong>: the <strong>B-tree</strong> has fewer or equal levels, because the B+ tree also stores the duplicate separator keys.</li>
+      </ul>
+      <p>For range queries the B+ tree is always preferred.</p>
+    </div>
+
+    <div class="pager">
+      <a href="ch08.html"><small>← Previous</small>File organization &amp; indexing</a>
+      <a href="ch09-q.html"><small>Practice →</small>Questions for this chapter</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>

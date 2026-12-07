@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Normal forms: practice · DBMS &amp; Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch03" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <a href="ch03.html">03 · Normal forms</a> / <span>Practice</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch03.html">← Chapter</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 03 · Practice</span>
+    <h1>Normal forms: <span class="hl">practice.</span></h1>
+    <p class="lede">The main set has every GATE question from these lectures, plus the lecture questions that each teach a separate move. Extra practice drills the same moves on more relations. (The pure FD questions that close Lecture 6E, GATE 1987 and 1988 among them, are in <a class="xref" href="ch02-q.html#ch02-q42">Chapter 2's practice</a>.) Before any normal-form question, find <em>all</em> candidate keys.</p>
+
+    <section id="main">
+    <h2 id="main-set">Main set</h2>
+
+    <div class="q" id="ch03-q01" data-title="GATE 2007: which statement is FALSE (2-attr BCNF, transitive in 3NF/BCNF)">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2007</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=36">L6E p.36–50</a></div>
+      <p>Which one of the following statements is FALSE?</p>
+      <ol class="opts">
+        <li>Any relation with two attributes is in BCNF.</li>
+        <li>A relation in which every key has only one attribute is in 2NF.</li>
+        <li>A prime attribute can be transitively dependent on a key in a 3NF relation.</li>
+        <li>A prime attribute can be transitively dependent on a key in a BCNF relation.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <p><strong>A is true.</strong> For R(A, B), the only possible sets of non-trivial FDs are:</p>
+        <ul>
+          <li>none (key AB);</li>
+          <li>A → B (key A);</li>
+          <li>B → A (key B);</li>
+          <li>both (keys A and B).</li>
+        </ul>
+        <p>In every case each non-trivial FD has a key on the left.</p>
+        <p><strong>B is true.</strong> Here "key" means candidate key. A one-attribute key has no non-empty proper subset, so no partial dependency is possible.</p>
+        <p><strong>C is true.</strong> Take R(ABCD) with AB → CD, CD → AB, A → C.</p>
+        <ul>
+          <li>The keys are AB, CD and AD, so every attribute is prime and R is in 3NF.</li>
+          <li>AB → A → C, with A ↛ AB, is a transitive dependency of the prime attribute C.</li>
+          <li>Some textbooks don't let the middle set lie inside a key. Under that stricter definition, use R(ABCD) with AB → CD, AC → D, CD → B instead. The keys are AB and AC, so D is the only non-prime attribute and R is in 3NF. Then AC → CD → B, with CD ↛ AC, works under either definition.</li>
+        </ul>
+        <p><strong>D is false.</strong> In a chain α → β → A, the step β → A is non-trivial, so BCNF makes β a superkey. Then β → α, which contradicts β ↛ α. So nothing, prime or non-prime, can be transitively dependent on a key in BCNF.</p>
+        <p>Sections used: <a class="xref" href="ch03.html#bcnf-facts">BCNF facts</a> and <a class="xref" href="ch03.html#3nf-allows">what 3NF allows</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q02" data-title="GATE 2020: 3NF but not BCNF means non-SK → prime">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2020</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=54">L6E p.54</a></div>
+      <p>Consider a relational table R that is in 3NF, but not in BCNF. Which one of the following statements is TRUE?</p>
+      <ol class="opts">
+        <li>R has a nontrivial functional dependency X → A, where X is not a superkey and A is a prime attribute.</li>
+        <li>R has a nontrivial functional dependency X → A, where X is not a superkey and A is a non-prime attribute and X is not a proper subset of any key.</li>
+        <li>R has a nontrivial functional dependency X → A, where X is not a superkey and A is a non-prime attribute and X is a proper subset of some key.</li>
+        <li>A cell in R holds a set instead of an atomic value.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <p>"Not BCNF" means some non-trivial X → A has X not a superkey. "3NF" then forces A to be prime, because 3NF needs X superkey or A prime. That is A. <a class="xref" href="ch03.html#3nf-not-bcnf">3NF but not BCNF</a></p>
+        <ul>
+          <li>B is non-superkey → non-prime with X not part of any key, a transitive dependency. It breaks 3NF, so it cannot be in R.</li>
+          <li>C is part of a key → non-prime, a partial dependency. It breaks 2NF, so it breaks 3NF too.</li>
+          <li>D breaks 1NF.</li>
+        </ul>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q03" data-title="GATE 2012: BCNF ⊂ 3NF; 'fully dependent' is 2NF">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2012</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=51">L6E p.51–53</a></div>
+      <p>Which of the following is TRUE?</p>
+      <ol class="opts">
+        <li>Every relation in 3NF is also in BCNF.</li>
+        <li>A relation R is in 3NF if every non-prime attribute of R is fully functionally dependent on every key of R.</li>
+        <li>Every relation in BCNF is also in 3NF.</li>
+        <li>No relation can be in both BCNF and 3NF.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p><strong>C is true.</strong> The BCNF condition (X is a superkey) implies the 3NF condition (X is a superkey or A is prime).</p>
+        <p><strong>A is false.</strong> R(ABC) with AB → C, C → B is in 3NF but not in BCNF.</p>
+        <p><strong>D is false</strong>, because every BCNF relation is also in 3NF.</p>
+        <p><strong>B is false.</strong> "Every non-prime attribute fully dependent on every key" is the definition of <em>2NF</em>.</p>
+        <ul>
+          <li>Counterexample: R(ABCD) with AB → CD, C → D. The key is AB.</li>
+          <li>A⁺ = A and B⁺ = B, so C and D are fully dependent on AB, and the condition in B holds.</li>
+          <li>But C → D is non-superkey → non-prime, so R is not in 3NF.</li>
+        </ul>
+        <p>See <a class="xref" href="ch03.html#hierarchy">the hierarchy</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q04" data-title="GATE IT 2005: F1→F3, F2→F4, F1F2→F5 is 1NF">
+      <div class="meta"><span class="t">MCQ</span><span>GATE IT 2005</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=15">L6E p.15–18</a></div>
+      <p>A table has fields F1, F2, F3, F4, F5 with the following functional dependencies: F1 → F3, F2 → F4, (F1·F2) → F5. In terms of normalization, this table is in</p>
+      <ol class="opts"><li>1NF</li><li>2NF</li><li>3NF</li><li>None of these</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <ol>
+          <li><strong>Key.</strong> F1 and F2 are on no RHS, so they are in every key. (F1F2)⁺ = F1F2F3F4F5, so <strong>F1F2 is the only key</strong>. F3, F4 and F5 are non-prime.</li>
+          <li><strong>2NF.</strong> Take the closures of the proper subsets of the key. F1⁺ = F1F3 contains the non-prime F3, so 2NF fails (F2⁺ = F2F4 fails as well).</li>
+          <li>Every relation is in 1NF, so the highest normal form is <strong>1NF</strong>.</li>
+        </ol>
+        <p>Watch the wording. F1 → F3 is a <em>full</em> FD, since its LHS is a single attribute. What is partial is F1F2 → F3, the key determining a non-prime attribute that a part of it already determines. <a class="xref" href="ch03.html#2nf">2NF</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q05" data-title="GATE 1990: sources of redundancy left in 3NF">
+      <div class="meta"><span class="t">MSQ</span><span>GATE CSE 1990</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=27">L6E p.27–35</a></div>
+      <p>Indicate which of the following statements are true. A relational database which is in 3NF may still have undesirable data redundancy because there may exist:</p>
+      <p>(Read "transitive functional dependency" as in this chapter: a transitive dependency of <em>any</em> attribute, prime or non-prime, on a key. In C, "prime attributes only on the left-side" means prime attributes appear on the left and none on the right.)</p>
+      <ol class="opts">
+        <li>Transitive functional dependencies</li>
+        <li>Non-trivial functional dependencies involving prime attributes on the right-side</li>
+        <li>Non-trivial functional dependencies involving prime attributes only on the left-side</li>
+        <li>Non-trivial functional dependencies involving only prime attributes</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, D</p>
+        <p>3NF forbids non-superkey → non-prime. The FD redundancy it still allows comes from <strong>non-superkey → prime</strong>. Use R(ABCD) with AB → CD, CD → AB, A → C. Its keys are AB, CD and AD, so it is in 3NF, and A → C repeats "A = 2 ⇒ C = 4" in every row where A = 2. This is the District → State picture. <a class="xref" href="ch03.html#which-fds">Which FDs cause redundancy</a></p>
+        <ul>
+          <li><strong>A, true.</strong> AB → A → C is a transitive dependency of the prime C on the key AB. 3NF bans transitive dependency only for non-prime attributes, so this one can exist, and it is the source of the redundancy. In general, every non-trivial X → A with X not a superkey and A prime gives a transitive dependency K → X → A for some key K that does not contain A. A also stays true under the stricter textbook definition (middle set not part of any key): R(ABCD) with AB → CD, AC → D, CD → B has keys AB and AC, is in 3NF, CD → B repeats data, and AC → CD → B is transitive.</li>
+          <li><strong>B, true.</strong> A → C has a prime attribute on the right and a non-superkey on the left. This is exactly the FD that 3NF allows and BCNF forbids.</li>
+          <li><strong>C, false.</strong> If prime attributes appear only on the left, the RHS is non-prime. 3NF then forces the LHS to be a superkey, and an FD whose LHS is a superkey never causes redundancy.</li>
+          <li><strong>D, true.</strong> A → C involves only prime attributes. So does C → B in R(ABC) with AB → C, C → B.</li>
+        </ul>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q06" data-title="Highest NF: A→BC, C→F, D→E (sno/cno relation)">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=10">L6E p.10–13</a></div>
+      <p>R(sno, sname, age, cno, cname, group) is written as R(A, B, C, D, E, F), with FDs A → BC, C → F, D → E. In which normal form is R?</p>
+      <ol class="opts"><li>1NF</li><li>2NF</li><li>3NF</li><li>BCNF</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <ul>
+          <li><strong>Key.</strong> A and D are on no RHS, and AD⁺ = ADBCFE, so <strong>AD is the only key</strong>. B, C, E and F are non-prime.</li>
+          <li><strong>BCNF ✗.</strong> C → F has a non-superkey LHS.</li>
+          <li><strong>3NF ✗.</strong> F is non-prime.</li>
+          <li><strong>2NF ✗.</strong> A⁺ = ABCF and D⁺ = DE, and both contain non-prime attributes.</li>
+        </ul>
+        <p>So the highest normal form is 1NF. The same example is worked step by step in <a class="xref" href="ch03.html#procedure">the fast procedure</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q07" data-title="AB→CDEF, E→D, C→F: 2NF but not 3NF">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=14">L6E p.14</a></div>
+      <p>R(A, B, C, D, E, F) has {A, B} as its composite primary key and FDs {A, B} → C, D, E, F; E → D; C → F. Which are true?</p>
+      <ol class="opts">
+        <li>R is in 3NF</li>
+        <li>R is in 2NF</li>
+        <li>R is in 1NF</li>
+        <li>R is in 2NF but not in 3NF</li>
+        <li>R is in 3NF but not in 2NF</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, C, D</p>
+        <ul>
+          <li><strong>Key.</strong> A and B are on no RHS and AB⁺ is everything, so AB is the only key. C, D, E and F are non-prime.</li>
+          <li><strong>2NF holds.</strong> A⁺ = A and B⁺ = B, so no part of the key determines a non-prime attribute.</li>
+          <li><strong>3NF fails.</strong> E → D and C → F are non-superkey → non-prime.</li>
+          <li><strong>So</strong> B, C and D are true and A is false.</li>
+          <li><strong>E is impossible for any relation</strong>, because 3NF ⇒ 2NF.</li>
+        </ul>
+        <p><a class="xref" href="ch03.html#3nf">3NF</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q08" data-title="Four R(ABCD) FD sets: which are in 3NF (and BCNF)?">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=25">L6C p.25–31</a><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=28">L6B p.28–32</a></div>
+      <p>Which of the following relations are in 3NF? (Then say which of them is also in BCNF.)</p>
+      <ol class="opts">
+        <li>R(ABCD): A → C, B → A, A → D, AD → C</li>
+        <li>R(ABCD): C → D, CD → A, AB → C, BD → A</li>
+        <li>R(ABCD): A → D, C → A, D → B, AC → B</li>
+        <li>R(ABCD): BD → C, AB → D, AC → B, BD → A</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, D (and only D is in BCNF)</p>
+        <ul>
+          <li><strong>A.</strong> B is on no RHS and B⁺ = BACD, so the only key is B. A → C is non-prime → non-prime, so R is not in 3NF. A single-attribute key makes it 2NF.</li>
+          <li><strong>B.</strong> B is on no RHS, but B⁺ = B. AB⁺, BC⁺ and BD⁺ are all ABCD, so the keys are AB, BC and BD. Every attribute is prime, so R is in <strong>3NF</strong>. It is not in BCNF, because C⁺ = CDA makes C → D a non-superkey FD.</li>
+          <li><strong>C.</strong> C⁺ = CADB, so the only key is C. A → D and D → B are non-prime → non-prime, so R is in 2NF only.</li>
+          <li><strong>D.</strong> No single attribute is a key. AB⁺, AC⁺ and BD⁺ are all ABCD, while AD⁺ = AD, BC⁺ = BC and CD⁺ = CD. The keys are AB, AC and BD, and every attribute is prime, so R is in <strong>3NF</strong>. Each LHS (BD, AB, AC) is a key, so R is in <strong>BCNF</strong> too.</li>
+        </ul>
+        <p>The full table, with a fifth relation added, is in <a class="xref" href="ch03.html#procedure">the fast procedure</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q09" data-title="Q6 set: which R(ABCD) is in 3NF (answer d, D→C prime)">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=47">L6C p.47–57</a></div>
+      <p>Which of the following relations is in 3NF?</p>
+      <ol class="opts">
+        <li>R(ABCD): B → C, AC → D, ABD → C, BCD → A</li>
+        <li>R(ABCD): AB → C, ABD → C, ABC → D, AC → D</li>
+        <li>R(ABCD): ABD → C, A → B, AB → C, B → A</li>
+        <li>R(ABCD): ACD → B, AC → D, D → C, AC → B</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <ul>
+          <li><strong>A.</strong> B is on no RHS and B⁺ = BC. AB⁺ = ABCD and BD⁺ = BDCA, while BC⁺ = BC. The keys are AB and BD, and C is non-prime. B → C is part of a key → non-prime, so R is not in 2NF. Highest: <strong>1NF</strong>.</li>
+          <li><strong>B.</strong> A and B are on no RHS and AB⁺ = ABCD, so the only key is AB. A⁺ = A and B⁺ = B, so R is in 2NF. AC → D has a non-superkey LHS and the non-prime D on the right, so R is not in 3NF. Highest: <strong>2NF</strong>.</li>
+          <li><strong>C.</strong> D is on no RHS, and A ↔ B. The keys are AD and BD, and C is non-prime. A⁺ = ABC, so A → C is part of a key → non-prime, and R is not in 2NF. Highest: <strong>1NF</strong>. The violating FD A → C is not in the list. Only the closure shows it.</li>
+          <li><strong>D.</strong> A is on no RHS. AC⁺ = ACDB and AD⁺ = ADCB, while AB⁺ = AB. The keys are AC and AD, and B is non-prime.
+            <ul>
+              <li>ACD → B, AC → D and AC → B have superkey LHSs.</li>
+              <li>D → C has a non-superkey LHS, but C is prime.</li>
+            </ul>
+            So R is in <strong>3NF</strong>. It is not in BCNF, because of D → C.</li>
+        </ul>
+        <p><a class="xref" href="ch03.html#2nf-test">Testing 2NF</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q10" data-title="R(ABC) AB→C, C→B: which FD causes redundancy; NF">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=24">L8B–C p.24–27</a></div>
+      <p>R(A, B, C) with F = {AB → C, C → B}. Which are true?</p>
+      <ol class="opts">
+        <li>AB → C may create redundancy in R.</li>
+        <li>C → B may create redundancy in R.</li>
+        <li>R is in 3NF.</li>
+        <li>R is in BCNF.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, C</p>
+        <ul>
+          <li><strong>Keys.</strong> A is on no RHS and A⁺ = A, while AB⁺ = ABC and AC⁺ = ACB. The keys are AB and AC, so every attribute is prime.</li>
+          <li><strong>A, false.</strong> AB is a superkey, so no AB value repeats and each C value is stored once per AB value.</li>
+          <li><strong>B, true.</strong> C is not a superkey. Every row with C = 3 has to repeat the same B.</li>
+          <li><strong>C, true.</strong> Every attribute is prime.</li>
+          <li><strong>D, false.</strong> C → B has a non-superkey LHS.</li>
+        </ul>
+        <p>This is the chapter's standard 3NF-but-not-BCNF relation. <a class="xref" href="ch03.html#which-fds">Which FDs cause redundancy</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q11" data-title="AB→CD, C→D: partial on a superkey, 2NF, not 3NF">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=87">L6B p.87–88</a></div>
+      <p>R(A, B, C, D) with AB → CD, C → D. Which are true?</p>
+      <ol class="opts">
+        <li>ABC → D is a partial dependency.</li>
+        <li>R is in 2NF.</li>
+        <li>R is in 3NF.</li>
+        <li>Every non-prime attribute of R is fully dependent on every candidate key of R.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, D</p>
+        <ul>
+          <li><strong>Key.</strong> The only key is AB, so C and D are non-prime.</li>
+          <li><strong>A, true.</strong> ABC → D is partial, because C → D already holds. But ABC is a superkey, not a <em>candidate</em> key, so 2NF does not care.</li>
+          <li><strong>B and D, true.</strong> A⁺ = A and B⁺ = B, so C and D are fully dependent on AB.</li>
+          <li><strong>C, false.</strong> C → D is non-prime → non-prime.</li>
+        </ul>
+        <p>D is also the GATE 2012 trap: "fully dependent on every key" is the definition of 2NF, not 3NF. <a class="xref" href="ch03.html#2nf-allows">What 2NF still allows</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q12" data-title="AB→CD, B→C: B→C is full, AB→C partial, 1NF">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=58">L6B p.58–60</a></div>
+      <p>R(A, B, C, D) with AB → CD, B → C. Which are true?</p>
+      <ol class="opts">
+        <li>B → C is a partial functional dependency.</li>
+        <li>AB → C is a partial functional dependency.</li>
+        <li>R is in 2NF.</li>
+        <li>The highest normal form of R is 1NF.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, D</p>
+        <ul>
+          <li><strong>Key.</strong> The key is AB, and C and D are non-prime.</li>
+          <li><strong>A, false.</strong> B → C has a single attribute on the left, so it is <em>full</em>.</li>
+          <li><strong>B, true.</strong> AB → C is partial, because B alone determines C.</li>
+          <li><strong>C false, D true.</strong> This partial dependency of the non-prime C on the key violates 2NF, so the highest normal form is 1NF.</li>
+        </ul>
+        <p><a class="xref" href="ch03.html#2nf">2NF trap</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q13" data-title="Codd's R(ABCDEF): partial on prime, keys DE ABC ABE, 3NF">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes (Codd's example)</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=57">L6A p.57–61</a><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=90">L6B p.90</a></div>
+      <p>R(A, B, C, D, E, F) with ABC → DE, DE → ABC, DE → F, AB → D, E → C. Which are true?</p>
+      <ol class="opts">
+        <li>DE → C is a partial dependency.</li>
+        <li>E → C is a partial dependency.</li>
+        <li>The candidate keys of R are exactly ABC and DE.</li>
+        <li>R is in 3NF.</li>
+        <li>R is in BCNF.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, D</p>
+        <ul>
+          <li><strong>A, true.</strong> E → C holds, so DE → C is partial.</li>
+          <li><strong>B, false.</strong> E → C has a single-attribute LHS, so it is full.</li>
+          <li><strong>C, false.</strong> ABE is also a key: AB → D, then DE → everything. Its 2-attribute subsets are not keys: AB⁺ = ABD, AE⁺ = AEC, BE⁺ = BEC. So the keys are DE, ABC and ABE, and only F is non-prime.</li>
+          <li><strong>D, true.</strong> Check each FD:
+            <ul>
+              <li>ABC → DE and DE → ABC, F have superkey LHSs.</li>
+              <li>AB → D and E → C have non-superkey LHSs, but D and C are prime.</li>
+            </ul>
+            So R is in 3NF.</li>
+          <li><strong>E, false.</strong> E → C and AB → D break BCNF.</li>
+        </ul>
+        <p>Codd's point: prime attributes may depend partially on a key, and 2NF and 3NF don't mind. Dropping the word "non-prime" from the 2NF definition would change its meaning. <a class="xref" href="ch03.html#full-partial">Full and partial</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q14" data-title="Classify: transitive vs full/partial (A→C; A→B→C→D)">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=78">L6A p.78–81</a></div>
+      <p>Which are true?</p>
+      <ol class="opts">
+        <li>In R(A, B, C) with A → C, the FD AB → C is a transitive dependency.</li>
+        <li>In R(A, B, C) with A → C, the FD A → C is a transitive dependency.</li>
+        <li>In R(A, B, C, D) with A → B, B → C, C → D, the FD A → D is a full dependency.</li>
+        <li>In R(A, B, C, D) with A → B, B → C, C → D, the FD A → D is a transitive dependency.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C, D</p>
+        <p>The definition: α → A is transitive if there is β with α → β, β ↛ α, β → A, and A ∉ α, β.</p>
+        <ul>
+          <li><strong>A, true.</strong> Take β = A. Then AB → A, A → C, and A⁺ = AC does not contain B, so A ↛ AB. AB → C is also partial.</li>
+          <li><strong>B, false.</strong> β would have to lie inside A⁺ = AC without containing C, so β = A. But β = A fails β ↛ α.</li>
+          <li><strong>C, true.</strong> A single-attribute LHS is always full.</li>
+          <li><strong>D, true.</strong> Take β = B: B⁺ = BCD does not contain A.</li>
+        </ul>
+        <p>Full/partial and transitive/non-transitive are independent classifications. <a class="xref" href="ch03.html#transitive">Transitive dependency</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q15" data-title="Wording drill: 'R is in 2NF iff …'">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=74">L6B p.74–89</a></div>
+      <p>Which of the following correctly complete "R is in 2NF iff …"?</p>
+      <ol class="opts">
+        <li>some non-prime attribute is fully dependent on all candidate keys.</li>
+        <li>all non-prime attributes are fully dependent on all candidate keys.</li>
+        <li>all non-prime attributes are fully dependent on some candidate key.</li>
+        <li>all prime attributes are fully dependent on all candidate keys.</li>
+        <li>all non-prime attributes are fully dependent on all superkeys.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B only</p>
+        <ul>
+          <li><strong>A, false.</strong> It must hold for every non-prime attribute.</li>
+          <li><strong>C, false.</strong> It must hold for every candidate key, not just one.</li>
+          <li><strong>D, false.</strong> Prime attributes don't matter to 2NF. In R(ABCD) with AB → CD, CD → AB, B → D, the prime D depends partially on the key AB, and R is still in 2NF.</li>
+          <li><strong>E, false.</strong> In R(ABCD) with AB → CD, C → D, ABC → D is partial on the superkey ABC, and R is still in 2NF.</li>
+        </ul>
+        <p><a class="xref" href="ch03.html#2nf-allows">What 2NF still allows</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q16" data-title="BCNF and redundancy: FD-caused vs all (MVD)">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=33">L8B–C p.33–60</a></div>
+      <p>Which are true?</p>
+      <ol class="opts">
+        <li>A relation in BCNF has no redundancy of any kind.</li>
+        <li>A relation in BCNF has no redundancy caused by functional dependencies.</li>
+        <li>A relation with no non-trivial FD is in BCNF.</li>
+        <li>A relation in 3NF can have redundancy caused by a functional dependency.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, C, D</p>
+        <ul>
+          <li><strong>B, true.</strong> FD redundancy needs a non-trivial FD whose LHS is not a superkey, and BCNF forbids those.</li>
+          <li><strong>C, true.</strong> With no non-trivial FD, there is nothing that could break BCNF.</li>
+          <li><strong>D, true.</strong> In R(ABC) with AB → C, C → B, the relation is in 3NF, and C → B repeats data.</li>
+          <li><strong>A, false.</strong> Students(sid, cid, movie), the join of two independent many-many tables, has no non-trivial FD, so it is in BCNF. Yet a student with 3 courses and 3 movies takes 9 rows instead of 6. That redundancy comes from a multivalued dependency, which is outside the syllabus.</li>
+        </ul>
+        <p><a class="xref" href="ch03.html#bcnf-facts">BCNF facts</a></p>
+      </details>
+    </div>
+    </section>
+
+    <section id="extra">
+    <h2 id="extra-set">Extra practice</h2>
+
+    <div class="q extra" id="ch03-q17" data-title="Prime/non-prime: A→B→C and the cycle">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=15">L6A p.15–18</a></div>
+      <p>List the candidate keys and the prime and non-prime attributes of (i) R(A, B, C) with A → B, B → C; (ii) R(A, B, C) with A → B, B → C, C → A. What is the highest normal form of each?</p>
+      <details><summary>Worked answer</summary>
+        <p><strong>(i)</strong> A is on no RHS and A⁺ = ABC.</p>
+        <ul>
+          <li><strong>Keys.</strong> The only key is A. A is prime; B and C are non-prime.</li>
+          <li><strong>Normal form.</strong> B → C is non-prime → non-prime. The single-attribute key gives 2NF, so the highest is <strong>2NF</strong>.</li>
+        </ul>
+        <p><strong>(ii)</strong> Every single attribute's closure is ABC.</p>
+        <ul>
+          <li><strong>Keys.</strong> The keys are A, B and C, so every attribute is prime.</li>
+          <li><strong>Normal form.</strong> Every LHS is a key, so the highest is <strong>BCNF</strong>.</li>
+        </ul>
+        <p><a class="xref" href="ch03.html#prime">Prime attributes</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q18" data-title="CD→E, D→A, A→E: partial? valid? key?">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=47">L6A p.47–52</a></div>
+      <p>R(A, B, C, D, E), F = {CD → E, D → A, A → E}. Is CD → E partial? Is BD → C partial or full? Find the candidate key and the highest normal form.</p>
+      <details><summary>Worked answer</summary>
+        <ul>
+          <li><strong>CD → E is partial.</strong> D⁺ = DAE contains E.</li>
+          <li><strong>BD → C is neither.</strong> (BD)⁺ = BDAE does not contain C, so the FD doesn't hold.</li>
+          <li><strong>Key.</strong> B, C and D are on no RHS and BCD⁺ = ABCDE, so the only key is <strong>BCD</strong>.</li>
+          <li><strong>Normal form.</strong> D⁺ = DAE contains the non-prime A and E, so R is not in 2NF. Highest: <strong>1NF</strong>.</li>
+        </ul>
+        <p>This example is worked in <a class="xref" href="ch03.html#full-partial">full and partial dependency</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q19" data-title="Keys AB, CD with C→E: is BC→E partial? 2NF?">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=65">L6A p.65</a></div>
+      <p>R(A, B, C, D, E) has exactly two candidate keys, {A, B} and {C, D}, and C → E holds. Is BC → E partial? Is CD → E partial? Is R in 2NF?</p>
+      <details><summary>Worked answer</summary>
+        <ul>
+          <li><strong>Both are partial</strong>, because C → E. Partiality is a property of any FD, and the LHS need not be a key.</li>
+          <li><strong>BC → E is irrelevant to 2NF</strong>, since BC is not a candidate key.</li>
+          <li><strong>R is not in 2NF.</strong> CD → E is a key partially determining the non-prime E (E belongs to neither key). Equivalently, C ⊂ CD determines E. Highest: 1NF.</li>
+        </ul>
+        <p><a class="xref" href="ch03.html#full-partial">Full and partial</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q20" data-title="Invoice relation: 2NF but not 3NF">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=33">L6B p.33–36</a></div>
+      <p>Invoice(inv_no, line_no, prod_no, prod_desc, qty) with FDs inv_no line_no → prod_no, prod_desc, qty and prod_no → prod_desc. Is it in 2NF? In 3NF?</p>
+      <details><summary>Worked answer</summary>
+        <p>Rename the attributes A, B, C, D, E. The FDs become AB → CDE and C → D.</p>
+        <ul>
+          <li><strong>Key.</strong> The only key is AB.</li>
+          <li><strong>2NF, yes.</strong> A⁺ = A and B⁺ = B.</li>
+          <li><strong>3NF, no.</strong> C → D (prod_no → prod_desc) is non-prime → non-prime. Highest: <strong>2NF</strong>.</li>
+        </ul>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q21" data-title="Diagram R(ABCDE): E→A, C→B, AB→D">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=53">L6B p.53–57</a><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=64">L6C p.64</a></div>
+      <p>R(A, B, C, D, E) has the FDs E → A, C → B, AB → D. Find the key, the FDs that violate 2NF, those that additionally violate 3NF, and the highest normal form.</p>
+      <details><summary>Worked answer</summary>
+        <ul>
+          <li><strong>Key.</strong> C and E are on no RHS and CE⁺ = CEBAD, so the only key is <strong>CE</strong>. A, B and D are non-prime.</li>
+          <li><strong>2NF violations:</strong> E → A and C → B. Each is part of the key determining a non-prime attribute, so CE → A and CE → B are partial.</li>
+          <li><strong>3NF violation as well:</strong> AB → D. AB is not a superkey, and D is non-prime.</li>
+          <li><strong>Highest: 1NF.</strong></li>
+        </ul>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q22" data-title="C1..C5 diagram: C1→C2, C4→C5, key C1C3">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=61">L6B p.61–63</a><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=63">L6C p.63</a></div>
+      <p>R(C1, C2, C3, C4, C5) with C1C3 → C2C4C5, C1 → C2, C4 → C5. Highest normal form?</p>
+      <details><summary>Worked answer</summary>
+        <ul>
+          <li><strong>Key.</strong> C1 and C3 are on no RHS, and C1C3 is the key. C2, C4 and C5 are non-prime.</li>
+          <li><strong>2NF fails.</strong> C1 → C2 is part of the key determining a non-prime attribute. Read from the key's side, C1C3 → C2 is partial.</li>
+          <li><strong>3NF would fail anyway.</strong> C4 → C5 is non-prime → non-prime, so even without C1 → C2 the relation would stop at 2NF.</li>
+          <li><strong>Highest: 1NF.</strong></li>
+        </ul>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q23" data-title="AB↔CD, B→D: partial yet 2NF (BC is a key)">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=69">L6B p.69–73</a></div>
+      <p>R(A, B, C, D) with AB → CD, CD → AB, B → D. Does R have a partial dependency? What is its highest normal form?</p>
+      <details><summary>Worked answer</summary>
+        <ul>
+          <li><strong>Keys.</strong> AB and CD are keys. So is BC: BC⁺ = BCD, then CD → AB. AD⁺ = AD is not a key. The keys are AB, CD and BC, so every attribute is prime.</li>
+          <li><strong>Partial dependency.</strong> Yes: AB → D is partial, because B → D. D is prime, so 2NF allows it.</li>
+          <li><strong>Normal form.</strong> Every attribute is prime, so R is in 3NF. B → D has a non-superkey LHS, so R is not in BCNF. Highest: <strong>3NF</strong>.</li>
+        </ul>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q24" data-title="AB↔CD, A→C: transitive dependency inside 3NF">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=32">L6C p.32–34</a></div>
+      <p>R(A, B, C, D) with AB → CD, CD → AB, A → C. Find all keys, show a transitive dependency on a key, and give the highest normal form.</p>
+      <details><summary>Worked answer</summary>
+        <ul>
+          <li><strong>Keys.</strong> AB, CD and AD (AD⁺ = ADC, then CD → AB). BC⁺ = BC, BD⁺ = BD and AC⁺ = AC are not keys.</li>
+          <li><strong>Transitive dependency.</strong> AB → A → C, with A ↛ AB and C ∉ AB, so AB → C is transitive. C is prime.</li>
+          <li><strong>Normal form.</strong> Every attribute is prime, so R is in 3NF. A → C breaks BCNF. Highest: <strong>3NF</strong>.</li>
+        </ul>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q25" data-title="A→BCD, BC→AD, D→B: don't miss key CD">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=62">L6C p.62</a></div>
+      <p>R(A, B, C, D) with A → BCD, BC → AD, D → B. Find all candidate keys and the highest normal form.</p>
+      <details><summary>Worked answer</summary>
+        <ul>
+          <li><strong>Keys.</strong> A and BC are keys, and so is <strong>CD</strong>: CD⁺ = CDB, then BC → AD. Every attribute is prime.</li>
+          <li><strong>Normal form.</strong> D → B has a non-superkey LHS but a prime RHS, so R is in 3NF and not in BCNF. Highest: <strong>3NF</strong>.</li>
+          <li><strong>Why CD matters.</strong> Missing CD would make D look non-prime. The verdict happens to survive here, because D → B has a prime RHS either way, but in general a missed key can flip it.</li>
+        </ul>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q26" data-title="A→B, BC→E, ED→A: keys ACD BCD CDE, 3NF">
+      <div class="meta"><span class="t">Short</span><span>Textbook (Ex. 15.2)</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=25">L6B p.25–27</a></div>
+      <p>R(A, B, C, D, E) with A → B, BC → E, ED → A. List all keys. What is the highest normal form?</p>
+      <details><summary>Worked answer</summary>
+        <ol>
+          <li><strong>The part every key contains.</strong> C and D are on no RHS, so every key contains CD. CD⁺ = CD, so CD alone is not a key.</li>
+          <li><strong>Three-attribute keys.</strong> ACD⁺ = ACDBE, BCD⁺ = BCDEA and CDE⁺ = CDEAB, so all three are keys.</li>
+          <li><strong>No other keys.</strong> Any other key would have to contain CD and one of A, B or E, and so would contain one of the keys above.</li>
+          <li><strong>Prime attributes.</strong> All five attributes are prime, so R is in 3NF.</li>
+          <li><strong>Normal form.</strong> A → B has a non-superkey LHS, so R is not in BCNF. Highest: <strong>3NF</strong>.</li>
+        </ol>
+        <p>The key search is <a class="xref" href="ch02-q.html#ch02-q10">Chapter 2, q10</a> (same FDs).</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q27" data-title="AB→CDE, CD→AB, AC→E: 2NF, not 3NF (all-prime LHS)">
+      <div class="meta"><span class="t">Short</span><span>Practice</span></div>
+      <p>R(A, B, C, D, E) with AB → CDE, CD → AB, AC → E. Highest normal form?</p>
+      <details><summary>Worked answer</summary>
+        <ul>
+          <li><strong>Keys.</strong> The keys are AB and CD. AC⁺ = ACE, so AC is not a key. E is the only non-prime attribute.</li>
+          <li><strong>2NF holds.</strong> A⁺ = A, B⁺ = B, C⁺ = C and D⁺ = D, so no proper part of a key determines E.</li>
+          <li><strong>3NF fails.</strong> AC → E has a non-superkey LHS and a non-prime RHS.</li>
+          <li><strong>Highest: 2NF.</strong></li>
+        </ul>
+        <p>The LHS AC is entirely prime but takes attributes from two different keys. It fits none of the three "violation shapes", which is why you apply the rule rather than the list. <a class="xref" href="ch03.html#3nf-shapes">Shapes of a 3NF violation</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q28" data-title="Four R(ABCD) sets for 2NF: all are 2NF (shortcuts)">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=64">L6B p.64–68</a></div>
+      <p>Which of the following relations are in 2NF?</p>
+      <ol class="opts">
+        <li>R(ABCD): C → B, BC → A, A → C, BD → A</li>
+        <li>R(ABCD): BD → C, AB → D, AC → B, BD → A</li>
+        <li>R(ABCD): A → D, C → A, D → B, AC → B</li>
+        <li>R(ABCD): A → C, B → A, A → D, AD → C</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, C, D</p>
+        <ul>
+          <li><strong>A.</strong> D is on no RHS and AD⁺ = ADCB. The keys are AD, BD and CD, so every attribute is prime and R is in 2NF. In fact it is in 3NF; C → B breaks BCNF.</li>
+          <li><strong>B.</strong> The keys are AB, AC and BD, so every attribute is prime. It is in fact in BCNF.</li>
+          <li><strong>C.</strong> The only key is C, which is a single attribute, so R is in 2NF. It is not in 3NF.</li>
+          <li><strong>D.</strong> The only key is B, a single attribute, so R is in 2NF. It is not in 3NF.</li>
+        </ul>
+        <p>Both shortcuts are in play: "no non-prime attribute" and "every key a single attribute". <a class="xref" href="ch03.html#2nf-test">Testing 2NF</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q29" data-title="3NF true/false: transitive on prime vs non-prime">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=35">L6C p.35–41</a></div>
+      <p>In a relation that is in 3NF, which are possible?</p>
+      <ol class="opts">
+        <li>A non-prime attribute is transitively determined by a candidate key.</li>
+        <li>A prime attribute is transitively determined by a candidate key.</li>
+        <li>A non-prime attribute is determined by another non-prime attribute.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B only</p>
+        <ul>
+          <li><strong>A is forbidden</strong>, since that is Codd's definition of 3NF.</li>
+          <li><strong>C is forbidden</strong>, because a non-prime attribute is never a superkey, so it is a non-superkey → non-prime FD.</li>
+          <li><strong>B is possible:</strong> AB → A → C in R(ABCD) with AB → CD, CD → AB, A → C.</li>
+        </ul>
+        <p><a class="xref" href="ch03.html#3nf-allows">What 3NF still allows</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q30" data-title="Can a non-prime attribute determine a prime one?">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=100">L6B p.100–103</a><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=17">L6C p.17–18</a></div>
+      <p>Can a non-prime attribute (or a set of non-prime attributes) non-trivially determine a prime attribute? Prove your answer.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: Never</p>
+        <p>Suppose X is all non-prime, B is prime and lies in the key K, and X → B.</p>
+        <ol>
+          <li>(K − B) ∪ X determines B, and therefore all of K. So it is a superkey and contains some key K′.</li>
+          <li>K′ cannot lie inside K − B, because K is minimal.</li>
+          <li>So K′ contains an attribute of X, which makes that attribute prime. This is a contradiction.</li>
+        </ol>
+        <p>Consequence: an FD with a prime RHS and a non-superkey LHS always has a prime attribute on its LHS. <a class="xref" href="ch03.html#who-determines">Who can determine whom</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q33" data-title="EXAM(PQRSTW): candidate keys, then NF">
+      <div class="meta"><span class="t">MSQ</span><span>University exam</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=57">L6E p.57</a></div>
+      <p>EXAM(P, Q, R, S, T, W) with P → Q, QR → S, T → R, S → P. Which are candidate keys? (Then give the highest normal form.)</p>
+      <ol class="opts"><li>PTW</li><li>STW</li><li>PTQ</li><li>There are no candidate keys in this relation.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B</p>
+        <ul>
+          <li><strong>The part every key contains.</strong> T and W are on no RHS, so every key contains TW. TW⁺ = TWR, which is not everything.</li>
+          <li><strong>A, a key.</strong> PTW⁺: T → R, P → Q, QR → S gives everything, so PTW is a superkey. Its 2-subsets are not keys, so it is a key.</li>
+          <li><strong>B, a key.</strong> STW⁺: T → R, S → P, P → Q gives everything, so STW is a key.</li>
+          <li><strong>QTW is also a key</strong>, though it is not listed.</li>
+          <li><strong>C, not a key.</strong> PTQ lacks W.</li>
+          <li><strong>D, false.</strong> Every relation has at least one key.</li>
+          <li><strong>Normal form.</strong> The attribute R is the only non-prime attribute, and T → R is part of a key determining it, so the highest is 1NF.</li>
+        </ul>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q34" data-title="R(pqrstu): p→q, r→st, s→tu: key and NF">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes (recast)</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=56">L6E p.56</a></div>
+      <p>R(p, q, r, s, t, u) with p → q; r → s, t; s → t, u. Find all candidate keys.</p>
+      <ol class="opts"><li>pr</li><li>pst</li><li>prst</li><li>pr and pst</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <ul>
+          <li><strong>A.</strong> p and r are on no RHS, and pr⁺ = pqrstu, so <strong>pr is the only key</strong>.</li>
+          <li><strong>B.</strong> pst⁺ = pqstu has no r, so pst is not even a superkey.</li>
+          <li><strong>C.</strong> prst is a superkey but not minimal.</li>
+          <li><strong>D.</strong> This fails, because pst is not a key.</li>
+        </ul>
+        <p>Its highest normal form is 1NF, because p → q is part of the key determining a non-prime attribute.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q37" data-title="Non-trivial with overlap; split the RHS before testing">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=31">L6A p.31–39</a></div>
+      <p>R(A, B, C, D) with F = {AB → C, C → AD}. Which are true?</p>
+      <ol class="opts">
+        <li>AC → AD holds in R and is a non-trivial FD.</li>
+        <li>An FD X → Y whose two sides share an attribute is always trivial.</li>
+        <li>The candidate keys of R are AB and BC.</li>
+        <li>R is in 3NF, because the RHS of C → AD contains the prime attribute A.</li>
+        <li>The highest normal form of R is 1NF.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C, E</p>
+        <ul>
+          <li><strong>A, true.</strong> C → AD gives AC → AD by augmentation. AD ⊈ AC, so it is non-trivial, even though A is on both sides. Its non-trivial part is AC → D.</li>
+          <li><strong>B, false.</strong> Trivial means Y ⊆ X. Overlapping sides (X ∩ Y ≠ ∅) don't make an FD trivial. Sides with no overlap make it <em>completely</em> non-trivial.</li>
+          <li><strong>C, true.</strong> B is on no RHS and B⁺ = B. AB⁺ = ABCD and BC⁺ = BCAD, while BD⁺ = BD. So the keys are AB and BC. A, B and C are prime, and D is non-prime.</li>
+          <li><strong>D, false.</strong> Split the RHS first: C → AD is C → A and C → D. C → A is fine (A is prime), but C → D has a non-superkey LHS and a non-prime RHS.</li>
+          <li><strong>E, true.</strong> C is a proper subset of the key BC and determines the non-prime D, so R is not even in 2NF.</li>
+        </ul>
+        <p><a class="xref" href="ch03.html#ground-rules">Ground rules</a></p>
+      </details>
+    </div>
+    </section>
+
+    <div class="pager">
+      <a href="ch03.html"><small>← Back to</small>Normal forms</a>
+      <a href="ch04.html"><small>Next chapter →</small>Decomposition</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>

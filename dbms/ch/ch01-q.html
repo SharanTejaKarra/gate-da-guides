@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice · Relational model, keys &amp; integrity · DBMS & Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch01" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <a href="ch01.html">01 · Relational model, keys &amp; integrity</a> / <span>Practice</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch01.html">← Chapter</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 01 · Practice</span>
+    <h1>Practice: <span class="hl">keys &amp; integrity.</span></h1>
+    <p class="lede">The main set covers every kind of reasoning this chapter's questions need: counting keys, reading keys off an instance, the model-vs-SQL distinction, UNIQUE and NULL, and foreign-key violations and cascades. Extra practice repeats the same moves on new numbers.</p>
+
+    <!-- ============================================================ -->
+    <section id="main">
+    <h2 id="main-set">Main set</h2>
+
+    <div class="q" id="ch01-q01" data-title="GATE 1997: which operations can violate RI">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 1997</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=154">L4A p.154</a></div>
+      <p>Let R(a, b, c) and S(d, e, f) be two relations in which d is the foreign key of S that refers to the primary key of R. Consider the following four operations on R and S:</p>
+      <p>I. Insert into R &nbsp; II. Insert into S &nbsp; III. Delete from R &nbsp; IV. Delete from S</p>
+      <p>Which of the following can cause violation of the referential integrity constraint above?</p>
+      <ol class="opts"><li>Both I and IV</li><li>Both II and III</li><li>All of these</li><li>None of these</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>S holds the foreign key, so S is the referencing (child) table and R the referenced (parent) table. A violation means some S.d value with no matching R key.</p>
+        <ul>
+          <li>I. Insert into R (parent): a new parent row can't orphan anything. Never violates.</li>
+          <li>II. Insert into S (child): the new d may not exist in R. Can violate.</li>
+          <li>III. Delete from R (parent): the deleted key may be referenced by some S.d. Can violate.</li>
+          <li>IV. Delete from S (child): removing a child never leaves a dangling reference. Never violates.</li>
+        </ul>
+        <p>So II and III. (A) names exactly the two that can't; (C) and (D) are wrong for the same reasons. For the "will cause" reading see <a class="xref" href="#ch01-x03">extra question 3</a>. See <a class="xref" href="ch01.html#which-ops">which operations can violate</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q02" data-title="GATE 2005: self-referencing cascade chain">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2005</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=158">L4A p.158</a></div>
+      <p>The following table has two attributes A and C where A is the primary key and C is the foreign key referencing A with on-delete cascade.</p>
+      <table class="rel"><tr><th>A</th><th>C</th></tr><tr><td>2</td><td>4</td></tr><tr><td>3</td><td>4</td></tr><tr><td>4</td><td>3</td></tr><tr><td>5</td><td>2</td></tr><tr><td>7</td><td>2</td></tr><tr><td>9</td><td>5</td></tr><tr><td>6</td><td>4</td></tr></table>
+      <p>The set of all tuples that must be additionally deleted to preserve referential integrity when the tuple (2, 4) is deleted is:</p>
+      <ol class="opts"><li>(3, 4) and (6, 4)</li><li>(5, 2) and (7, 2)</li><li>(5, 2), (7, 2) and (9, 5)</li><li>(3, 4), (4, 3) and (6, 4)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>The table references itself: C (child side) → A (parent side). Deleting a row removes its <strong>A</strong> value; the rows hurt are those whose <strong>C</strong> equals it.</p>
+        <pre>delete (2,4)  → key 2 gone → rows with C = 2: (5,2), (7,2)   delete
+delete (5,2)  → key 5 gone → rows with C = 5: (9,5)          delete
+delete (7,2)  → key 7 gone → rows with C = 7: none
+delete (9,5)  → key 9 gone → rows with C = 9: none            stop</pre>
+        <p>Additionally deleted: (5, 2), (7, 2), (9, 5).</p>
+        <ul>
+          <li>A and D follow the deleted row's own C = 4, which points to its <em>parent</em> (4, 3). A parent is never affected by deleting a child, and (3, 4), (6, 4) are siblings that reference 4, which still exists.</li>
+          <li>B stops after one level; the cascade continues from every newly deleted row.</li>
+        </ul>
+        <p>Method: <a class="xref" href="ch01.html#cascade-chains">cascade chains</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q03" data-title="GATE 2017: T1/T2 mutual FKs, cascade + set null">
+      <div class="meta"><span class="t">NAT</span><span>GATE CSE 2017 (Set 2)</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=124">L4A p.124</a></div>
+      <p>Consider the following tables T1 and T2.</p>
+      <div class="tables">
+        <table class="rel"><caption>T1</caption><tr><th>P</th><th>Q</th></tr><tr><td>2</td><td>2</td></tr><tr><td>3</td><td>8</td></tr><tr><td>7</td><td>3</td></tr><tr><td>5</td><td>8</td></tr><tr><td>6</td><td>9</td></tr><tr><td>8</td><td>5</td></tr><tr><td>9</td><td>8</td></tr></table>
+        <table class="rel"><caption>T2</caption><tr><th>R</th><th>S</th></tr><tr><td>2</td><td>2</td></tr><tr><td>8</td><td>3</td></tr><tr><td>3</td><td>2</td></tr><tr><td>9</td><td>7</td></tr><tr><td>5</td><td>7</td></tr><tr><td>7</td><td>2</td></tr></table>
+      </div>
+      <p>In table T1, P is the primary key and Q is the foreign key referencing R in table T2 with on-delete cascade and on-update cascade. In table T2, R is the primary key and S is the foreign key referencing P in table T1 with on-delete set NULL and on-update cascade. In order to delete record ⟨3, 8⟩ from table T1, the number of additional records that need to be deleted from table T1 is ______.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 0</p>
+        <p>Two foreign keys, so decide parent and child for each one separately:</p>
+        <ul>
+          <li>FK1: T1.Q → T2.R. T1 is the child, T2 the parent.</li>
+          <li>FK2: T2.S → T1.P (ON DELETE SET NULL). T2 is the child, T1 the parent.</li>
+        </ul>
+        <p>We delete ⟨3, 8⟩ from T1.</p>
+        <ul>
+          <li>For FK1, T1 is the child, and deleting a child row never violates anything. Its Q = 8 points to T2's row (8, 3), which is unaffected.</li>
+          <li>For FK2, T1 is the parent and key P = 3 disappears. The T2 rows with S = 3: just (8, 3). The action is <strong>SET NULL</strong>, so it becomes (8, NULL). It is modified, not deleted.</li>
+          <li>Since no T2 row was deleted, R = 8 still exists and nothing cascades back into T1 through FK1. The chain stops.</li>
+        </ul>
+        <p>No T1 record other than ⟨3, 8⟩ is deleted: <strong>0</strong>. (The on-update rules never fire: no key value is updated.) If FK2 were ON DELETE CASCADE instead, the answer would change; that version is <a class="xref" href="#ch01-x12">extra question 12</a>. Background: <a class="xref" href="ch01.html#t1-t2">the T1/T2 sandbox</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q04" data-title="Which families can be the set of all CKs">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/03%20-%20Lecture%202E%20-%20Practice%20Questions%20on%20Keys.pdf#page=9">L2E p.9</a></div>
+      <p>Which of the following is a possible set of <em>all</em> candidate keys of a relation R(a, b, c, d, e, f)?</p>
+      <ol class="opts"><li>{a, bc}</li><li>{ } (no candidate keys)</li><li>{abcde}</li><li>{a, b, c, d, e}</li><li>{a, ab, bc}</li><li>{ab, bc}</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C, D, F</p>
+        <p>A family can be the set of all CKs iff it is non-empty and no member is a proper subset of another.</p>
+        <ul>
+          <li>A {a, bc}: neither contains the other. Possible.</li>
+          <li>B { }: impossible. The set of all attributes is always a superkey (no duplicate tuples), so some minimal superkey exists.</li>
+          <li>C {abcde}: one composite CK; f just isn't in any key. Possible.</li>
+          <li>D {a, b, c, d, e}: five simple CKs (think PassNo, Aadhar, PAN). Possible.</li>
+          <li>E {a, ab, bc}: ab ⊃ a, so ab is a superkey but not minimal. Not possible.</li>
+          <li>F {ab, bc}: they overlap in b but neither contains the other. Possible.</li>
+        </ul>
+        <p>Why every such family is realisable: make each listed set determine all attributes and add nothing else; the superkeys are then exactly the supersets of listed sets, and the minimal ones are the listed sets. See <a class="xref" href="ch01.html#which-families">which families</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q05" data-title="Max superkeys and max CKs for n attributes">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/03%20-%20Lecture%202E%20-%20Practice%20Questions%20on%20Keys.pdf#page=13">L2E p.13</a></div>
+      <p>Only the schema is given. (i) For R(a, b, c, d, e), what is the maximum possible number of superkeys? (ii) The maximum number of candidate keys that can exist simultaneously? (iii) The same as (ii) for R(a, b, c, d, e, f)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 31, 10, 20</p>
+        <p>(i) A set is a superkey iff it contains a CK. Make every single attribute a CK; then every non-empty subset is a superkey: 2⁵ − 1 = <strong>31</strong>. Only ∅ fails.</p>
+        <p>(ii) CKs can't contain one another, so the best family is all subsets of one size k, giving C(5, k). The middle of Pascal's row is largest: C(5, 2) = C(5, 3) = <strong>10</strong>, e.g. all ten pairs {ab, ac, ad, ae, bc, bd, be, cd, ce, de}. Mixing sizes never does better (Sperner's theorem).</p>
+        <p>(iii) C(6, 3) = 6·5·4 / 3! = <strong>20</strong>: all 3-subsets.</p>
+        <p>See <a class="xref" href="ch01.html#max-keys">maximum superkeys, maximum CKs</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q06" data-title="Count SKs: CKs {a, bc} in R(abcde)">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/03%20-%20Lecture%202E%20-%20Practice%20Questions%20on%20Keys.pdf#page=20">L2E p.20</a></div>
+      <p>R(a, b, c, d, e) has exactly two candidate keys, {a} and {b, c}. How many superkeys does R have?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 20</p>
+        <pre>sets containing a          2^(5−1) = 16
+sets containing bc         2^(5−2) =  8
+sets containing a and bc = sets containing abc
+                           2^(5−3) =  4
+superkeys = 16 + 8 − 4            = 20</pre>
+        <p>Check by complement: non-superkeys avoid a and don't contain both b and c. Subsets of {b, c, d, e}: 16, minus the 4 that contain bc = 12. So 32 − 12 = 20. See <a class="xref" href="ch01.html#sk-from-ck">superkeys from given CKs</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q07" data-title="Count SKs: CKs {ab, bc, cd} (3-way inclusion–exclusion)">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/03%20-%20Lecture%202E%20-%20Practice%20Questions%20on%20Keys.pdf#page=21">L2E p.21</a></div>
+      <p>R(a, b, c, d, e) has exactly three candidate keys: {a, b}, {b, c} and {c, d}. How many superkeys does R have?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 16</p>
+        <p>Write |X| for the number of subsets of R containing X, which is 2^(5 − |X|). Intersections use the union of the keys.</p>
+        <pre>  |ab| + |bc| + |cd|                 = 8 + 8 + 8 = 24
+− |ab∪bc| − |ab∪cd| − |bc∪cd|
+  = |abc| + |abcd| + |bcd|           = 4 + 2 + 4 = 10
++ |ab∪bc∪cd| = |abcd|                = 2
+superkeys                            = 24 − 10 + 2 = 16</pre>
+        <p>Check by complement: subsets of {a, b, c, d} containing none of ab, bc, cd are ∅, a, b, c, d, ac, ad, bd (8); with e free, 16 non-superkeys; 32 − 16 = 16. The common slip is to subtract 2^(5−1) for ab ∩ bc = {b}; the overlap is the sets containing <em>both</em> keys, i.e. abc. See <a class="xref" href="ch01.html#sk-from-ck">superkeys from given CKs</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q08" data-title="Largest instance and number of instances">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=49">L2 p.49</a></div>
+      <p>A relation has schema R(A₁:D₁, A₂:D₂, A₃:D₃) with |D₁| = 2, |D₂| = 3, |D₃| = 3. (i) What is the cardinality of the largest instance? (ii) How many instances are possible?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 18 and 2¹⁸ = 262144</p>
+        <p>(i) Every tuple is an element of D₁ × D₂ × D₃, which has 2 · 3 · 3 = 18 elements. An instance is a set, so no tuple appears twice; the largest instance is the whole product, 18 tuples.</p>
+        <p>(ii) An instance is any subset of those 18 tuples: 2¹⁸ = 262144, including the empty instance. With A₁ declared a key the count drops sharply; see <a class="xref" href="#ch01-x06">extra question 6</a> and <a class="xref" href="ch01.html#counting-instances">counting instances</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q09" data-title="What an instance can and can't tell you about keys">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=95">L2 p.95</a></div>
+      <p>This is one instance of account(acct_id, branch_name, balance):</p>
+      <table class="rel"><tr><th>acct_id</th><th>branch_name</th><th>balance</th></tr><tr><td>A-301</td><td>New York</td><td>350</td></tr><tr><td>A-307</td><td>Seattle</td><td>275</td></tr><tr><td>A-318</td><td>Los Angeles</td><td>550</td></tr><tr><td>A-319</td><td>New York</td><td>80</td></tr><tr><td>A-322</td><td>Los Angeles</td><td>275</td></tr></table>
+      <p>Which of the following can be concluded from this instance alone?</p>
+      <ol class="opts"><li>{acct_id} is a superkey of account.</li><li>{branch_name} is not a superkey of account.</li><li>{balance} is not a candidate key of account.</li><li>{branch_name, balance} is not a superkey of account.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, C</p>
+        <p>A key is a property of the schema: it must hold in every legal instance. One instance can only disprove a key, by showing two rows that agree on it.</p>
+        <ul>
+          <li>A: acct_id doesn't repeat here, but that proves nothing about other instances. Cannot be concluded.</li>
+          <li>B: New York appears in two rows. Disproved, so the statement is concluded.</li>
+          <li>C: 275 appears twice, so {balance} isn't even a superkey, hence not a CK. Concluded.</li>
+          <li>D: the pairs (New York, 350), (Seattle, 275), (Los Angeles, 550), (New York, 80), (Los Angeles, 275) are all different. Nothing disproves it here. Cannot be concluded.</li>
+        </ul>
+        <p>The same logic decides "which FDs can we conclude from this instance" in Chapter 2. See <a class="xref" href="ch01.html#keys-schema">keys belong to the schema</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q10" data-title="Relational model vs SQL: superkeys, NULL tuples, duplicates">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=76">L2 p.76</a></div>
+      <p>Which of the following statements are true?</p>
+      <ol class="opts"><li>In the relational model, every relation has at least one superkey.</li><li>In the relational model, a tuple may have NULL in every attribute.</li><li>An SQL table can contain two identical rows.</li><li>In SQL, every table must declare a primary key.</li><li>In SQL, the set of all columns of a table is always a superkey.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C</p>
+        <ul>
+          <li>A: true. A relation is a set, so no two tuples agree on all attributes; the full attribute set is a superkey.</li>
+          <li>B: false. Every relation has exactly one primary key and PK attributes are never NULL, so at least those are filled.</li>
+          <li>C: true. SQL tables are multisets; without a PRIMARY KEY or UNIQUE constraint, (1, 2) can appear three times.</li>
+          <li>D: false. A PRIMARY KEY is optional in SQL (at most one).</li>
+          <li>E: false, by C: with duplicate rows, not even all columns together identify a row.</li>
+        </ul>
+        <p>See <a class="xref" href="ch01.html#model-vs-sql">relational model vs SQL</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q11" data-title="UNIQUE vs PRIMARY KEY: which inserts succeed">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=43">L4A p.43</a></div>
+      <pre><code>CREATE TABLE T (A INT, B INT, C INT,
+                PRIMARY KEY (A),
+                UNIQUE (B, C));</code></pre>
+      <p>T currently holds the single row (1, 1, 1). Starting from this state each time, which of the following are accepted by a DBMS following standard SQL?</p>
+      <ol class="opts"><li>INSERT (2, 1, 2)</li><li>INSERT (3, 1, 1)</li><li>INSERT (NULL, 5, 5)</li><li>INSERT (4, NULL, 1) and then INSERT (5, NULL, 1): both succeed</li><li>INSERT (1, 9, 9)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, D</p>
+        <ul>
+          <li>A: A = 2 is new; (B, C) = (1, 2) differs from (1, 1). Accepted. B = 1 repeating is fine: only the pair is unique.</li>
+          <li>B: (B, C) = (1, 1) already exists. Rejected by UNIQUE.</li>
+          <li>C: NULL in the primary key. Rejected (entity integrity: PRIMARY KEY = UNIQUE + NOT NULL).</li>
+          <li>D: UNIQUE blocks only duplicate non-NULL values; two rows with (NULL, 1) are not considered equal. Both accepted.</li>
+          <li>E: A = 1 duplicates the primary key. Rejected.</li>
+        </ul>
+        <p>See <a class="xref" href="ch01.html#key-constraint">UNIQUE</a> and <a class="xref" href="ch01.html#entity-integrity">entity integrity</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q12" data-title="What a foreign key must and need not be">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=79">L4A p.79</a></div>
+      <p>In R(A, B), attribute B is declared a foreign key referencing S(D). Which of the following are true?</p>
+      <ol class="opts"><li>B must be a key of R.</li><li>D must be declared PRIMARY KEY or UNIQUE in S.</li><li>B and D may have different names.</li><li>A row of R with B = NULL does not violate the constraint.</li><li>Every value of S.D must appear in R.B.</li><li>A foreign key can never refer to the table it is declared in.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, C, D</p>
+        <ul>
+          <li>A: false. B may repeat (many enrolments per student); it is a key of the <em>foreign</em> table, not its own.</li>
+          <li>B: true. The referenced attributes must be a candidate key, i.e. declared PRIMARY KEY or UNIQUE; usually the PK.</li>
+          <li>C: true. Only the domains must match.</li>
+          <li>D: true. Only non-NULL FK values are checked (unless B is also part of R's primary key, which would forbid the NULL for a different reason).</li>
+          <li>E: false. The rule is one-way: a student need not be enrolled in anything.</li>
+          <li>F: false. Self-reference is allowed: Advisor → Sid, Super_ssn → Ssn.</li>
+        </ul>
+        <p>See <a class="xref" href="ch01.html#fk-rules">the rules</a> and <a class="xref" href="ch01.html#fk-self">self-reference</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q13" data-title="Composite FK checked as a pair">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=90">L4A p.90</a></div>
+      <p>R(A, B, C) and S(D, E, F, G). (D, E) is a key of S, and (B, C) is a foreign key of R referencing S(D, E). R contains the row (–, 1, 2); S contains the rows (1, 3, –, –) and (2, 2, –, –). Which is correct?</p>
+      <ol class="opts"><li>No violation: 1 appears in D and 2 appears in E.</li><li>Violation: (1, 2) does not appear as a pair in S(D, E).</li><li>Violation only if the foreign key is declared with NO ACTION.</li><li>Cannot be decided without knowing R's primary key.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>A composite foreign key is one constraint on the whole tuple: R's (B, C) value must equal (D, E) of a single S row. S offers (1, 3) and (2, 2); (1, 2) is not among them.</p>
+        <ul>
+          <li>A would be the reasoning for two separate FKs B → D and C → E, a different constraint (and one that needs D and E to be keys on their own).</li>
+          <li>C: NO ACTION, CASCADE and so on say what to do about a violation; they don't decide whether the state is a violation.</li>
+          <li>D: R's primary key plays no part in the FK check.</li>
+        </ul>
+        <p>Had the row been (–, 1, NULL), it would not be checked at all: the FK condition applies only when every FK attribute is non-NULL. See <a class="xref" href="ch01.html#composite-fk">composite foreign keys</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q14" data-title="T1/T2: which operations are rejected (NO ACTION)">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=125">L4A p.125</a></div>
+      <p>Use the tables T1(P, Q) and T2(R, S) of <a class="xref" href="#ch01-q03">question 3</a>, but with a single foreign key: T1.Q references T2.R, the primary key of T2, with the default NO ACTION. P is T1's primary key. Starting from the original tables each time, which operations does the DBMS reject?</p>
+      <ol class="opts"><li>Insert (10, 20) into T2</li><li>Insert (7, 3) into T2</li><li>Delete (7, 2) from T2</li><li>Delete (8, 3) from T2</li><li>Insert (4, 6) into T1</li><li>Delete (6, 9) from T1</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, D, E</p>
+        <p>Referenced keys: T1.Q takes values {2, 8, 3, 9, 5}; T2.R = {2, 8, 3, 9, 5, 7}.</p>
+        <ul>
+          <li>A: insert into the parent; 10 is a new key. Accepted.</li>
+          <li>B: rejected, but by the <strong>primary key</strong> of T2 (R = 7 already exists), not by referential integrity.</li>
+          <li>C: no T1 row has Q = 7. Accepted.</li>
+          <li>D: T1 rows (3, 8), (5, 8), (9, 8) reference R = 8. NO ACTION rejects it.</li>
+          <li>E: insert into the child with Q = 6, and 6 is not in T2.R. Rejected (child-side violations are always rejected).</li>
+          <li>F: deleting a child row never violates. Accepted.</li>
+        </ul>
+        <p>See <a class="xref" href="ch01.html#t1-t2">all four actions on T1, T2</a>.</p>
+      </details>
+    </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="extra">
+    <h2 id="extra-set">Extra practice</h2>
+
+    <div class="q extra" id="ch01-x01" data-title="Whole schema is the CK: count SKs and CKs">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/03%20-%20Lecture%202E%20-%20Practice%20Questions%20on%20Keys.pdf#page=12">L2E p.12</a></div>
+      <p>In R(a, b, c, d, e), abcde is known to be a candidate key. What is the maximum number of candidate keys, and of superkeys, R can have?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 1 and 1</p>
+        <p>abcde is minimal, so no proper subset of it is a superkey. Every subset of R is a subset of abcde, so the only superkey is abcde itself, and it is the only CK. See <a class="xref" href="ch01.html#which-families">which families</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-x02" data-title="UGC NET 2018: FK operations, roles swapped">
+      <div class="meta"><span class="t">MCQ</span><span>UGC NET CSE 2018</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=157">L4A p.157</a></div>
+      <p>Let R1(a, b, c) and R2(x, y, z) be two relations in which a is the foreign key of R1 that refers to the primary key of R2. Consider the following four options: (a) Insert into R1 (b) Insert into R2 (c) Delete from R1 (d) Delete from R2. Which of the following is correct about the referential integrity constraint with respect to the above?</p>
+      <ol class="opts"><li>Operations a and b will cause violation</li><li>Operations b and c will cause violation</li><li>Operations c and d will cause violation</li><li>Operations d and a will cause violation</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <p>R1 holds the FK, so R1 is the child and R2 the parent. Insert into the child (a) and delete from the parent (d) can violate; insert into the parent (b) and delete from the child (c) never can. Here "will cause" is meant as "can cause"; every option pairs operations, and only D pairs the two that can. Same question as <a class="xref" href="#ch01-q01">GATE 1997</a> with the relations swapped.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-x03" data-title="'Will definitely' cause a violation">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=155">L4A p.155</a></div>
+      <p>In the setting of <a class="xref" href="#ch01-q01">GATE 1997</a> (S.d references R's primary key), which of the four operations I. insert into R, II. insert into S, III. delete from R, IV. delete from S <em>will definitely</em> cause a violation?</p>
+      <ol class="opts"><li>II only</li><li>II and III</li><li>All of them</li><li>None of them</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <p>I and IV never violate. II violates only if the inserted d is missing from R; III only if the deleted key is referenced. Each <em>may</em> violate, none <em>must</em>. Read the verb.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-x04" data-title="Count SKs: three single-attribute CKs in 6 attributes">
+      <div class="meta"><span class="t">NAT</span><span>Textbook</span><a class="src" href="../../GO%20Classes/09%20-%20Anonymous%20Topper%20Handwritten%20Notes/47%20-%20Anonymous%20-%20Relational%20Model%20and%20Normalization.pdf#page=27">Topper notes p.27</a></div>
+      <p>R(A, B, C, G, H, I) has exactly three candidate keys: {A}, {B} and {G}. How many superkeys does R have?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 56</p>
+        <p>Inclusion–exclusion: 3 · 2⁵ − 3 · 2⁴ + 2³ = 96 − 48 + 8 = 56.</p>
+        <p>Faster by complement, since every CK is a single attribute: the non-superkeys are the subsets avoiding A, B and G, i.e. subsets of {C, H, I}: 2³ = 8. So 2⁶ − 8 = 56. (These CKs come from an FD set: <a class="xref" href="ch02-q.html#ch02-q09">Chapter 2, q09</a> derives them; here they are simply given.) See <a class="xref" href="ch01.html#sk-from-ck">superkeys from given CKs</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-x05" data-title="Count SKs: disjoint CKs {AB, CD}">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span></div>
+      <p>R(A, B, C, D, E) has exactly two candidate keys, {A, B} and {C, D}. How many superkeys does R have?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 14</p>
+        <p>|AB| + |CD| − |ABCD| = 2³ + 2³ − 2¹ = 8 + 8 − 2 = 14.</p>
+        <p>Complement check: non-superkeys contain neither AB nor CD. Within {A, B} there are 3 choices that aren't "both" (∅, A, B), likewise 3 within {C, D}, and E is free: 3 · 3 · 2 = 18. 32 − 18 = 14.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-x06" data-title="Counting instances when A1 is a key">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=51">L2 p.51</a></div>
+      <p>Same schema as <a class="xref" href="#ch01-q08">question 8</a> (|D₁| = 2, |D₂| = 3, |D₃| = 3), but now A₁ is a key. (i) Largest possible cardinality? (ii) Number of possible instances?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 2 and 100</p>
+        <p>(i) A₁ can't repeat, and it has only 2 values: at most 2 tuples.</p>
+        <p>(ii) For each of the 2 values of A₁, either it is absent or it appears with exactly one of the 3 · 3 = 9 (A₂, A₃) combinations: 10 choices each. 10 · 10 = 100 instances (including the empty one).</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-x07" data-title="Definition of a DBMS">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/01%20-%20Lecture%201%20-%20Introduction%20to%20DBMS%20and%20Data%20Models.pdf#page=37">L1 p.37</a></div>
+      <p>What is a database management system?</p>
+      <ol class="opts"><li>A collection of data stored on a computer</li><li>A collection of related data representing facts that have meaning in the real world</li><li>A software system allowing users to create and maintain a database</li><li>A software system allowing users to define web-portal interfaces that interact with data files</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>A DBMS is software for defining, constructing and maintaining a database. B is the definition of a <em>database</em>, not the software. A is vague data storage; D describes a web front-end tool. See <a class="xref" href="ch01.html#big-picture">where this chapter sits</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-x08" data-title="Domain constraint: which values violate">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=27">L4A p.27</a></div>
+      <p>Column <code>age</code> is declared INTEGER and nothing else. Which values violate the domain constraint?</p>
+      <ol class="opts"><li>'John'</li><li>28.33</li><li>'29, 52' (two values in one cell)</li><li>500</li><li>−50</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, C</p>
+        <p>The value must be a single element of the integer domain. 'John' and 28.33 are not integers; '29, 52' is two values in one cell, not an atomic element. 500 and −50 are integers: absurd as ages, but a domain constraint checks type, not plausibility (that would need a CHECK). See <a class="xref" href="ch01.html#domain-ic">domain constraint</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-x09" data-title="DROP vs DELETE, ALTER ADD">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/04%20-%20Lecture%203%20-%20SQL%20DDL%20and%20DML%20optional.pdf#page=102">L3 p.102</a></div>
+      <p>Which of the following are true?</p>
+      <ol class="opts"><li>After <code>DELETE FROM R;</code> a following <code>INSERT INTO R VALUES (…);</code> succeeds.</li><li>After <code>DROP TABLE R;</code> a following <code>INSERT INTO R VALUES (…);</code> succeeds.</li><li><code>ALTER TABLE R ADD C INT;</code> gives every existing row C = NULL.</li><li><code>DROP TABLE</code> is a DML command.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C</p>
+        <ul>
+          <li>A: true. DELETE removes the rows; the schema stays.</li>
+          <li>B: false. DROP removes the schema as well; R must be created again first.</li>
+          <li>C: true. That is also why the new column can't be NOT NULL without a default.</li>
+          <li>D: false. DROP changes the schema, so it is DDL. DELETE is DML.</li>
+        </ul>
+        <p>See <a class="xref" href="ch01.html#create-alter-drop">CREATE, ALTER, DROP</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-x10" data-title="UNIQUE(A,B) vs UNIQUE(A), UNIQUE(B)">
+      <div class="meta"><span class="t">MCQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/04%20-%20Lecture%203%20-%20SQL%20DDL%20and%20DML%20optional.pdf#page=84">L3 p.84</a></div>
+      <p>Table T1(A, B) is declared with <code>UNIQUE (A, B)</code>; table T2(A, B) with <code>UNIQUE (A), UNIQUE (B)</code>. Which of them can hold the three rows (1, 1), (1, 2), (2, 1)?</p>
+      <ol class="opts"><li>Both</li><li>Only T1</li><li>Only T2</li><li>Neither</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>T1 only forbids a repeated (A, B) pair; the three pairs are distinct. T2 forbids repeated A values and repeated B values separately; A = 1 appears twice (and B = 1 twice). See <a class="xref" href="ch01.html#key-constraint">UNIQUE</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-x11" data-title="SET DEFAULT to a value missing from the parent">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=139">L4A p.139</a></div>
+      <p>With the T1/T2 tables (T1.Q references T2.R), the foreign key is declared <code>ON DELETE SET DEFAULT</code> and the default of Q is 15. What happens when (8, 3) is deleted from T2? What if the default were 2?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: rejected with 15; with 2 it succeeds</p>
+        <p>SET DEFAULT would change Q = 8 to 15 in rows (3, 8), (5, 8), (9, 8). But 15 is not a value of T2.R, so those rows would now violate the foreign key themselves. The DBMS rejects the delete and both tables stay as they were.</p>
+        <p>With default 2: after deleting (8, 3), T2.R = {2, 3, 9, 5, 7}, which contains 2, so the three rows become (3, 2), (5, 2), (9, 2) and the delete succeeds. See <a class="xref" href="ch01.html#actions">the four actions</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-x12" data-title="GATE 2017 variant: both FKs cascade">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=124">L4A p.124</a></div>
+      <p>Same tables and foreign keys as <a class="xref" href="#ch01-q03">GATE 2017</a>, except that T2.S → T1.P is now <strong>ON DELETE CASCADE</strong>. When ⟨3, 8⟩ is deleted from T1, how many additional records are deleted from T1?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 2</p>
+        <pre>delete T1 (3,8): P = 3 gone → T2 rows with S = 3: (8,3)  delete
+delete T2 (8,3): R = 8 gone → T1 rows with Q = 8:
+                 (5,8), (9,8)  delete   [(3,8) already gone]
+delete T1 (5,8): P = 5 gone → T2 rows with S = 5: none
+delete T1 (9,8): P = 9 gone → T2 rows with S = 9: none  stop</pre>
+        <p>Additional T1 deletions: (5, 8) and (9, 8), so 2 (plus one T2 row). Compare with the real question, where SET NULL stops the ripple at the first step and the answer is 0.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-x13" data-title="Self-referencing FK: cascade vs set null">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=77">L4A p.77</a></div>
+      <p>Student(Sid, Status, Advisor) with Sid the primary key and Advisor a foreign key referencing Sid. Rows: (1, fresher, 2), (2, senior, NULL), (3, fresher, 2), (4, senior, NULL), (5, senior, NULL), (6, fresher, 5). Student 2 is deleted. How many rows remain if the FK is ON DELETE CASCADE? And if it is ON DELETE SET NULL?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 3 with CASCADE; 5 with SET NULL</p>
+        <p>CASCADE: deleting Sid 2 deletes the rows advised by 2, Sids 1 and 3. Nobody has Advisor 1 or 3, so the chain stops. 6 − 3 = 3 rows: 4, 5, 6.</p>
+        <p>SET NULL: rows 1 and 3 get Advisor = NULL and stay. 6 − 1 = 5 rows. See <a class="xref" href="ch01.html#cascade-chains">cascade chains</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-x14" data-title="GATE 1994: logical vs physical data independence">
+      <div class="meta"><span class="t">Short</span><span>GATE CSE 1994</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/20%20-%20Lecture%209%20-%20Data%20Independence%20OPTIONAL.pdf#page=81">L9 p.81</a></div>
+      <p>True or false, with reason: logical data independence is easier to achieve than physical data independence.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: False</p>
+        <p>Physical changes (a new index, a sorted file) are hidden by the conceptual schema, and queries give the same results. External schemas and application programs, though, are built directly on the conceptual relations; if a relation is split, say, the views or programs deriving from it must be rewritten. Logical independence is the harder one. (Not on the DA syllabus; see the <a class="xref" href="ch01.html#schema-levels">aside</a>.)</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-x15" data-title="What physical data independence allows">
+      <div class="meta"><span class="t">MCQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/20%20-%20Lecture%209%20-%20Data%20Independence%20OPTIONAL.pdf#page=84">L9 p.84</a></div>
+      <p>What does physical data independence allow the database administrator to do?</p>
+      <ol class="opts"><li>Change the conceptual schema without changing the internal schema</li><li>Change the internal schema without changing the conceptual schema</li><li>Change the external schema without changing the conceptual schema</li><li>Change the application programs without changing the internal schema</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>Independence always protects an upper level from changes in the level below. Physical independence: the internal (physical) schema changes, the conceptual schema doesn't. A has the direction reversed; C and D are not data independence at all. (Logical independence would be "change the conceptual schema without changing the external schemas or application programs".)</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-x16" data-title="Updates under ON UPDATE CASCADE / ON DELETE SET NULL">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=141">L4A p.141</a></div>
+      <p>Use the original tables T1(P, Q) and T2(R, S) of <a class="xref" href="#ch01-q03">question 3</a> with a single foreign key: T1.Q references T2.R (the primary key of T2), declared <code>ON DELETE SET NULL ON UPDATE CASCADE</code>. P is T1's primary key; S is an ordinary attribute. Starting from the original tables each time, which statements are true?</p>
+      <ol class="opts"><li>Updating T2's row (8, 3) to (10, 3) is accepted, and afterwards three T1 rows have Q = 10.</li><li>Updating T1's row (6, 9) to (6, 4) is accepted, because the foreign key is ON UPDATE CASCADE.</li><li>Updating T1's row (6, 9) to (6, 7) is accepted.</li><li>Deleting (9, 7) from T2 is accepted, and T1's row (6, 9) becomes (6, NULL).</li><li>Updating T2's row (2, 2) to (2, 5) changes some rows of T1.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C, D</p>
+        <p>T2.R = {2, 8, 3, 9, 5, 7}; T1.Q takes values {2, 8, 3, 9, 5}. Referential actions fire only when a <em>referenced key value</em> in the parent changes or disappears.</p>
+        <ul>
+          <li>A: true. Key 8 becomes 10; ON UPDATE CASCADE carries the change to (3, 8), (5, 8), (9, 8), which become (3, 10), (5, 10), (9, 10).</li>
+          <li>B: false. This is an update on the <em>child</em>: 4 is not in T2.R, so it is rejected. The actions in the FK clause only say what happens when the parent changes; a child-side violation is always rejected.</li>
+          <li>C: true. 7 is in T2.R (nobody referenced it before, which doesn't matter).</li>
+          <li>D: true. Key 9 disappears; the only child with Q = 9 is (6, 9), and SET NULL makes it (6, NULL).</li>
+          <li>E: false. R stays 2; only S changes, and S is not referenced by anything here. No action fires.</li>
+        </ul>
+        <p>See <a class="xref" href="ch01.html#which-ops">which operations can violate</a> and <a class="xref" href="ch01.html#t1-t2">the T1/T2 sandbox</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-x17" data-title="Two FKs in opposite directions: which operations can violate">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=85">L4A p.85</a></div>
+      <p>R(A, B, C) has primary key A; S(D, E, F) has primary key D. There are two foreign keys: R.C references S(D), and S.E references R(A), both with the default NO ACTION. Which of the following single operations can cause a violation of referential integrity?</p>
+      <ol class="opts"><li>Inserting a row into R</li><li>Inserting a row into S</li><li>Deleting a row from R</li><li>Deleting a row from S</li><li>Changing the B value of a row of R</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, C, D</p>
+        <p>Parent and child are decided per foreign key. For R.C → S.D, R is the child and S the parent; for S.E → R.A, S is the child and R the parent. So each table is on both sides, and every insert and every delete is risky for one of the two foreign keys.</p>
+        <ul>
+          <li>A: can. R is the child of the first FK; the new C may not be in S.D.</li>
+          <li>B: can. S is the child of the second FK; the new E may not be in R.A.</li>
+          <li>C: can. R is the parent of the second FK; the deleted A may be some S.E.</li>
+          <li>D: can. S is the parent of the first FK; the deleted D may be some R.C.</li>
+          <li>E: cannot. B is neither a foreign key nor a referenced key, so no referential condition mentions it.</li>
+        </ul>
+        <p>Compare <a class="xref" href="#ch01-q01">question 1</a>, where a single FK makes only half of these operations risky. See <a class="xref" href="ch01.html#fk-self">who is the parent</a> and <a class="xref" href="ch01.html#which-ops">which operations can violate</a>.</p>
+      </details>
+    </div>
+    </section>
+
+    <div class="pager">
+      <a href="ch01.html"><small>← Chapter</small>Relational model, keys &amp; integrity</a>
+      <a href="ch02.html"><small>Next →</small>Functional dependencies</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>

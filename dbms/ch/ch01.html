@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relational model, keys &amp; integrity · DBMS & Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch01" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <span>01 · Relational model, keys &amp; integrity</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch01-q.html">Practice →</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 01 · Lectures 1, 2, 2E, 3, 4A</span>
+    <h1>The relational model, <span class="hl">keys &amp; integrity.</span></h1>
+    <p class="lede">Everything later in the course stands on three ideas from this chapter: a table is a <em>set</em> of tuples, a key is a set of attributes that never repeats, and an integrity constraint is a rule on the schema that every instance must obey. Get these exactly right and FDs, normal forms, algebra and SQL all have solid ground.</p>
+
+
+    <!-- ============================================================ -->
+    <h2 id="big-picture" data-short="Where this chapter sits">Where this chapter sits</h2>
+
+    <p>A <strong>database</strong> is a collection of inter-related data; a <strong>DBMS</strong> is the software that lets us define, construct and manipulate it; a <strong>database system</strong> is the two together (DBS = database + DBMS, and in practice the terms are used interchangeably). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/01%20-%20Lecture%201%20-%20Introduction%20to%20DBMS%20and%20Data%20Models.pdf#page=22">L1 p.22</a></p>
+
+    <p>Why not just keep files? The lecture's three pictures are worth remembering, because each one names a topic you will meet again:</p>
+    <ul>
+      <li><strong>Redundancy causes inconsistency.</strong> A's address is stored in two files; one is updated from 100 to 102, the other is not, and now the files disagree. Removing this kind of redundancy is what normalization is for (<a class="xref" href="ch03.html">Chapter 3</a>).</li>
+      <li><strong>Rules can't be enforced.</strong> A file system cannot refuse a salary above 30,000. A DBMS can: that is an <em>integrity constraint</em>, the second half of this chapter.</li>
+      <li><strong>Concurrent access.</strong> Two people booking the same seat at once. (Transactions handle this; they are not on the DA syllabus.)</li>
+    </ul>
+    <p>Efficient access on top of this is the job of file organization and indexing (<a class="xref" href="ch08.html">Chapter 8</a>). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/01%20-%20Lecture%201%20-%20Introduction%20to%20DBMS%20and%20Data%20Models.pdf#page=33">L1 p.33</a></p>
+
+    <p>A <strong>data model</strong> is a set of rules and conventions for representing data, the way a globe and an atlas are two models of the Earth. Two data models matter for us, and they sit at different stages of designing a database:</p>
+
+    <figure>
+      <svg viewBox="0 0 800 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Design pipeline from requirements to ER model to relational model to physical design">
+        <defs><marker id="ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#141414"/></marker></defs>
+        <g font-family="Poppins, sans-serif" font-size="14" text-anchor="middle">
+          <rect x="6" y="24" width="140" height="62" fill="#fff" stroke="#141414" stroke-width="2"/>
+          <text x="76" y="52" font-weight="700">Requirements</text><text x="76" y="72" font-size="12">talk to the user</text>
+          <rect x="186" y="24" width="170" height="62" fill="#F6A8D6" stroke="#141414" stroke-width="2"/>
+          <text x="271" y="52" font-weight="700">ER model</text><text x="271" y="72" font-size="12">conceptual · user-friendly</text>
+          <rect x="396" y="24" width="220" height="62" fill="#FBE04B" stroke="#141414" stroke-width="2"/>
+          <text x="506" y="52" font-weight="700">Relational model</text><text x="506" y="72" font-size="12">logical · implementation-friendly</text>
+          <rect x="656" y="24" width="138" height="62" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+          <text x="725" y="52" font-weight="700">Physical</text><text x="725" y="72" font-size="12">files, indexes</text>
+        </g>
+        <g stroke="#141414" stroke-width="2"><line x1="146" y1="55" x2="184" y2="55" marker-end="url(#ar1)"/><line x1="356" y1="55" x2="394" y2="55" marker-end="url(#ar1)"/><line x1="616" y1="55" x2="654" y2="55" marker-end="url(#ar1)"/></g>
+        <text x="506" y="108" font-family="Space Mono, monospace" font-size="11" text-anchor="middle">tables + FDs → normalization</text>
+      </svg>
+      <figcaption>The design pipeline. The ER model is the subject of <a class="xref" href="ch10.html">Chapter 10</a>; this chapter is about the yellow box. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/01%20-%20Lecture%201%20-%20Introduction%20to%20DBMS%20and%20Data%20Models.pdf#page=45">L1 p.45</a></figcaption>
+    </figure>
+
+    <p>Codd's relational model (1970) and the work that grew from it brought in what this whole course is about: tables as relations, <strong>keys</strong>, <strong>normalization</strong> (2NF, 3NF, BCNF) and two theoretical query languages, <strong>relational algebra</strong> and <strong>relational calculus</strong>. It won on simplicity and naturalness: the data is just tables, the way a shopkeeper's register already is. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/04%20-%20Lecture%203%20-%20SQL%20DDL%20and%20DML%20optional.pdf#page=29">L3 p.29</a> A DBMS built on the model is an <strong>RDBMS</strong> (Oracle, DB2, MySQL, …): the model is the set of rules, the RDBMS is the software. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/01%20-%20Lecture%201%20-%20Introduction%20to%20DBMS%20and%20Data%20Models.pdf#page=67">L1 p.67</a> SQL came from IBM as the practical, commercial query language, and it is only <em>loosely</em> based on the model. Keep "model" and "SQL" apart in your head; this chapter keeps pointing out where they differ. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=8">L2 p.8</a></p>
+
+    <!-- ============================================================ -->
+    <h2 id="relation">A table is a relation</h2>
+
+    <h3 id="vocabulary" data-short="Schema, instance, degree, cardinality">Vocabulary: schema, instance, degree, cardinality</h3>
+
+    <p><code>Students(roll: string, name: string, age: integer, gpa: real)</code> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=15">L2 p.15</a></p>
+    <table class="rel">
+      <tr><th>roll</th><th>name</th><th>age</th><th>gpa</th></tr>
+      <tr><td>0001</td><td>John</td><td>23</td><td>9.1</td></tr>
+      <tr><td>0002</td><td>Amit</td><td>24</td><td>8.7</td></tr>
+      <tr><td>0003</td><td>Vivek</td><td>25</td><td>9.2</td></tr>
+      <tr><td>0004</td><td>Sandhya</td><td>23</td><td>9.0</td></tr>
+    </table>
+
+    <div class="grid2">
+      <div>
+        <p><strong>Synonyms.</strong> Table ≡ relation. Row ≡ record ≡ tuple. Column ≡ attribute ≡ field. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=13">L2 p.13</a></p>
+        <p>The <strong>schema</strong> is the structure: the relation's name, its attribute names, and each attribute's domain. The <strong>instance</strong> is a snapshot: the set of rows present right now.</p>
+      </div>
+      <div>
+        <p><strong>Degree</strong> (arity) = number of attributes. It belongs to the schema, so it is fixed. Here 4.</p>
+        <p><strong>Cardinality</strong> = number of tuples in a given instance. It belongs to the instance and changes with every insert or delete. Here 4. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=26">L2 p.26</a></p>
+      </div>
+    </div>
+
+    <p>A <strong>domain</strong> is the set of values an attribute may take: the domain of <code>balance</code> might be the nonnegative integers, that of <code>branch_name</code> the bank's branch names. A tuple <code>t</code> is a fixed-length ordered list of values, and we write <code>t[balance]</code> for its value on one attribute (or <code>t[2]</code> by position). That <code>t[A]</code> notation is exactly what tuple relational calculus uses (<a class="xref" href="ch06.html#anatomy">Chapter 6</a>).</p>
+
+    <h3 id="why-relation">Why it is called a relation</h3>
+
+    <p>In mathematics a relation on sets A, B, C is any subset of A × B × C. Take A = all countries, B = all players, C = {batsman, bowler, keeper}. The product A × B × C contains <em>every</em> triple, including meaningless ones. The relation "b plays for a as c" picks out the meaningful ones: (India, Virat Kohli, batsman) is in it, (India, Chahal, batsman) is not. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=33">L2 p.33</a></p>
+
+    <p>A table works the same way. If R(A₁, …, Aₙ) has domains D₁, …, Dₙ, every row is an element of D₁ × … × Dₙ, and every instance is a set of such rows, so</p>
+    <div class="box yellow">
+      <p><strong>An instance of R is a subset of D₁ × D₂ × … × Dₙ.</strong> That is literally a mathematical relation, hence the name. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=40">L2 p.40</a></p>
+    </div>
+
+    <p>Because an instance is a <em>set</em>:</p>
+    <ul>
+      <li><strong>No duplicate rows.</strong> Two tuples equal on every attribute are the same tuple.</li>
+      <li><strong>No row order.</strong> "The first row" means nothing. (In SQL, rows come back in no guaranteed order unless you write <code>ORDER BY</code>.)</li>
+      <li><strong>The empty instance { } is a legal instance.</strong></li>
+    </ul>
+    <p>Columns are different. In the positional view each row is an <em>ordered</em> n-tuple, so the order of attributes is fixed by the schema. This is what union-compatibility and the Cartesian product in relational algebra rely on (<a class="xref" href="ch05.html#union-compat">Chapter 5</a>). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=60">L2 p.60</a></p>
+
+    <h3 id="counting-instances">Counting instances</h3>
+
+    <p>This "subset of a product" view turns into a counting question immediately. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=49">L2 p.49</a></p>
+    <div class="box">
+      <p>R(A₁:D₁, A₂:D₂, A₃:D₃) with |D₁| = 2, |D₂| = 3, |D₃| = 3.</p>
+      <ul>
+        <li>All possible tuples: |D₁ × D₂ × D₃| = 2 · 3 · 3 = 18. With no duplicates allowed, the <strong>largest instance has cardinality 18</strong>: the whole product.</li>
+        <li>An instance is any subset of those 18 tuples (take each or leave it), so there are <strong>2¹⁸ instances</strong>, counting the empty one.</li>
+      </ul>
+      <p>In general: max cardinality = ∏|Dᵢ|, number of instances = 2^(∏|Dᵢ|). Variants follow directly: non-empty instances 2^∏ − 1; instances with exactly k tuples C(∏, k).</p>
+    </div>
+    <p>Constraints shrink this count: declare A₁ a key, for instance, and no instance can have more than |D₁| = 2 tuples (the full count is an extra practice question). Keys come next.</p>
+
+    <h3 id="atomic">Domains are atomic</h3>
+
+    <p>Each value in a domain is <strong>atomic</strong>: indivisible as far as the relational model is concerned. Two consequences: <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=19">L2 p.19</a></p>
+    <ul>
+      <li>If <code>S_name</code> holds "Ravi Kumar", the model sees one value; it cannot hand you just "Kumar". If you need the surname, make it its own attribute: <code>Student(f_name, l_name, DOB)</code>.</li>
+      <li>A cell cannot hold two elements of the domain. Phone numbers "334; 555" in one cell are not allowed; the relational way is two rows, (a, 1 Jan, 334) and (a, 1 Jan, 555). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=22">L2 p.22</a></li>
+    </ul>
+    <p>This is first normal form, and it is built into the definition of a relation: every relation is in 1NF (<a class="xref" href="ch03.html#1nf">Chapter 3</a>). Notice that the fix repeats (a, 1 Jan): the kind of redundancy normalization later deals with.</p>
+
+    <!-- ============================================================ -->
+    <h2 id="null">NULL</h2>
+
+    <p>An attribute value may be <strong>NULL</strong> when there is nothing to put there. NULL can mean three different things: <strong>not applicable</strong>, <strong>not known</strong>, or <strong>absent</strong> (not recorded). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=55">L2 p.55</a></p>
+
+    <table class="rel">
+      <caption>College Student</caption>
+      <tr><th>Sname</th><th>gender</th><th>Husband_name</th><th>Wife_name</th></tr>
+      <tr><td>John</td><td>M</td><td class="hi">NULL</td><td class="hi">NULL</td></tr>
+      <tr><td>Deepika</td><td>F</td><td>Ranveer</td><td class="hi">NULL</td></tr>
+    </table>
+    <p>John's husband: not applicable. John's wife: not available (we don't know). Deepika's wife: not applicable. One symbol, different meanings, and the database cannot tell them apart. That is why NULL is treated not as a value but as "unknown", and why SQL comparisons with NULL give <em>unknown</em> instead of true or false (<a class="xref" href="ch07.html#nulls">Chapter 7</a>). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=57">L2 p.57</a></p>
+
+    <p>Whether a column may be NULL is a schema decision, declared with <code>NOT NULL</code>. Student names might be <code>NOT NULL</code> while passport numbers are allowed to be NULL. Keys are where NULL starts to matter.</p>
+
+    <!-- ============================================================ -->
+    <h2 id="keys">Keys</h2>
+
+    <p>Look at a large table and ask how to point at exactly one row. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=70">L2 p.70</a></p>
+    <table class="rel">
+      <tr><th>Sname</th><th>DOB</th><th>A</th><th>B</th></tr>
+      <tr><td>a</td><td>1 Mar</td><td>1</td><td>2</td></tr>
+      <tr><td>b</td><td>1 Feb</td><td>1</td><td>1</td></tr>
+      <tr><td class="hi">a</td><td class="hi">1 Feb</td><td class="hi">2</td><td class="hi">1</td></tr>
+      <tr><td>a</td><td>1 Jan</td><td>3</td><td>4</td></tr>
+    </table>
+    <p>Sname repeats, DOB repeats, A repeats, B repeats, but the pair (A, B) is different in every row: "AB = (2, 1)" picks out exactly one record. That is the idea of a key.</p>
+
+    <h3 id="superkey">Superkey</h3>
+    <div class="box yellow">
+      <p>A <strong>superkey</strong> is a set of attributes S such that no two distinct tuples have the same values on S. It may be a single attribute.</p>
+    </div>
+    <ul>
+      <li>In Table(Sname, Aadhar_no, PAN_no, Pincode, HNo), each of {Aadhar_no}, {PAN_no} and {Pincode, HNo} is a superkey. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=75">L2 p.75</a></li>
+      <li><strong>Any superset of a superkey is a superkey.</strong> If {Pincode, HNo} is one, so is {Dist, Pincode, HNo}.</li>
+      <li><strong>In the relational model the set of all attributes is always a superkey</strong>, because a relation never contains two identical tuples. So every relation has at least one superkey. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=78">L2 p.78</a></li>
+    </ul>
+
+    <h3 id="candidate-key">Candidate key</h3>
+    <p>Superkeys can carry passengers. In account(acct_id, branch_name, balance), {acct_id, balance} is a superkey, but balance contributes nothing: {acct_id} alone already works. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=97">L2 p.97</a></p>
+    <div class="box yellow">
+      <p>A <strong>candidate key</strong> (CK) is a <em>minimal</em> superkey: a superkey none of whose proper subsets is a superkey.</p>
+      <p><strong>Test:</strong> CK = {A₁, …, Aₙ} is minimal iff, for every i, CK − Aᵢ is <em>not</em> a superkey. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=82">L2 p.82</a></p>
+    </div>
+    <p>Why is dropping one attribute at a time enough? If some smaller subset X were a superkey, then any CK − Aᵢ that still contains X would also be a superkey (supersets of superkeys are superkeys). So "no single attribute can be dropped" already means "no proper subset works".</p>
+    <p>Example: in Student(Sname, aadhar_no, pan_no), {Sname, aadhar_no} is a superkey but not a CK; {aadhar_no} and {pan_no} are the CKs. A relation can have several CKs, and since the full attribute set is a superkey, it always has at least one. A CK with one attribute is <em>simple</em>; with two or more, <em>composite</em>. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=83">L2 p.83</a></p>
+    <p>Candidate keys are the most important of the three. An attribute that belongs to <em>some</em> CK is called <strong>prime</strong>, and the normal forms are written entirely in terms of CKs and prime attributes (<a class="xref" href="ch03.html#prime">Chapter 3</a>).</p>
+
+    <h3 id="primary-key">Primary key and alternate keys</h3>
+    <p>In School: Student(S_rollno, Sname, aadhar_no, Pincode, HNo), the candidate keys are {S_rollno}, {aadhar_no} and {Pincode, HNo}. The designer picks one, say S_rollno, as the <strong>primary key</strong>; the remaining CKs are <strong>alternate keys</strong>. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=87">L2 p.87</a> In a schema the PK attributes are <u>underlined</u> (and usually listed first): Account(<u>acct_id</u>, branch_name, balance). The other candidate keys are not marked in this notation. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=100">L2 p.100</a></p>
+    <div class="box yellow">
+      <p><strong>Primary key</strong> = the one candidate key chosen by the designer. <strong>No attribute of the PK may be NULL.</strong> For a composite PK ABC, all three of A, B and C are NOT NULL: (NULL, 2, 3) is rejected, not just (NULL, NULL, NULL). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=103">L2 p.103</a></p>
+      <p>In the relational model every relation has <strong>exactly one</strong> PK at all times. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=91">L2 p.91</a></p>
+    </div>
+    <p>Two consequences worth having ready:</p>
+    <ul>
+      <li>A CK that must allow NULLs cannot be the PK. Passport numbers (1011, NULL, 2022, NULL) never repeat among the non-null values, so Passport no is a CK, but it cannot be chosen as PK. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=89">L2 p.89</a></li>
+      <li>In the relational model a tuple can never be entirely NULL: its PK attributes are always filled in. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=105">L2 p.105</a></li>
+    </ul>
+
+    <figure>
+      <svg viewBox="0 0 720 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Nested sets: all attribute subsets contain superkeys, which contain candidate keys, which contain the primary key">
+        <g font-family="Poppins, sans-serif" font-size="14">
+          <rect x="6" y="6" width="708" height="246" fill="#fff" stroke="#141414" stroke-width="2"/>
+          <text x="22" y="32" font-weight="700">All subsets of the attributes</text>
+          <text x="22" y="52" font-size="12">2ⁿ of them; some identify tuples, some don't</text>
+          <rect x="40" y="68" width="650" height="170" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+          <text x="56" y="92" font-weight="700">Superkeys</text>
+          <text x="56" y="112" font-size="12">never repeat · closed under supersets · the full set is always one</text>
+          <rect x="76" y="126" width="590" height="98" fill="#C3F07A" stroke="#141414" stroke-width="2"/>
+          <text x="92" y="150" font-weight="700">Candidate keys</text>
+          <text x="92" y="170" font-size="12">minimal superkeys · at least one · no CK inside another</text>
+          <rect x="460" y="138" width="196" height="74" fill="#FBE04B" stroke="#141414" stroke-width="2"/>
+          <text x="476" y="162" font-weight="700">Primary key</text>
+          <text x="476" y="182" font-size="12">exactly one CK, chosen</text>
+          <text x="476" y="200" font-size="12">every attribute NOT NULL</text>
+          <text x="92" y="204" font-size="12" font-family="Space Mono, monospace">CKs − PK = alternate keys</text>
+        </g>
+      </svg>
+      <figcaption>The key hierarchy. Every primary key is a candidate key, every candidate key is a superkey; never the other way round.</figcaption>
+    </figure>
+
+    <h3 id="keys-and-null">Keys and NULL</h3>
+    <p>The course's convention, which is also how SQL behaves: a superkey or candidate key must be unique among the <strong>non-null</strong> values; NULLs are allowed in it. Only the primary key is forced to be NOT NULL. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=86">L2 p.86</a> This is exactly what SQL's <code>UNIQUE</code> does (<a class="xref" href="#key-constraint">below</a>), and it is what makes the passport example work.</p>
+
+    <h3 id="keys-schema">Keys belong to the schema</h3>
+    <p>A key is a statement about <em>every legal instance</em>, not about the rows you happen to see. Formally, K is a superkey of R if for all tuples t₁, t₂ in any legal instance, t₁[K] = t₂[K] implies t₁ = t₂. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/02%20-%20Lecture%202%20-%20The%20Relational%20Model.pdf#page=102">L2 p.102</a></p>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p>An instance can <strong>disprove</strong> a key (two rows agreeing on K), but it can never <strong>prove</strong> one. In the account table, balance 275 appears twice, so {balance} is certainly not a key; acct_id never repeats, but that alone doesn't make it a key. The same logic applies to FDs read off an instance.</p>
+    </div>
+    <div class="box blue">
+      <span class="tag">Pays off in Chapter 2</span>
+      <p>"t₁[K] = t₂[K] ⇒ t₁ = t₂" is the functional dependency K → R. So K is a superkey iff K⁺ = R, and a candidate key iff, in addition, no proper subset has that property. In this chapter keys are just sets of attributes; finding them from a set of FDs with attribute closure is <a class="xref" href="ch02.html#find-ck">Chapter 2</a>.</p>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 id="counting-keys" data-short="Counting SKs and CKs">Counting superkeys and candidate keys</h2>
+
+    <p>Lecture 2E treats keys purely as families of sets and asks how many there can be. Everything follows from two facts: <strong>a set is a superkey iff it contains some candidate key</strong>, and <strong>no candidate key contains another</strong>.</p>
+
+    <h3 id="which-families" data-short="Which families can be all the CKs">Which sets can be "all the CKs"?</h3>
+    <div class="box yellow">
+      <p>A family of attribute sets can be the set of <em>all</em> candidate keys of a relation iff it is <strong>non-empty</strong> and <strong>no member is a proper subset of another</strong>. Any such family can actually occur. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/03%20-%20Lecture%202E%20-%20Practice%20Questions%20on%20Keys.pdf#page=10">L2E p.10</a></p>
+    </div>
+    <p>So for R(a, b, c, d, e, f): {a, bc}, {abcde}, {a, b, c, d, e} and {ab, bc} are all possible; { } is not (every relation has a CK); {a, ab, bc} is not (ab contains a, so ab is a superkey but not minimal). The family {a, b, c, d, e} is just a table like (PassNo, Aadhar, PanNo) where every column alone identifies a person. Attributes that appear in no CK, like f in {abcde}, are simply non-prime.</p>
+    <p>At the other extreme, if the whole schema abcde is a CK, then no proper subset is a superkey, and the only superset of abcde inside R is abcde itself: exactly <strong>1 superkey and 1 CK</strong>. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/03%20-%20Lecture%202E%20-%20Practice%20Questions%20on%20Keys.pdf#page=12">L2E p.12</a></p>
+
+    <h3 id="max-keys">Maximum superkeys, maximum CKs</h3>
+    <p>For R with n attributes and nothing else given:</p>
+    <ul>
+      <li><strong>Max superkeys = 2ⁿ − 1.</strong> Make every single attribute a CK; then every non-empty subset contains a CK. Only the empty set fails. For n = 5: 31. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/03%20-%20Lecture%202E%20-%20Practice%20Questions%20on%20Keys.pdf#page=13">L2E p.13</a></li>
+      <li><strong>Max candidate keys = C(n, ⌊n/2⌋).</strong> CKs must not contain one another, and the largest such family is all subsets of one size k; C(n, k) is largest in the middle of Pascal's row. (No cleverer mixed-size family beats it; this is Sperner's theorem.) <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/03%20-%20Lecture%202E%20-%20Practice%20Questions%20on%20Keys.pdf#page=17">L2E p.17</a></li>
+    </ul>
+    <table>
+      <tr><th>n</th><th>3</th><th>4</th><th>5</th><th>6</th></tr>
+      <tr><td>max CKs</td><td>C(3,1) = 3<br><small>{a, b, c} or {ab, bc, ca}</small></td><td>C(4,2) = 6<br><small>all pairs</small></td><td>C(5,2) = 10</td><td>C(6,3) = 20</td></tr>
+      <tr><td>max SKs</td><td>7</td><td>15</td><td>31</td><td>63</td></tr>
+    </table>
+    <p>For R(a, b, c, d): one attribute each gives 4 CKs, the whole set gives 1, all 3-subsets give 4, all pairs {ab, ac, ad, bc, bd, cd} give 6. The middle wins. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/03%20-%20Lecture%202E%20-%20Practice%20Questions%20on%20Keys.pdf#page=15">L2E p.15</a></p>
+
+    <h3 id="sk-from-ck">Superkeys from given candidate keys</h3>
+    <div class="box green">
+      <span class="tag">Method</span>
+      <p>In a relation with n attributes, the number of sets that contain a fixed set X is <strong>2^(n − |X|)</strong> (the other attributes are free). Superkeys = sets containing at least one CK, so count the union with <strong>inclusion–exclusion</strong>. The sets containing both X and Y are the sets containing <strong>X ∪ Y</strong>.</p>
+    </div>
+
+    <figure>
+      <svg viewBox="0 0 560 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Venn diagram: supersets of a, supersets of bc, overlap supersets of abc">
+        <g stroke="#141414" stroke-width="2">
+          <circle cx="210" cy="105" r="92" fill="#86D3FA" fill-opacity="0.85"/>
+          <circle cx="340" cy="105" r="92" fill="#F6A8D6" fill-opacity="0.75"/>
+        </g>
+        <g font-family="Poppins, sans-serif" text-anchor="middle">
+          <text x="170" y="98" font-weight="700" font-size="15">contain a</text>
+          <text x="170" y="120" font-family="Space Mono, monospace" font-size="14">2⁴ = 16</text>
+          <text x="382" y="98" font-weight="700" font-size="15">contain bc</text>
+          <text x="382" y="120" font-family="Space Mono, monospace" font-size="14">2³ = 8</text>
+          <text x="275" y="98" font-weight="700" font-size="13">abc</text>
+          <text x="275" y="120" font-family="Space Mono, monospace" font-size="12">2²=4</text>
+        </g>
+      </svg>
+      <figcaption>R(a, b, c, d, e) with CKs {a, bc}: superkeys = 16 + 8 − 4 = <strong>20</strong>. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/03%20-%20Lecture%202E%20-%20Practice%20Questions%20on%20Keys.pdf#page=20">L2E p.20</a></figcaption>
+    </figure>
+
+    <p>With three CKs the same idea goes one level deeper. R(a, b, c, d, e), CKs {ab, bc, cd}: <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/03%20-%20Lecture%202E%20-%20Practice%20Questions%20on%20Keys.pdf#page=22">L2E p.22</a></p>
+    <pre>|X| = number of subsets of R containing X = 2^(5 − |X|)
+
+add       |ab| + |bc| + |cd|            8 + 8 + 8  = 24
+subtract  |abc| + |abcd| + |bcd|        4 + 2 + 4  = 10    (ab∪bc, ab∪cd, bc∪cd)
+add back  |abcd|                        2          =  2    (ab∪bc∪cd)
+
+superkeys = 24 − 10 + 2 = 16</pre>
+    <p>Check by complement: the 32 subsets minus those containing none of ab, bc, cd. Inside {a, b, c, d} the sets with no two "adjacent" letters number 8 (∅, a, b, c, d, ac, ad, bd); doubled for e that's 16 non-superkeys, and 32 − 16 = 16.</p>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p>Don't just add 2^(n − |CK|) over the CKs: sets containing two CKs get counted twice. And the overlap term uses the <strong>union</strong> of the two CKs (supersets of ab and of cd are the supersets of abcd), not their intersection.</p>
+    </div>
+    <div class="box green">
+      <span class="tag">Shortcut</span>
+      <p>When every CK is a single attribute (say k of them), it is quicker to count the complement: the non-superkeys are exactly the subsets that avoid all k key attributes, so #superkeys = 2ⁿ − 2^(n − k).</p>
+    </div>
+    <p>The same counting returns in <a class="xref" href="ch02.html#count-sk">Chapter 2</a>, where you first find the CKs from FDs and then count superkeys.</p>
+
+    <!-- ============================================================ -->
+    <h2 id="model-vs-sql" data-short="Relational model vs SQL">Relational model vs SQL: know which one the question means</h2>
+
+    <p>The relational model, the ER model and SQL are three different things with their own rules. Most "trick" questions in this area are really asking which one you are in. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/04%20-%20Lecture%203%20-%20SQL%20DDL%20and%20DML%20optional.pdf#page=68">L3 p.68</a></p>
+    <table>
+      <tr><th></th><th>Relational model</th><th>SQL</th></tr>
+      <tr><td>Rows</td><td>a <strong>set</strong>: no duplicates, no order</td><td>a <strong>multiset</strong> (bag): duplicates allowed unless a PRIMARY KEY or UNIQUE prevents them</td></tr>
+      <tr><td>Primary key</td><td>exactly one, always</td><td>optional (at most one)</td></tr>
+      <tr><td>All attributes together</td><td>always a superkey</td><td>not necessarily (duplicate rows)</td></tr>
+      <tr><td>All-NULL tuple</td><td>impossible (PK is NOT NULL)</td><td>possible if no column is NOT NULL</td></tr>
+      <tr><td>Query languages</td><td>relational algebra, relational calculus (theoretical)</td><td>SQL (practical)</td></tr>
+    </table>
+    <div class="tables">
+      <table class="rel">
+        <caption>T: legal in SQL, not a relation</caption>
+        <tr><th>A</th><th>B</th></tr>
+        <tr><td class="hi">1</td><td class="hi">2</td></tr>
+        <tr><td class="hi">1</td><td class="hi">2</td></tr>
+        <tr><td class="hi">1</td><td class="hi">2</td></tr>
+        <tr><td>2</td><td>4</td></tr>
+      </table>
+      <div style="flex:1;min-width:16rem">
+        <p>A table declared with no PRIMARY KEY or UNIQUE constraint can hold (1, 2) three times. Here not even {A, B} identifies a row. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/04%20-%20Lecture%203%20-%20SQL%20DDL%20and%20DML%20optional.pdf#page=69">L3 p.69</a></p>
+        <p>This is the root of a difference you will use a lot: a projection in relational algebra removes duplicates (it returns a set), while <code>SELECT</code> in SQL keeps them unless you write <code>DISTINCT</code> (<a class="xref" href="ch05.html#projection">Chapter 5</a>, <a class="xref" href="ch07.html#bags">Chapter 7</a>).</p>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <h2 id="sql-ddl" data-short="SQL DDL">SQL DDL: declaring a schema</h2>
+
+    <p>Constraints and data types are written in SQL's data-definition language, so here is the part of it you need. The syntax itself is not examined; what each command <em>does</em> is.</p>
+
+    <h3 id="ddl-dml">DDL vs DML</h3>
+    <div class="grid2">
+      <div class="box">
+        <p><strong>DDL deals with the schema.</strong> <code>CREATE TABLE</code>, <code>ALTER TABLE</code>, <code>DROP TABLE</code>; domains of attributes; integrity constraints; indexes. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/04%20-%20Lecture%203%20-%20SQL%20DDL%20and%20DML%20optional.pdf#page=56">L3 p.56</a></p>
+      </div>
+      <div class="box">
+        <p><strong>DML deals with the data (tuples).</strong> <code>SELECT</code> (querying, the part GATE cares about, <a class="xref" href="ch07.html">Chapter 7</a>), plus <code>INSERT</code>, <code>DELETE</code>, <code>UPDATE</code>.</p>
+      </div>
+    </div>
+
+    <h3 id="data-types">Data types</h3>
+    <table>
+      <tr><th>Type</th><th>Meaning</th></tr>
+      <tr><td><code>CHAR(n)</code></td><td>fixed-length string of exactly n characters (shorter values are padded)</td></tr>
+      <tr><td><code>VARCHAR(n)</code></td><td>variable-length string of at most n characters</td></tr>
+      <tr><td><code>INT</code>, <code>SMALLINT</code></td><td>integers (machine-dependent ranges, SMALLINT the smaller)</td></tr>
+      <tr><td><code>NUMERIC(p, d)</code></td><td>p digits in total, d of them after the decimal point. <code>NUMERIC(12,2)</code> leaves 10 before the point: up to 9999999999.99</td></tr>
+      <tr><td><code>REAL</code></td><td>floating-point number</td></tr>
+    </table>
+    <p>Declaring a type is itself a constraint: it fixes the domain (<a class="xref" href="#domain-ic">domain constraint</a>). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/04%20-%20Lecture%203%20-%20SQL%20DDL%20and%20DML%20optional.pdf#page=59">L3 p.59</a> "Data types" in the data-science sense (nominal, ordinal, interval, ratio) are a different topic, in <a class="xref" href="ch11.html#attribute-types">Chapter 11</a>.</p>
+
+    <h3 id="create-alter-drop">CREATE, ALTER, DROP</h3>
+    <p>The general form lists the attributes with their types, then any number of integrity constraints. One pair of tables shows almost everything in this chapter: <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/04%20-%20Lecture%203%20-%20SQL%20DDL%20and%20DML%20optional.pdf#page=94">L3 p.94</a></p>
+    <pre><code>CREATE TABLE department (
+    dept_name  VARCHAR(20),
+    building   VARCHAR(15),
+    budget     NUMERIC(12,2),
+    PRIMARY KEY (dept_name)
+);
+
+CREATE TABLE instructor (
+    ID         VARCHAR(5),
+    name       VARCHAR(20) NOT NULL,
+    dept_name  VARCHAR(20),
+    salary     NUMERIC(8,2),
+    PRIMARY KEY (ID),
+    FOREIGN KEY (dept_name) REFERENCES department
+);</code></pre>
+    <ul>
+      <li><strong>INSERT</strong> takes values in the order the attributes were created, <code>INSERT INTO instructor VALUES ('10211', 'Smith', 'Biology', 66000)</code>, unless you name the columns, in which case any order works. NULL can be inserted explicitly.</li>
+      <li><strong>ALTER TABLE r ADD A D</strong> adds attribute A with domain D, and every existing tuple gets <strong>NULL</strong> in it. So the new column can't be declared NOT NULL (unless a DEFAULT supplies a value). <strong>ALTER TABLE r DROP A</strong> removes an attribute; many systems don't support it. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/04%20-%20Lecture%203%20-%20SQL%20DDL%20and%20DML%20optional.pdf#page=79">L3 p.79</a></li>
+      <li><strong>DROP TABLE R</strong> removes the rows <em>and the schema</em> (DDL). <strong>DELETE FROM R</strong> removes all rows and keeps the schema (DML). So "DELETE FROM R; INSERT INTO R …" works, while "DROP TABLE R; INSERT INTO R …" is an error until R is created again. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/04%20-%20Lecture%203%20-%20SQL%20DDL%20and%20DML%20optional.pdf#page=103">L3 p.103</a> With a <code>WHERE</code> clause, <code>DELETE</code> removes only the matching rows, and only from R, unless an <code>ON DELETE CASCADE</code> foreign key carries the delete into other tables (<a class="xref" href="#actions">below</a>). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/04%20-%20Lecture%203%20-%20SQL%20DDL%20and%20DML%20optional.pdf#page=97">L3 p.97</a></li>
+      <li>SQL keywords and unquoted names are not case-sensitive: <code>Create table</code> and <code>CREATE TABLE</code> are the same.</li>
+    </ul>
+
+    <!-- ============================================================ -->
+    <h2 id="integrity">Integrity constraints</h2>
+
+    <div class="box yellow">
+      <p>An <strong>integrity constraint</strong> (IC) is a condition specified on the <strong>schema</strong> that restricts which instances may be stored. An instance satisfying all ICs is a <strong>legal instance</strong>. ICs are specified when the schema is created (they are part of DDL) and <strong>enforced by the DBMS at run time</strong>, on every change. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=15">L4A p.15</a></p>
+    </div>
+    <p>Think of the GATE application form: the form is the schema, and its rules ("this field is mandatory", "enter a number here") are the constraints. The lecture's list of kinds, with an example of each: <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=18">L4A p.18</a></p>
+    <table>
+      <tr><th>Example rule</th><th>Kind</th></tr>
+      <tr><td>No two students have the same sid.</td><td>Key constraint</td></tr>
+      <tr><td>Student name cannot be NULL.</td><td>NOT NULL constraint</td></tr>
+      <tr><td>Age must be an integer.</td><td>Domain constraint</td></tr>
+      <tr><td>Two tuples with the same District must have the same State.</td><td>Functional dependency</td></tr>
+      <tr><td>Every sid in Enrolled must exist in Students.</td><td>Referential integrity (foreign key)</td></tr>
+    </table>
+    <div class="tables">
+      <table class="rel">
+        <tr><th></th><th>District</th><th>State</th></tr>
+        <tr><td>t₁</td><td>Jaipur</td><td>Rajasthan</td></tr>
+        <tr><td>t₂</td><td>Jaipur</td><td>Rajasthan</td></tr>
+        <tr><td>new</td><td class="no">Jaipur</td><td class="no">UP</td></tr>
+      </table>
+      <div style="flex:1;min-width:16rem"><p>The District → State row is the first functional dependency of the course, introduced as just another integrity constraint. That is the right way to think of every FD: a rule on the schema that each legal instance must satisfy (<a class="xref" href="ch02.html#definition">Chapter 2</a>). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=16">L4A p.16</a></p></div>
+    </div>
+    <p>The first four kinds restrict a single relation; referential integrity ties two relations together. And for all the single-relation constraints, the DBMS's response to a violation is the same: <strong>it refuses the change</strong>. Only foreign keys offer an alternative ("compensating changes", <a class="xref" href="#ri-actions">below</a>). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=51">L4A p.51</a></p>
+
+    <h3 id="domain-ic">Domain constraint</h3>
+    <p>Each value must be a single, atomic element of its attribute's domain. It is the most elementary constraint and the cheapest to check. For <code>age INTEGER</code>: <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=27">L4A p.27</a></p>
+    <table>
+      <tr><th>Value</th><th>'John'</th><th>28.33</th><th>'29, 52'</th><th>500</th><th>−50</th></tr>
+      <tr><td>Domain IC</td><td class="no">violated</td><td class="no">violated</td><td class="no">violated (two values in one cell)</td><td class="ok">fine</td><td class="ok">fine</td></tr>
+    </table>
+    <p>500 and −50 are absurd ages but valid integers: a domain constraint checks membership in the type, not plausibility. A plausibility rule needs a separate check constraint, e.g. <code>CHECK (age BETWEEN 15 AND 80)</code>.</p>
+
+    <h3 id="not-null">NOT NULL</h3>
+    <p><code>Sname VARCHAR(20) NOT NULL</code> removes NULL from the attribute's domain; inserting a NULL Sname is refused. These are the "mandatory fields" of the form. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=31">L4A p.31</a></p>
+
+    <h3 id="key-constraint">Key constraint: UNIQUE</h3>
+    <p>"Key" on its own is author-dependent, but most authors mean <strong>candidate key</strong>, and a key constraint is a uniqueness constraint on a candidate key. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=38">L4A p.38</a> SQL has no keyword "candidate key"; it uses <code>UNIQUE</code>. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/04%20-%20Lecture%203%20-%20SQL%20DDL%20and%20DML%20optional.pdf#page=110">L3 p.110</a></p>
+    <div class="grid2">
+      <div class="box"><p><code>UNIQUE (A, B)</code>: the <strong>pair</strong> AB may not repeat. A alone may repeat, B alone may repeat. One key: AB.</p></div>
+      <div class="box"><p><code>UNIQUE (A), UNIQUE (B)</code>: A may not repeat and B may not repeat. Two separate keys: A and B.</p></div>
+    </div>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p><code>UNIQUE</code> stops duplicate <strong>non-NULL</strong> values; it does <strong>not</strong> stop NULLs. In standard SQL a UNIQUE column can hold NULL in several rows, because NULLs are never equal to each other. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=43">L4A p.43</a> Also, SQL does not check minimality: <code>UNIQUE(A, B)</code> only declares AB a superkey that you <em>intend</em> as a candidate key.</p>
+    </div>
+
+    <h3 id="entity-integrity" data-short="Entity integrity & PRIMARY KEY">Entity integrity and the PRIMARY KEY constraint</h3>
+    <p><strong>Entity integrity:</strong> no primary-key attribute may be NULL. The reason is identification: a tuple with a NULL key can't be told apart from others, or referenced from another relation. With PK (A, B), both (NULL, 2) and (NULL, NULL) violate it. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=47">L4A p.47</a></p>
+    <div class="box yellow">
+      <p><strong>PRIMARY KEY = UNIQUE + NOT NULL</strong> (key constraint + entity integrity). A table has at most one PRIMARY KEY but any number of UNIQUE constraints. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=50">L4A p.50</a></p>
+    </div>
+    <pre><code>CREATE TABLE Students (
+    sid    CHAR(20),
+    name   CHAR(30),
+    login  CHAR(20),
+    age    INTEGER,
+    gpa    REAL,
+    UNIQUE (name, age),       -- an alternate key: the (name, age) pair can't repeat
+    PRIMARY KEY (sid)         -- the chosen key: unique and never NULL
+);</code></pre>
+    <p>So the designer's choice of PK is in practice "one of the CKs whose columns can be NOT NULL". <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/04%20-%20Lecture%203%20-%20SQL%20DDL%20and%20DML%20optional.pdf#page=109">L3 p.109</a></p>
+
+    <!-- ============================================================ -->
+    <h2 id="foreign-keys" data-short="Foreign keys">Referential integrity: foreign keys</h2>
+
+    <p>Information in one relation often refers to another. Enrolled records which student took which course; it makes no sense to enroll a student who doesn't exist. <strong>Referential integrity</strong> says: a value appearing in one relation for a given set of attributes must also appear for a certain set of attributes in another relation. The attributes on the referring side form a <strong>foreign key</strong>. "Referential integrity constraint" and "foreign key constraint" are the same thing. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=53">L4A p.53</a></p>
+
+    <figure>
+      <svg viewBox="0 0 700 290" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Enrolled.sid values point to matching Students.sid values">
+        <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#141414"/></marker></defs>
+        <g font-family="Poppins, sans-serif" font-size="13" font-weight="700">
+          <text x="20" y="38">Enrolled · referencing (child)</text>
+          <text x="440" y="38">Students · referenced (parent)</text>
+        </g>
+        <!-- Enrolled table -->
+        <g stroke="#141414" stroke-width="2">
+          <rect x="20" y="50" width="300" height="28" fill="#141414"/>
+          <rect x="20" y="78" width="300" height="140" fill="#fff"/>
+          <rect x="220" y="78" width="100" height="140" fill="#FBE04B"/>
+          <line x1="20" y1="106" x2="320" y2="106"/><line x1="20" y1="134" x2="320" y2="134"/><line x1="20" y1="162" x2="320" y2="162"/><line x1="20" y1="190" x2="320" y2="190"/>
+          <line x1="150" y1="50" x2="150" y2="218"/><line x1="220" y1="50" x2="220" y2="218"/>
+        </g>
+        <g font-family="Space Mono, monospace" font-size="13" text-anchor="middle">
+          <text x="85" y="69" fill="#fff">cid</text><text x="185" y="69" fill="#fff">grade</text><text x="270" y="69" fill="#fff">sid (FK)</text>
+          <text x="85" y="97">Carnatic101</text><text x="185" y="97">C</text><text x="270" y="97">53831</text>
+          <text x="85" y="125">Reggae203</text><text x="185" y="125">B</text><text x="270" y="125">53832</text>
+          <text x="85" y="153">Topology112</text><text x="185" y="153">A</text><text x="270" y="153">53650</text>
+          <text x="85" y="181">History105</text><text x="185" y="181">B</text><text x="270" y="181">53666</text>
+          <text x="85" y="209">TOC</text><text x="185" y="209">A</text><text x="270" y="209">53666</text>
+        </g>
+        <!-- Students table -->
+        <g stroke="#141414" stroke-width="2">
+          <rect x="440" y="50" width="220" height="28" fill="#141414"/>
+          <rect x="440" y="78" width="220" height="168" fill="#fff"/>
+          <rect x="440" y="78" width="100" height="168" fill="#C3F07A"/>
+          <rect x="440" y="78" width="220" height="28" fill="#FFF4D9"/>
+          <rect x="440" y="134" width="220" height="28" fill="#FFF4D9"/>
+          <line x1="440" y1="106" x2="660" y2="106"/><line x1="440" y1="134" x2="660" y2="134"/><line x1="440" y1="162" x2="660" y2="162"/><line x1="440" y1="190" x2="660" y2="190"/><line x1="440" y1="218" x2="660" y2="218"/>
+          <line x1="540" y1="50" x2="540" y2="246"/>
+        </g>
+        <g font-family="Space Mono, monospace" font-size="13" text-anchor="middle">
+          <text x="490" y="69" fill="#fff">sid (PK)</text><text x="600" y="69" fill="#fff">name</text>
+          <text x="490" y="97">50000</text><text x="600" y="97">Dave</text>
+          <text x="490" y="125">53666</text><text x="600" y="125">Jones</text>
+          <text x="490" y="153">53688</text><text x="600" y="153">Smith</text>
+          <text x="490" y="181">53650</text><text x="600" y="181">Smith</text>
+          <text x="490" y="209">53831</text><text x="600" y="209">Madayan</text>
+          <text x="490" y="237">53832</text><text x="600" y="237">Guldu</text>
+        </g>
+        <g stroke="#141414" stroke-width="2" fill="none">
+          <path d="M320,92 C380,92 380,204 438,204" marker-end="url(#ar2)"/>
+          <path d="M320,120 C380,120 380,232 438,232" marker-end="url(#ar2)"/>
+          <path d="M320,148 C380,148 380,176 438,176" marker-end="url(#ar2)"/>
+          <path d="M320,176 C380,176 380,120 438,120" marker-end="url(#ar2)"/>
+          <path d="M320,204 C390,204 380,124 438,124" marker-end="url(#ar2)"/>
+        </g>
+        <text x="20" y="250" font-family="Poppins, sans-serif" font-size="12">53666 is referenced twice: the FK column may repeat.</text>
+        <text x="20" y="272" font-family="Poppins, sans-serif" font-size="12">Shaded students (50000, 53688) are referenced by nobody: also fine. The rule runs one way only.</text>
+      </svg>
+      <figcaption>Every non-NULL value in the FK column must appear in the referenced key column. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=56">L4A p.56</a></figcaption>
+    </figure>
+
+    <p><strong>Why "foreign"?</strong> Enrolled.sid is <em>not</em> a key of Enrolled (it repeats). It is a key of a <em>foreign</em> table, Students. Likewise EMPLOYEE.Dno is not a key of EMPLOYEE but is the key of DEPARTMENT. A foreign key is "a key in a foreign table". <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=60">L4A p.60</a></p>
+
+    <h3 id="fk-rules">The rules</h3>
+    <p>Let R.B refer to S.D. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=69">L4A p.69–73</a></p>
+    <div class="box yellow">
+      <ol>
+        <li><strong>D must be a candidate key of S</strong> (declared PRIMARY KEY or UNIQUE). Usually it is the primary key, but any candidate key will do.</li>
+        <li><strong>B need not be a key of R.</strong> It may repeat.</li>
+        <li><strong>The names may differ</strong> (B and D).</li>
+        <li><strong>Domain(B) = Domain(D)</strong>: same number of columns, compatible types.</li>
+        <li><strong>Every non-NULL value in B must be present in D.</strong> This is the actual integrity condition; 1–4 are what makes the declaration legal.</li>
+      </ol>
+    </div>
+    <p>From rules 2 and 5: a foreign key <strong>can be NULL</strong>, <strong>need not be unique</strong>, and <strong>need not be a candidate key</strong> of its own table. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=79">L4A p.79</a></p>
+
+    <h3 id="fk-self" data-short="Self-reference, many FKs">Self-reference, many FKs, and who is the parent</h3>
+    <div class="tables">
+      <table class="rel">
+        <caption>Student: Sid PK, Advisor → Sid</caption>
+        <tr><th>Sid</th><th>Status</th><th>Advisor</th></tr>
+        <tr><td>1</td><td>fresher</td><td>2</td></tr>
+        <tr><td>2</td><td>senior</td><td>NULL</td></tr>
+        <tr><td>3</td><td>fresher</td><td>2</td></tr>
+        <tr><td>4</td><td>senior</td><td>NULL</td></tr>
+        <tr><td>5</td><td>senior</td><td>NULL</td></tr>
+        <tr><td>6</td><td>fresher</td><td>5</td></tr>
+      </table>
+      <div style="flex:1;min-width:18rem">
+        <p>A foreign key may refer to <strong>its own table</strong>. Each fresher's advisor is a senior student; seniors have NULL advisors (allowed), advisor 2 appears twice (allowed). An advisor value 7 would be a violation: there is no student 7. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=77">L4A p.77</a></p>
+        <p>A table can have <strong>zero or more</strong> foreign keys. In EMPLOYEE, Super_ssn → EMPLOYEE.Ssn (same table; the top boss has NULL) and Dno → DEPARTMENT.Dnumber. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=81">L4A p.81</a></p>
+      </div>
+    </div>
+    <p><strong>Parent and child are defined per foreign key</strong>, not per table. The table holding the FK is the <strong>referencing</strong> (child) table; the table holding the key it points to is the <strong>referenced</strong> (parent) table. If R.C → S.F and also S.E → R.A, then R is the child for the first FK and the parent for the second. With a self-reference, one table plays both roles. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=87">L4A p.87</a></p>
+
+    <h3 id="composite-fk">Composite foreign keys</h3>
+    <p>Let R(A, B, C), S(D, E, F, G), with (D, E) a key of S and <strong>(B, C) referencing (D, E)</strong> as one foreign key. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=90">L4A p.90</a></p>
+    <div class="tables">
+      <table class="rel"><caption>R</caption><tr><th>A</th><th>B</th><th>C</th></tr><tr><td>–</td><td class="no">1</td><td class="no">2</td></tr></table>
+      <table class="rel"><caption>S</caption><tr><th>D</th><th>E</th><th>F</th><th>G</th></tr><tr><td>1</td><td>3</td><td>–</td><td>–</td></tr><tr><td>2</td><td>2</td><td>–</td><td>–</td></tr></table>
+      <div style="flex:1;min-width:16rem"><p><strong>Violation.</strong> 1 is in D and 2 is in E, but the <em>pair</em> (1, 2) is not a row of S(D, E). A composite FK is checked as a whole tuple.</p></div>
+    </div>
+    <ul>
+      <li>Two separate foreign keys B → D and C → E would be checked column by column, and this row would pass. But that declaration needs D alone and E alone to be keys of S. "(B, C) references (D, E)" and "B references D, C references E" are different constraints. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=115">L4A p.115</a></li>
+      <li>The pairing is <strong>positional</strong>: <code>REFERENCES S(D, E)</code> pairs B with D and C with E; <code>REFERENCES S(E, D)</code> pairs B with E and C with D. A 2-column FK can't reference a 1-column key. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=113">L4A p.113</a></li>
+      <li>The check applies to a tuple only when <strong>all</strong> its FK attributes are non-NULL. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=95">L4A p.95</a></li>
+    </ul>
+
+    <h3 id="fk-sql">Declaring a foreign key in SQL</h3>
+    <p>The FK is declared in the <strong>referencing</strong> table's CREATE TABLE. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=104">L4A p.104</a></p>
+    <pre><code>CREATE TABLE Enrolled (
+    sid    CHAR(20),
+    cid    CHAR(20),
+    grade  CHAR(10),
+    PRIMARY KEY (sid, cid),
+    FOREIGN KEY (sid) REFERENCES Students   -- Students' PK
+);
+
+FOREIGN KEY (B, C) REFERENCES S          -- (D, E) is S's PK
+FOREIGN KEY (B, C) REFERENCES S (D, E)   -- (D, E) only UNIQUE</code></pre>
+    <p><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=108">L4A p.108</a></p>
+    <p>Here sid is both an FK and part of Enrolled's primary key, so in this table it can never be NULL (entity integrity wins), even though foreign keys in general may be NULL.</p>
+
+    <!-- ============================================================ -->
+    <h2 id="ri-actions" data-short="Violations & referential actions">What can break referential integrity, and what the DBMS does</h2>
+
+    <h3 id="which-ops">Which operations can violate</h3>
+    <p>Think about what each change can leave behind: a child row pointing at nothing.</p>
+    <table>
+      <tr><th>Operation</th><th>On the referenced (parent) table</th><th>On the referencing (child) table</th></tr>
+      <tr><td>Insert</td><td class="ok"><strong>never</strong> violates</td><td class="no">can violate (new FK value not in parent) → <strong>rejected</strong></td></tr>
+      <tr><td>Delete</td><td class="no">can violate (children left dangling) → <strong>choose an action</strong></td><td class="ok"><strong>never</strong> violates</td></tr>
+      <tr><td>Update</td><td class="no">can violate (changing a referenced key) → <strong>choose an action</strong></td><td class="no">can violate (FK changed to a missing value) → <strong>rejected</strong></td></tr>
+    </table>
+    <p>On the child side there is no choice: a violating change is always rejected. On the parent side the designer picks what happens. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=149">L4A p.149</a></p>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p>Keep FK violations apart from other violations. Inserting a row into the parent whose key already exists breaks the <em>primary key</em>, not referential integrity. And read the question's verb: "<strong>can</strong> cause a violation" asks what is possible (insert into child, delete from parent); "<strong>will</strong> cause a violation" asks what is certain, and no single insert or delete is certain to violate. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=155">L4A p.155</a></p>
+    </div>
+
+    <h3 id="actions" data-short="The four actions">NO ACTION, CASCADE, SET NULL, SET DEFAULT</h3>
+    <p>When a delete or update of a parent row would leave children dangling, the DBMS does one of the following. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=122">L4A p.122</a></p>
+    <table>
+      <tr><th>Action</th><th>What happens to the affected child rows</th></tr>
+      <tr><td><strong>NO ACTION</strong> (default)</td><td>Nothing: the parent change is <strong>rejected</strong>.</td></tr>
+      <tr><td><strong>CASCADE</strong></td><td>The change is mimicked in the child: <code>ON DELETE CASCADE</code> deletes them, <code>ON UPDATE CASCADE</code> changes their FK to the new key value. A ripple effect.</td></tr>
+      <tr><td><strong>SET NULL</strong></td><td>Their FK is set to NULL (so the FK column must be nullable).</td></tr>
+      <tr><td><strong>SET DEFAULT</strong></td><td>Their FK is set to the column's default value, which must itself be NULL or present in the parent, or the change is rejected.</td></tr>
+    </table>
+    <div class="box yellow">
+      <p>The actions are declared <strong>in the referencing (child) table</strong>, as part of its FK clause, but they <strong>fire when the parent changes</strong>. ON DELETE and ON UPDATE are chosen independently. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=146">L4A p.146</a></p>
+    </div>
+    <pre><code>FOREIGN KEY (sid) REFERENCES Students
+    ON DELETE CASCADE
+    ON UPDATE NO ACTION</code></pre>
+
+    <h3 id="t1-t2" data-short="All four on T1, T2">All four actions on one pair of tables</h3>
+    <p>T1.Q is a foreign key referencing T2.R, the primary key of T2. So T2 is the parent. (The same two tables appear, with a second foreign key added, in GATE CSE 2017; see the practice page.) <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=124">L4A p.124</a></p>
+    <div class="tables">
+      <table class="rel"><caption>T1 (child)</caption>
+        <tr><th>P</th><th>Q</th></tr>
+        <tr><td>2</td><td>2</td></tr><tr><td>3</td><td class="hi">8</td></tr><tr><td>7</td><td>3</td></tr><tr><td>5</td><td class="hi">8</td></tr><tr><td>6</td><td>9</td></tr><tr><td>8</td><td>5</td></tr><tr><td>9</td><td class="hi">8</td></tr>
+      </table>
+      <table class="rel"><caption>T2 (parent)</caption>
+        <tr><th>R</th><th>S</th></tr>
+        <tr><td>2</td><td>2</td></tr><tr><td class="hi">8</td><td>3</td></tr><tr><td>3</td><td>2</td></tr><tr><td>9</td><td>7</td></tr><tr><td>5</td><td>7</td></tr><tr><td class="ok">7</td><td>2</td></tr>
+      </table>
+      <div style="flex:1;min-width:16rem"><p>R = 8 is referenced three times. R = 7 is referenced by nobody. Every operation below starts from these tables.</p></div>
+    </div>
+    <table>
+      <tr><th>Operation on T2</th><th>Result</th></tr>
+      <tr><td>Insert (10, 20)</td><td>Allowed: inserting into the parent never violates.</td></tr>
+      <tr><td>Insert (7, 3)</td><td>Rejected, but for the <strong>primary key</strong> (R = 7 exists), not the FK.</td></tr>
+      <tr><td>Delete (7, 2), or update it to (10, 3)</td><td>Allowed under any policy: nothing refers to 7.</td></tr>
+      <tr><td>Delete (8, 3)</td><td>NO ACTION: rejected.<br>CASCADE: T1 rows (3, 8), (5, 8), (9, 8) are deleted too.<br>SET NULL: those three rows get Q = NULL.<br>SET DEFAULT 2: those three get Q = 2 (fine, 2 is in T2.R). A default of 15 would be rejected: 15 is not in T2.R.</td></tr>
+      <tr><td>Update (8, 3) → (10, 4)</td><td>NO ACTION: rejected.<br>CASCADE: the three Q = 8 become Q = 10.<br>SET NULL: they become NULL.</td></tr>
+    </table>
+    <p><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=132">L4A p.132</a> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=139">L4A p.139</a> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=141">L4A p.141</a></p>
+
+    <h3 id="cascade-chains">Cascade chains</h3>
+    <p>A cascaded delete can itself delete a parent row, which cascades further: falling dominoes. GATE likes this with a self-referencing table. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/05%20-%20Lecture%204A%20-%20Integrity%20Constraints.pdf#page=158">L4A p.158</a></p>
+    <div class="box green">
+      <span class="tag">Method</span>
+      <ol>
+        <li>Delete the row; note its <strong>key</strong> value k.</li>
+        <li>Find the rows whose <strong>FK</strong> equals k. Apply the action: CASCADE deletes them (go to step 1 for each); SET NULL only modifies them, so the chain stops there.</li>
+        <li>Continue until no new rows are deleted. This is a plain graph traversal along "FK = deleted key" edges.</li>
+      </ol>
+    </div>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p>Deleting a row never affects the row <em>its own</em> FK points to. That row is its parent, and a parent doesn't care if a child disappears. The ripple runs from parent to children only.</p>
+    </div>
+    <p>Both GATE versions of this, the self-referencing cascade (2005) and the two-table mix of CASCADE and SET NULL (2017), are worked in full on the <a class="xref" href="ch01-q.html#main">practice page</a>.</p>
+
+    <!-- ============================================================ -->
+    <h2 id="schema-levels" data-short="Aside: schema levels">Aside: three schema levels and data independence</h2>
+    <div class="box purple">
+      <span class="tag">Optional · not on the DA syllabus</span>
+      <p>A DBMS describes data at three levels. The <strong>external</strong> schemas (views) say how each user group <em>uses</em> the data; they are derived, not stored. The <strong>conceptual</strong> (logical) schema says <em>what</em> is stored: all the relations. The <strong>physical</strong> (internal) schema says <em>how</em> it is stored: file organization and indexes. A database has exactly one conceptual and one physical schema, but may have many external ones. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/20%20-%20Lecture%209%20-%20Data%20Independence%20OPTIONAL.pdf#page=44">L9 p.44</a></p>
+      <p><strong>Physical data independence:</strong> the physical schema can change (say, adding an index or sorting the file) without changing the conceptual schema or the programs written on it. Results stay the same; only speed changes. <strong>Logical data independence:</strong> the conceptual schema can change (say, a relation is decomposed) without changing the external schemas and their programs. Logical independence is the <strong>harder</strong> one to achieve, because the views and programs are built directly on the conceptual relations. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/20%20-%20Lecture%209%20-%20Data%20Independence%20OPTIONAL.pdf#page=75">L9 p.75</a></p>
+    </div>
+
+    <div class="pager">
+      <a href="../index.html"><small>← Previous</small>Map</a>
+      <a href="ch01-q.html"><small>Practice →</small>Questions for this chapter</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>

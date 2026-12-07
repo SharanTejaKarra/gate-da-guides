@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice · Data warehouse modelling · DBMS & Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch12" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <a href="ch12.html">12 · Data warehouse modelling</a> / <span>Practice</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch12.html">← Chapter</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 12 · Practice</span>
+    <h1>Warehouse modelling: <span class="hl">questions.</span></h1>
+    <p class="lede">The lectures contain one exam question on this topic (the fact-table MCQ). The rest are practice questions built on the lecture's AllElectronics cube and schemas. Together they cover every move that can be asked: Inmon's properties, counting cuboids and cells, schema facts, measure categories, and OLAP operations with numbers.</p>
+    <p>Most questions use the sales cube from the chapter. If you need the numbers, they are in the <a class="xref" href="ch12.html#cube-views">cube figure and Vancouver table</a>.</p>
+
+    <section id="main">
+    <h2 id="main-set">Main set</h2>
+
+    <div class="q" id="ch12-q01" data-title="Star schema: fact table holds FKs → PKs of dimension tables">
+      <div class="meta"><span class="t">MCQ</span><span>UC Berkeley Data 100, Fall 2020 final</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/46%20-%20Module%208%20Lecture%209-14%20-%20Data%20Warehousing.pdf#page=73">M8 L9–14 p.73</a></div>
+      <p>Fill in the blanks: In the star schema for data storage, the fact table contains ____ that refer to ____ in ____.</p>
+      <ol class="opts">
+        <li>primary keys, secondary keys, dimension tables</li>
+        <li>integers, primary keys, dimension tables</li>
+        <li>primary keys, dimension tables, foreign keys</li>
+        <li>primary keys, foreign keys, dimension tables</li>
+        <li>foreign keys, primary keys, dimension tables</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: E</p>
+        <p>Each fact-table row carries <code>time_key</code>, <code>item_key</code>, <code>branch_key</code> and <code>location_key</code>. Each of these is a <strong>foreign key</strong> referencing the <strong>primary key</strong> of a <strong>dimension table</strong> (<a class="xref" href="ch12.html#star">star schema</a>).</p>
+        <ul>
+          <li>A: the referring columns are foreign keys, and "secondary keys" is not what they refer to.</li>
+          <li>B: "integers" is a data type, not the role of the column.</li>
+          <li>C: the slots are in the wrong order; nothing refers to "dimension tables in foreign keys".</li>
+          <li>D: this reverses the direction. The fact table holds the foreign keys, and the dimension tables hold the primary keys.</li>
+        </ul>
+      </details>
+    </div>
+
+    <div class="q" id="ch12-q02" data-title="Inmon properties, nonvolatile, why a separate warehouse">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/46%20-%20Module%208%20Lecture%209-14%20-%20Data%20Warehousing.pdf#page=23">M8 L9–14 p.23</a></div>
+      <p>Which of the following statements are true?</p>
+      <ol class="opts">
+        <li>"Nonvolatile" means the data warehouse, once loaded, is never refreshed.</li>
+        <li>A data warehouse does not require transaction processing, recovery or concurrency-control mechanisms; it needs only initial loading of data and access to data.</li>
+        <li>"Time-variant" means the warehouse keeps data from a historical perspective (for example, several years of sales).</li>
+        <li>A main reason to keep the warehouse separate from operational databases is that OLAP queries would degrade the performance of operational (OLTP) tasks.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, C, D</p>
+        <ul>
+          <li>A false: the warehouse is refreshed periodically in bulk. Nonvolatile means no online, transaction-level updates.</li>
+          <li>B true: this is exactly what nonvolatile implies. With no concurrent updates, there is nothing to lock or recover.</li>
+          <li>C true: this is Inmon's third property.</li>
+          <li>D true: the reason is "high performance for both systems". OLTP is tuned for key lookups and OLAP for large aggregates, and mixing them hurts OLTP.</li>
+        </ul>
+        <p>See <a class="xref" href="ch12.html#inmon">Inmon's four properties</a> and <a class="xref" href="ch12.html#oltp-olap">OLTP vs OLAP</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch12-q03" data-title="Lattice of a 4-D cube: count, 2-D cuboids, apex, base">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/46%20-%20Module%208%20Lecture%209-14%20-%20Data%20Warehousing.pdf#page=58">M8 L9–14 p.58</a></div>
+      <p>A data cube has the four dimensions time, item, location and supplier, and no concept hierarchies. Which statements about its lattice of cuboids are true?</p>
+      <ol class="opts">
+        <li>The lattice has 16 cuboids.</li>
+        <li>There are 6 two-dimensional cuboids.</li>
+        <li>The apex cuboid has exactly one cell.</li>
+        <li>The base cuboid is the most summarised cuboid.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, C</p>
+        <ul>
+          <li>A true: one cuboid per subset of the 4 dimensions gives 2⁴ = 16 (1 + 4 + 6 + 4 + 1).</li>
+          <li>B true: C(4, 2) = 6. They are (time, item), (time, location), (time, supplier), (item, location), (item, supplier), (location, supplier).</li>
+          <li>C true: the apex is the 0-D cuboid, "all". Its single cell is the grand total.</li>
+          <li>D false: the base cuboid (all four dimensions) is the <em>least</em> summarised. The apex is the most summarised.</li>
+        </ul>
+        <p>See <a class="xref" href="ch12.html#cuboids">cuboids and the lattice</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch12-q04" data-title="Number of cuboids with concept hierarchies ∏(Li+1)">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span></div>
+      <p>A sales cube has four dimensions with these concept hierarchies:</p>
+      <ul>
+        <li>time: day &lt; month &lt; quarter &lt; year</li>
+        <li>item: item_name &lt; brand &lt; type</li>
+        <li>location: street &lt; city &lt; province_or_state &lt; country</li>
+        <li>branch: branch_name (a single level)</li>
+      </ul>
+      <p>Every dimension can also be aggregated to the top level <code>all</code>. How many cuboids does the full cube have?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 200</p>
+        <p>A cuboid chooses, independently for each dimension, one of its levels or <code>all</code>. The number of levels, not counting <code>all</code>, is L = 4, 3, 4, 1. So</p>
+        <p style="text-align:center"><span class="sym">(4+1)(3+1)(4+1)(1+1) = 5 · 4 · 5 · 2 = 200</span></p>
+        <p>Without hierarchies (each L = 1) it would be 2⁴ = 16. Don't count <code>all</code> as a level and then add 1 again. Doing so gives 6 · 5 · 6 · 3 = 540, which is wrong. See <a class="xref" href="ch12.html#cuboid-count">counting cuboids</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch12-q05" data-title="Total cells over all cuboids = ∏(ci+1)">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span></div>
+      <p>The 3-D sales cube has 4 quarters, 4 item types and 4 cities, with no concept hierarchies. Count the cells in <em>all</em> its cuboids together (base, every lower-dimensional cuboid, and the apex), counting every combination of values as a cell, even if no sale occurred for it.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 125</p>
+        <p>A cuboid's cell count is the product of the cardinalities of its dimensions.</p>
+        <table>
+          <tr><th>Cuboids</th><th>How many</th><th>Cells each</th><th>Total</th></tr>
+          <tr><td>apex</td><td>1</td><td>1</td><td>1</td></tr>
+          <tr><td>1-D</td><td>3</td><td>4</td><td>12</td></tr>
+          <tr><td>2-D</td><td>3</td><td>16</td><td>48</td></tr>
+          <tr><td>3-D base</td><td>1</td><td>64</td><td>64</td></tr>
+          <tr><td colspan="3"><strong>Sum</strong></td><td><strong>125</strong></td></tr>
+        </table>
+        <p>Shortcut: each dimension contributes one of its 4 values or "all", so the total is (4+1)³ = 125. The base cuboid alone has 4³ = 64. See <a class="xref" href="ch12.html#cuboid-count">counting cuboids and cells</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch12-q06" data-title="Star vs snowflake vs fact constellation">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/46%20-%20Module%208%20Lecture%209-14%20-%20Data%20Warehousing.pdf#page=67">M8 L9–14 p.67</a></div>
+      <p>Which of the following are true?</p>
+      <ol class="opts">
+        <li>A snowflake schema normalizes dimension tables into several related tables, reducing redundancy.</li>
+        <li>In a snowflake schema the fact table is split into several fact tables.</li>
+        <li>A fact constellation has several fact tables that share dimension tables.</li>
+        <li>A query on a snowflake schema usually needs fewer joins than the same query on a star schema.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C</p>
+        <ul>
+          <li>A true: this is the definition. The goal is less storage and more consistency.</li>
+          <li>B false: a snowflake has one fact table, the same as the star. The dimension tables are what get split.</li>
+          <li>C true: for example, Sales and Shipping share time, item and location.</li>
+          <li>D false: the opposite holds. Normalized dimensions add joins (fact → location → city). This is the snowflake's cost and why the star is more popular.</li>
+        </ul>
+        <p>See <a class="xref" href="ch12.html#snowflake">snowflake</a> and <a class="xref" href="ch12.html#constellation">fact constellation</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch12-q07" data-title="Normal form of the star's location dimension table">
+      <div class="meta"><span class="t">MCQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/46%20-%20Module%208%20Lecture%209-14%20-%20Data%20Warehousing.pdf#page=66">M8 L9–14 p.66</a></div>
+      <p>The star schema's dimension table is <code>location(location_key, street, city, province_or_state, country)</code> with the FDs</p>
+      <p style="text-align:center">location_key → street, city &nbsp;·&nbsp; city → province_or_state &nbsp;·&nbsp; province_or_state → country</p>
+      <p>What is the highest normal form of <code>location</code>?</p>
+      <ol class="opts">
+        <li>1NF but not 2NF</li>
+        <li>2NF but not 3NF</li>
+        <li>3NF but not BCNF</li>
+        <li>BCNF</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p><strong>Keys.</strong> location_key is on no right-hand side, so it is in every key. location_key⁺ = {location_key, street, city, province_or_state, country}, which is everything. So location_key is the only candidate key, and the other four attributes are non-prime.</p>
+        <p><strong>2NF.</strong> The key is a single attribute, so no partial dependency is possible. The table is in 2NF.</p>
+        <p><strong>3NF.</strong> In city → province_or_state, city is not a superkey and province_or_state is non-prime. This is a transitive dependency (location_key → city → province_or_state), so the table is not in 3NF.</p>
+        <p>This is the redundancy the snowflake schema attacks. Note that the snowflake's <code>city(city_key, city, province_or_state, country)</code> still has province_or_state → country. With one city_key per city (so city is also a key), it too is only in 2NF. Fully 3NF would need a separate province table. See <a class="xref" href="ch12.html#snowflake">snowflake</a>, and for the 3NF test <a class="xref" href="ch03.html#3nf">Chapter 3</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch12-q08" data-title="Distributive / algebraic / holistic classification">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/46%20-%20Module%208%20Lecture%209-14%20-%20Data%20Warehousing.pdf#page=92">M8 L9–14 p.92</a></div>
+      <p>Which of the following are correct?</p>
+      <ol class="opts">
+        <li><code>avg()</code> is an algebraic measure.</li>
+        <li>Standard deviation is a holistic measure.</li>
+        <li><code>count()</code> is distributive, and partial counts are merged by adding them.</li>
+        <li><code>median()</code> is a holistic measure.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C, D</p>
+        <ul>
+          <li>A true: avg = sum()/count(), an algebraic function of two distributive measures.</li>
+          <li>B false: standard deviation is algebraic. Keep (count, Σx, Σx²) per part, add them, and compute √(Σx²/n − (Σx/n)²).</li>
+          <li>C true: count is distributive. The merge step is to <em>sum</em> the partial counts.</li>
+          <li>D true: two partitions can have the same medians but different overall medians, so no bounded summary suffices.</li>
+        </ul>
+        <p>See <a class="xref" href="ch12.html#measures">measures</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch12-q09" data-title="Q1 average from monthly (avg, count): 40 not 43.33">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span></div>
+      <p>For Vancouver security sales, the cube stores per month the average sale value (in $1000s) and the number of sales:</p>
+      <table class="rel"><tr><th>month</th><th>avg</th><th>count</th></tr>
+        <tr><td>Jan</td><td>30</td><td>5</td></tr><tr><td>Feb</td><td>50</td><td>2</td></tr><tr><td>March</td><td>50</td><td>3</td></tr></table>
+      <p>What is the average sale value for Q1, in $1000s?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 40</p>
+        <p>avg is algebraic, so merge the distributive helpers, not the averages. Recover each month's sum as avg × count: 150, 100 and 150. (These are the monthly figures from the drill-down, and they add to Q1's 400.)</p>
+        <p style="text-align:center"><span class="sym">Q1 avg = (150 + 100 + 150) / (5 + 2 + 3) = 400 / 10 = 40</span></p>
+        <p>The trap is to average the averages: (30 + 50 + 50)/3 = 43.33. That is wrong because the months have different counts. See <a class="xref" href="ch12.html#measures">why the category matters</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch12-q10" data-title="Name the OLAP operation: drill-down, roll-up, slice, dice">
+      <div class="meta"><span class="t">MCQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/43%20-%20Module%208%20Lecture%201-5%20-%20Data%20Warehousing.pdf#page=18">M8 L1–5 p.18</a></div>
+      <p>Start from the 3-D cube time (quarters) × item (types) × location (cities). Match each change to its OLAP operation.</p>
+      <ol type="i">
+        <li>Q1 is replaced by Jan, Feb, March.</li>
+        <li>The four cities are replaced by the two countries, Canada and USA.</li>
+        <li>Only the cells with location = "Vancouver" are kept, giving a 2-D table of quarters × item types.</li>
+        <li>Only the cells with location ∈ {Toronto, Vancouver}, time ∈ {Q1, Q2} and item ∈ {home entertainment, computer} are kept.</li>
+      </ol>
+      <ol class="opts">
+        <li>i roll-up, ii drill-down, iii slice, iv dice</li>
+        <li>i drill-down, ii roll-up, iii slice, iv dice</li>
+        <li>i drill-down, ii roll-up, iii dice, iv slice</li>
+        <li>i drill-down, ii slice, iii roll-up, iv pivot</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <ul>
+          <li>(i) going down the time hierarchy, quarter → month, is a <strong>drill-down</strong>. The new cells must add back up: for Vancouver security, 150 + 100 + 150 = 400.</li>
+          <li>(ii) going up the location hierarchy, city → country, is a <strong>roll-up</strong>. Canada = 395 + 605 = 1000 and USA = 440 + 1560 = 2000 for Q1 home entertainment.</li>
+          <li>(iii) fixing one dimension to one value is a <strong>slice</strong>. It removes that dimension.</li>
+          <li>(iv) selecting on several dimensions is a <strong>dice</strong>. It gives a 2 × 2 × 2 sub-cube that is still 3-D.</li>
+        </ul>
+        <p>Option D's "pivot" would only rotate the axes, with no cells removed or re-aggregated. See <a class="xref" href="ch12.html#olap-ops">OLAP operations</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch12-q11" data-title="Roll-up of the Vancouver slice to year: 3838">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/46%20-%20Module%208%20Lecture%209-14%20-%20Data%20Warehousing.pdf#page=53">M8 L9–14 p.53</a></div>
+      <p>Using the Vancouver table (dollars_sold in $1000s: computer = 825, 952, 1023, 1038 for Q1–Q4), roll time up to <code>all</code>. What is the value of the cell ⟨location = Vancouver, item = computer⟩, in $1000s?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 3838</p>
+        <p>sum is distributive, so add the quarterly cells: 825 + 952 + 1023 + 1038 = 3838. Rolling time up to <code>all</code> drops the time dimension, which leaves the 2-D cuboid (item, location). In SQL:</p>
+<pre>SELECT   city, type, SUM(dollars_sold)
+FROM     sales ⋈ item ⋈ location
+GROUP BY city, type;            -- the row (Vancouver, computer) = 3838</pre>
+        <p>For practice, the other Vancouver totals are home entertainment 3024, phone 113, security 1993, and all items 8968. See <a class="xref" href="ch12.html#rollup-drilldown">roll-up</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch12-q12" data-title="Concept hierarchies: lattice, set-grouping, multiple hierarchies">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/46%20-%20Module%208%20Lecture%209-14%20-%20Data%20Warehousing.pdf#page=83">M8 L9–14 p.83</a></div>
+      <p>Which of the following are true about concept hierarchies?</p>
+      <ol class="opts">
+        <li>In the time hierarchy day &lt; {month &lt; quarter; week} &lt; year, week is not placed below month because a week can span two months.</li>
+        <li>Each attribute has exactly one concept hierarchy.</li>
+        <li>A price hierarchy such as ($0…$100] ⊂ ($0…$200] ⊂ ($0…$1000] is a set-grouping hierarchy, obtained by discretizing or grouping values.</li>
+        <li>Rolling up location from city to country moves up a concept hierarchy.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C, D</p>
+        <ul>
+          <li>A true: week and month are incomparable, so time is a partial order (a lattice), not a chain.</li>
+          <li>B false: one attribute can have several hierarchies. Price can be grouped into $100/$200 ranges or into inexpensive / moderately priced / expensive.</li>
+          <li>C true: intervals grouped level by level form a set-grouping hierarchy (the binning of <a class="xref" href="ch11.html#concept-hierarchy">Chapter 11</a>).</li>
+          <li>D true: roll-up climbs the hierarchy, and drill-down descends it.</li>
+        </ul>
+        <p>See <a class="xref" href="ch12.html#hierarchy-kinds">kinds of hierarchy</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch12-q21" data-title="Identify the schema: star, snowflake, fact constellation">
+      <div class="meta"><span class="t">MCQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/46%20-%20Module%208%20Lecture%209-14%20-%20Data%20Warehousing.pdf#page=63">M8 L9–14 p.63</a></div>
+      <p>Three warehouse designs for a retailer. Throughout, the first attribute of a dimension table is its primary key, and every <code>…_key</code> column elsewhere is a foreign key to the table of that name.</p>
+      <ul>
+        <li><strong>P</strong>: fact table <code>orders(date_key, product_key, store_key, qty, amount)</code>; dimension tables <code>date(date_key, day, month, year)</code>, <code>product(product_key, name, category, department)</code>, <code>store(store_key, city, state)</code>.</li>
+        <li><strong>Q</strong>: the same <code>orders</code>, <code>date</code> and <code>store</code> as P, but <code>product(product_key, name, category_key)</code> and <code>category(category_key, category_name, department)</code>.</li>
+        <li><strong>R</strong>: the <code>orders</code> table of P plus a second fact table <code>returns(date_key, product_key, store_key, qty_returned, refund)</code>, both using P's <code>date</code>, <code>product</code> and <code>store</code> tables.</li>
+      </ul>
+      <p>Which classification is correct?</p>
+      <ol class="opts">
+        <li>P star, Q snowflake, R fact constellation</li>
+        <li>P snowflake, Q star, R fact constellation</li>
+        <li>P star, Q fact constellation, R snowflake</li>
+        <li>P star, Q snowflake, R star</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <ul>
+          <li>P: one fact table, and each dimension is a single flat table referenced directly by the fact table. That is a <strong>star</strong>. (product repeats category and department for every product; the star accepts that redundancy.)</li>
+          <li>Q: still one fact table, but the product dimension is normalized into product → category. A dimension split into further related tables is a <strong>snowflake</strong>.</li>
+          <li>R: two fact tables, orders and returns, sharing the date, product and store dimension tables. Several fact tables sharing dimensions is a <strong>fact constellation</strong> (galaxy).</li>
+        </ul>
+        <p>So B swaps P and Q (P has no normalized dimension), C confuses "more tables" with "more fact tables" (Q has one fact table), and D ignores that R has two fact tables. The quick test: count fact tables first (≥ 2 sharing dimensions → constellation); with one fact table, look for a dimension table that points to another table (yes → snowflake, no → star). See <a class="xref" href="ch12.html#schemas">schemas</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch12-q22" data-title="Roll-up by dropping a dimension vs slice; drill-down by adding a dimension">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span></div>
+      <p>Start from the 3-D sales cube time (quarters) × item (types) × location (cities), with measure SUM(dollars_sold). Which of the following correctly name the OLAP operation?</p>
+      <ol class="opts">
+        <li>Replacing the cube by a 2-D view of quarters × item types, in which each cell is the total over all four cities, is a slice.</li>
+        <li>Keeping only the cells with time = "Q1", with their values unchanged, giving a 2-D view of item types × cities, is a slice.</li>
+        <li>Adding the dimension supplier, so that each cell is split into one cell per supplier (SUP1, SUP2, SUP3), is a drill-down.</li>
+        <li>Swapping the axes so that item types run down the rows and quarters across the columns, with no value changed, is a dice.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, C</p>
+        <ul>
+          <li>A false: every new cell is a new aggregate, the sum over all cities. For example ⟨Q1, home entertainment⟩ = 605 + 395 + 1560 + 440 = 3000. Removing a dimension by aggregating over it is a <strong>roll-up</strong> (dimension reduction), a move from the (time, item, location) cuboid to the (time, item) cuboid.</li>
+          <li>B true: the kept cells are a subset of the old cells, chosen by fixing one dimension to one value. That is a <strong>slice</strong>, and it removes the time dimension from the view.</li>
+          <li>C true: introducing a new dimension gives finer cells, a move down the lattice to (time, item, location, supplier). Drill-down either descends a hierarchy or adds a dimension.</li>
+          <li>D false: rotating the axes without changing or removing any cell is a <strong>pivot</strong>. A dice selects a sub-cube by conditions on two or more dimensions.</li>
+        </ul>
+        <p>Compare A and B: both end in a 2-D view, but A's cells are sums over a dimension and B's are a subset of the original cells. See the trap box in <a class="xref" href="ch12.html#slice-dice-pivot">slice, dice, pivot</a>.</p>
+      </details>
+    </div>
+    </section>
+
+    <section id="extra">
+    <h2 id="extra-set">Extra practice</h2>
+
+    <div class="q extra" id="ch12-q13" data-title="Cuboid count when time is a lattice (week + month): 30">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span></div>
+      <p>A cube has two dimensions. time has the levels day, week, month, quarter and year, arranged as the lattice day &lt; {month &lt; quarter; week} &lt; year. location has street &lt; city &lt; province_or_state &lt; country. Counting <code>all</code> for each dimension, how many cuboids are there?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 30</p>
+        <p>A cuboid picks one grouping level per dimension. For time, the choices are any of the 5 distinct levels or <code>all</code>, which is 6. Being a lattice changes how roll-ups connect the levels, but not how many levels there are. For location, the choices are 4 levels + <code>all</code> = 5. Total = 6 × 5 = 30. See the <a class="xref" href="ch12.html#cuboid-count">counting trap box</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch12-q14" data-title="Variance from (n, Σx, Σx²) of two partitions: 8.75">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span></div>
+      <p>Two partitions of a measure's data store only (n, Σx, Σx²): P1 = (3, 12, 56) and P2 = (1, 10, 100). What is the population variance of the combined data?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 8.75</p>
+        <p>Add the helpers: n = 4, Σx = 22, Σx² = 156. Then the mean is 5.5 and</p>
+        <p style="text-align:center"><span class="sym">variance = Σx²/n − mean² = 156/4 − 5.5² = 39 − 30.25 = 8.75</span></p>
+        <p>Check: the data are {2, 4, 6} and {10}. The deviations from 5.5 squared are 12.25 + 2.25 + 0.25 + 20.25 = 35, and 35/4 = 8.75. This is why variance and standard deviation are <strong>algebraic</strong>: a fixed three-number summary per part is enough. See <a class="xref" href="ch12.html#measures">measures</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch12-q15" data-title="What can Q1 compute from monthly (sum, count, max)?">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span></div>
+      <p>For each month the cube stores only three numbers about sale values: sum, count and max. From the three monthly records alone (no raw data), which Q1 measures can be computed exactly?</p>
+      <ol class="opts">
+        <li>average sale value</li>
+        <li>minimum sale value</li>
+        <li>median sale value</li>
+        <li>maximum sale value</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, D</p>
+        <ul>
+          <li>A yes: avg is algebraic, Σsum / Σcount, and both helpers are stored.</li>
+          <li>B no: min is distributive, but you would need the monthly <em>mins</em>, which are not stored. Distributive means "computable from the same measure on the parts", not "from anything".</li>
+          <li>C no: median is holistic, so no fixed summary works.</li>
+          <li>D yes: max of the three monthly maxima.</li>
+        </ul>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch12-q16" data-title="Fact constellation: shared dims, two FKs to location, avg_sales">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/46%20-%20Module%208%20Lecture%209-14%20-%20Data%20Warehousing.pdf#page=72">M8 L9–14 p.72</a></div>
+      <p>In the fact constellation with fact tables <code>sales(time_key, item_key, branch_key, location_key, units_sold, dollars_sold, avg_sales)</code> and <code>shipping(time_key, item_key, shipper_key, from_location, to_location, dollars_cost, units_shipped)</code>, which are true?</p>
+      <ol class="opts">
+        <li>The two fact tables share the time, item and location dimension tables.</li>
+        <li><code>shipping</code> has two foreign keys that reference <code>location</code>.</li>
+        <li>Quarterly <code>avg_sales</code> always equals the average of the three monthly <code>avg_sales</code> values.</li>
+        <li>A fact constellation must have exactly two fact tables.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B</p>
+        <ul>
+          <li>A true: both fact tables have keys into time, item and location. branch is used only by sales, and shipper only by shipping.</li>
+          <li>B true: from_location and to_location both reference <code>location.location_key</code>.</li>
+          <li>C false: avg is algebraic. Averaging averages gives the right answer only when every month has the same count; in general you need the sums and counts (here dollars_sold and a count).</li>
+          <li>D false: it needs two <em>or more</em> fact tables sharing dimensions.</li>
+        </ul>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch12-q17" data-title="Discretization vs concept hierarchy">
+      <div class="meta"><span class="t">MCQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/46%20-%20Module%208%20Lecture%209-14%20-%20Data%20Warehousing.pdf#page=77">M8 L9–14 p.77</a></div>
+      <p>Which statement is correct?</p>
+      <ol class="opts">
+        <li>Discretization replaces values by interval labels. A concept hierarchy maps low-level concepts to successively higher-level ones, for example ages → young / middle-aged / senior.</li>
+        <li>Concept hierarchies exist only for numeric attributes.</li>
+        <li>Concept hierarchies must always be defined manually by a domain expert.</li>
+        <li>Discretization applies only to categorical attributes.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <ul>
+          <li>A true: this is the distinction between the two. Applied repeatedly, discretization is one way to build a hierarchy.</li>
+          <li>B false: location (city → province → country) is not numeric.</li>
+          <li>C false: hierarchies can also be generated automatically by statistical analysis (binning, histograms, clustering).</li>
+          <li>D false: discretization is mainly for continuous attributes (see <a class="xref" href="ch11.html#discretization">Chapter 11</a>).</li>
+        </ul>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch12-q18" data-title="Dice cell count 2×2×2; slice = 16 cells">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span></div>
+      <p>On the 4 × 4 × 4 sales cube (quarters × item types × cities), a dice selects location ∈ {Toronto, Vancouver}, time ∈ {Q1, Q2} and item ∈ {home entertainment, computer}. How many cells does the result have?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 8</p>
+        <p>A dice keeps every dimension and restricts each to a subset: 2 × 2 × 2 = 8 cells, still a 3-D cube. By contrast, the slice location = "Vancouver" keeps 4 × 4 = 16 cells and loses the location dimension. See <a class="xref" href="ch12.html#slice-dice-pivot">slice, dice, pivot</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch12-q19" data-title="Which profile is OLAP?">
+      <div class="meta"><span class="t">MCQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/08%20-%20Data%20Warehousing/46%20-%20Module%208%20Lecture%209-14%20-%20Data%20Warehousing.pdf#page=40">M8 L9–14 p.40</a></div>
+      <p>Which description fits an OLAP system?</p>
+      <ol class="opts">
+        <li>Millisecond responses, current data from a single source, normalized ER-based design</li>
+        <li>Responses in seconds to minutes, historical data aggregated from many sources, star or snowflake schema</li>
+        <li>Gigabyte scale, many concurrent updates that need concurrency control</li>
+        <li>Mostly point lookups through primary-key indexes</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>A, C and D all describe OLTP. OLAP works on large, historical, integrated data with analytical schemas, and its queries take longer. See <a class="xref" href="ch12.html#oltp-olap">OLTP vs OLAP</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch12-q20" data-title="max_N, count(DISTINCT), min, mode: classify">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span></div>
+      <p>Using the definitions of distributive, algebraic and holistic measures, which are correct?</p>
+      <ol class="opts">
+        <li>max_N (the N largest values, N fixed) is algebraic.</li>
+        <li><code>count(DISTINCT customer_id)</code> is distributive.</li>
+        <li><code>min()</code> is distributive.</li>
+        <li><code>mode()</code> is algebraic.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C</p>
+        <ul>
+          <li>A true: keep the top N of each part. The overall top N is among those N·k values, which is a bounded summary.</li>
+          <li>B false: the same customer can appear in several parts, so the partial distinct counts cannot just be added. You would need each part's full set of customers, which grows with the data, so the measure is holistic.</li>
+          <li>C true: the min of the parts' mins.</li>
+          <li>D false: mode is holistic. A value that is never the most frequent in any part can still be the most frequent overall.</li>
+        </ul>
+        <p>See the quick test in <a class="xref" href="ch12.html#measures">measures</a>.</p>
+      </details>
+    </div>
+    </section>
+
+    <div class="pager">
+      <a href="ch12.html"><small>← Chapter</small>Data warehouse modelling</a>
+      <a href="../index.html"><small>Next →</small>Home</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>

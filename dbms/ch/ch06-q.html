@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuple relational calculus · Practice · DBMS & Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch06" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <a href="ch06.html">06 · Tuple relational calculus</a> / <span>Practice</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch06.html">← Chapter</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 06 · Practice</span>
+    <h1>TRC: <span class="hl">practice.</span></h1>
+    <p class="lede">The main set covers every move GATE needs: translating between TRC and RA, unpacking quantifiers, writing "for all", max/min, safety, and the bridge to SQL. Extra practice has more of the same on new data. Instances are from the chapter: <a class="xref" href="ch06.html#one-supplier">r(A,B,C)</a>, <a class="xref" href="ch06.html#set-ops">r and s</a>, <a class="xref" href="ch06.html#for-all">R ÷ S</a>, <a class="xref" href="ch06.html#sailors">Sailors S3 / Reserves R2 / Boats B1</a>.</p>
+
+    <section id="main">
+    <h2 id="main-set">Main set</h2>
+
+    <div class="q" id="ch06-q01" data-title="TRC with ∧ of two conditions → RA">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 1999</span><a class="src" href="../../GO%20Classes/09%20-%20Anonymous%20Topper%20Handwritten%20Notes/48%20-%20Anonymous%20-%20Queries.pdf#page=51">Topper p.51</a></div>
+      <p>The relational algebra expression equivalent to the tuple calculus expression <code>{ t | t ∈ r ∧ ( t[A] = 10 ∧ t[B] = 20 ) }</code> is</p>
+      <ol class="opts">
+        <li><code>σ<sub>(A=10 ∨ B=20)</sub>(r)</code></li>
+        <li><code>σ<sub>(A=10)</sub>(r) ∪ σ<sub>(B=20)</sub>(r)</code></li>
+        <li><code>σ<sub>(A=10)</sub>(r) ∩ σ<sub>(B=20)</sub>(r)</code></li>
+        <li><code>σ<sub>(A=10)</sub>(r) − σ<sub>(B=20)</sub>(r)</code></li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>This is Way 1 selection: <code>t</code> ranges over r and keeps the tuples with A = 10 <em>and</em> B = 20, i.e. <code>σ<sub>A=10 ∧ B=20</sub>(r)</code>. A tuple is in both <code>σ<sub>A=10</sub>(r)</code> and <code>σ<sub>B=20</sub>(r)</code> exactly when it satisfies both conditions, so the ∧ is the intersection.</p>
+        <ul>
+          <li>A: ∨, so it keeps tuples satisfying either condition. Wrong.</li>
+          <li>B: the union is also ∨. Wrong.</li>
+          <li>C: the intersection is ∧. Right.</li>
+          <li>D: this is A = 10 ∧ B ≠ 20. Wrong.</li>
+        </ul>
+        <p>See <a class="xref" href="ch06.html#set-ops">∪ ∩ − as ∨ ∧ ¬</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q02" data-title="Expressive power: RA vs (safe) calculus">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2002</span><a class="src" href="../../GO%20Classes/09%20-%20Anonymous%20Topper%20Handwritten%20Notes/48%20-%20Anonymous%20-%20Queries.pdf#page=51">Topper p.51</a></div>
+      <p>With regard to the expressive power of the formal relational query languages, which of the following statements is true?</p>
+      <ol class="opts">
+        <li>Relational algebra is more powerful than relational calculus</li>
+        <li>Relational algebra has the same power as relational calculus</li>
+        <li>Relational algebra has the same power as safe relational calculus</li>
+        <li>None of the above</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>The formal languages are RA, TRC and DRC. Codd's theorem gives RA ≡ safe TRC ≡ safe DRC, with "safe" in the strict sense (domain independent).</p>
+        <ul>
+          <li>A: wrong. Every RA query has a safe calculus equivalent, so RA is never stronger.</li>
+          <li>B: wrong. Unrestricted calculus also contains unsafe queries such as <code>{ t | t ∉ S }</code>, which RA cannot express.</li>
+          <li>C: right.</li>
+          <li>D: wrong, since C is true.</li>
+        </ul>
+        <p>See <a class="xref" href="ch06.html#power">expressive power</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q03" data-title="employee/supervisor ∀ with ¬p ∨ ¬q ∨ r">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2007</span><a class="src" href="../../GO%20Classes/09%20-%20Anonymous%20Topper%20Handwritten%20Notes/48%20-%20Anonymous%20-%20Queries.pdf#page=51">Topper p.51</a></div>
+      <p>Consider the relation <code>employee(name, sex, supervisorName)</code> with <code>name</code> as the key. <code>supervisorName</code> gives the name of the supervisor of the employee under consideration. What does the following tuple relational calculus query produce?</p>
+<pre>{ e.name | employee(e) ∧
+           (∀x)[ ¬employee(x) ∨ x.supervisorName ≠ e.name ∨ x.sex = "male" ] }</pre>
+      <ol class="opts">
+        <li>Names of employees with a male supervisor.</li>
+        <li>Names of employees with no immediate male subordinates.</li>
+        <li>Names of employees with no immediate female subordinates.</li>
+        <li>Names of employees with a female supervisor.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>The query is Way 1, so <code>e</code> walks over employee. Rewrite the bracket using <code>¬p ∨ ¬q ∨ r ≡ ¬(p ∧ q) ∨ r ≡ (p ∧ q) ⇒ r</code>:</p>
+<pre>∀x [ ( employee(x) ∧ x.supervisorName = e.name ) ⇒ x.sex = "male" ]</pre>
+        <p>In English: every employee whose supervisor is <code>e</code> is male. In other words, <code>e</code> has <strong>no immediate female subordinate</strong>. An employee with no subordinates at all also qualifies (vacuous truth), and that is still covered by "no female subordinates".</p>
+        <ul>
+          <li>A and D: the formula says nothing about <code>e</code>'s own supervisor. Wrong.</li>
+          <li>B: it is the opposite. Subordinates must be male, not absent. Wrong.</li>
+          <li>C: right.</li>
+        </ul>
+        <p>See <a class="xref" href="ch06.html#bounded">∀ goes with ⇒</a> and <a class="xref" href="ch06.html#reading">reading a TRC option</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q04" data-title="Equivalents of ∀t∈r P(t)">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2008</span><a class="src" href="../../GO%20Classes/09%20-%20Anonymous%20Topper%20Handwritten%20Notes/48%20-%20Anonymous%20-%20Queries.pdf#page=52">Topper p.52</a></div>
+      <p>Which of the following tuple relational calculus expression(s) is/are equivalent to <code>∀t ∈ r ( P(t) )</code>?</p>
+      <p>I. <code>¬∃t ∈ r ( P(t) )</code> &nbsp; II. <code>∃t ∉ r ( P(t) )</code> &nbsp; III. <code>¬∃t ∈ r ( ¬P(t) )</code> &nbsp; IV. <code>∃t ∉ r ( ¬P(t) )</code></p>
+      <ol class="opts"><li>I only</li><li>II only</li><li>III only</li><li>III and IV only</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p><code>∀t∈r P(t) ≡ ¬∃t∈r ¬P(t)</code>: "no tuple of r fails P". That is III.</p>
+        <ul>
+          <li>I says no tuple of r satisfies P. Both I and the original can be true together only when r is empty, so they are not equivalent.</li>
+          <li>II and IV talk only about tuples <em>outside</em> r. A row not in r satisfying (or failing) P tells you nothing about the rows of r.</li>
+        </ul>
+        <p>See <a class="xref" href="ch06.html#bounded">range-restricted quantifiers</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q05" data-title="Way 2: one x supplies every attribute">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=74">M3 L1–3 p.74</a></div>
+      <p>On r(A,B,C) = {(α,10,1), (α,20,1), (β,30,1), (β,40,2)}, which tuples are in <code>{ t | ∃x∈r ( x.C = 1 ∧ t.A = x.A ∧ t.B = x.B ) }</code>?</p>
+      <ol class="opts"><li>(α, 10)</li><li>(β, 10)</li><li>(β, 30)</li><li>(β, 40)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C</p>
+        <p>The expression is <code>π<sub>A,B</sub>(σ<sub>C=1</sub>(r))</code>. The suppliers with C = 1 are rows 1–3, giving {(α,10), (α,20), (β,30)}.</p>
+        <ul>
+          <li>A: (α,10) is supplied by row 1. In.</li>
+          <li>B: β appears only in rows 3–4, and 10 only in row 1. One <code>x</code> must supply both values, so (β,10) is not in the result.</li>
+          <li>C: (β,30) is supplied by row 3. In.</li>
+          <li>D: (β,40) comes only from row 4, which has C = 2. Not in.</li>
+        </ul>
+        <p>See <a class="xref" href="ch06.html#one-supplier">one supplier</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q06" data-title="Free vs bound: valid TRC for boat 103">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=71">M3 L4 p.71</a></div>
+      <p>Which of these are correct TRC queries for "names of sailors who reserved boat 103"?</p>
+      <ol class="opts">
+        <li><code>{ t.sname | t ∈ Sailors ∧ x ∈ Reserves ∧ x.sid = t.sid ∧ x.bid = 103 }</code></li>
+        <li><code>{ t | ∃x∈Sailors ∃y∈Reserves ( t.sname = x.sname ∧ x.sid = y.sid ∧ y.bid = 103 ) }</code></li>
+        <li><code>{ t.sname | t ∈ Sailors ∧ ∃x∈Reserves ( x.sid = t.sid ) ∧ x.bid = 103 }</code></li>
+        <li><code>{ t.sname | t ∈ Sailors ∧ ∃x∈Reserves ( x.sid = t.sid ∧ x.bid = 103 ) }</code></li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, D</p>
+        <ul>
+          <li>A: <code>x</code> is never quantified, so it is a free variable that is not in the output. Not a valid query.</li>
+          <li>B: Way 2. <code>t</code> is the only free variable, and its single attribute <code>sname</code> is supplied by <code>x</code>. Correct.</li>
+          <li>C: <code>x.bid = 103</code> sits outside the parentheses of <code>∃x</code>, so it refers to a different, free <code>x</code>. Invalid.</li>
+          <li>D: Way 1. Correct.</li>
+        </ul>
+        <p>On S3/R2 the answer is {Dustin, Lubber, Horatio} (sids 22, 31, 74). See <a class="xref" href="ch06.html#free-bound">free and bound variables</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q07" data-title="Unpacking ∃x∈r: ∧ not ⇒">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=47">M3 L4 p.47</a></div>
+      <p>Which of these are equivalent to <code>∃x∈r P(x)</code>?</p>
+      <ol class="opts">
+        <li><code>∃x ( x ∈ r ∧ P(x) )</code></li>
+        <li><code>∃x ( x ∈ r ⇒ P(x) )</code></li>
+        <li><code>¬∀x∈r ¬P(x)</code></li>
+        <li><code>¬∀x ( x ∉ r ∨ ¬P(x) )</code></li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C, D</p>
+        <ul>
+          <li>A: this is the definition: a restricted ∃ unpacks with ∧.</li>
+          <li>B: <code>x ∈ r ⇒ P(x)</code> is true for any <code>x</code> outside r, so the formula is true as soon as one non-r tuple exists, whatever r contains. Not equivalent.</li>
+          <li>C: <code>¬∀x∈r ¬P ≡ ∃x∈r P</code>. Equivalent.</li>
+          <li>D: <code>x ∉ r ∨ ¬P(x)</code> is <code>x ∈ r ⇒ ¬P(x)</code>, so D is <code>¬∀x∈r ¬P(x)</code>, the same as C. Equivalent.</li>
+        </ul>
+        <p>See <a class="xref" href="ch06.html#bounded">∃ goes with ∧, ∀ goes with ⇒</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q08" data-title="Union written with ∀ instead of ∃">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=88">M3 L1–3 p.88</a></div>
+      <p>r(A,B) = {(α,1), (α,2), (β,1)} and s(A,B) = {(α,2), (β,3)}. How many tuples does <code>{ t | ∀x∈r ( t.A = x.A ∧ t.B = x.B ) ∨ ∀y∈s ( t.A = y.A ∧ t.B = y.B ) }</code> return?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 0</p>
+        <p>For the first disjunct, <code>t</code> must equal (α,1), (α,2) <em>and</em> (β,1) at once, which is impossible. The second needs <code>t</code> = (α,2) and <code>t</code> = (β,3) at once, also impossible. So the result is empty. With <code>∃</code> in both places it would be r ∪ s, which has 4 tuples.</p>
+        <p>The answer depends on the instance. If s were {(α,2)} alone, the second disjunct would give exactly (α,2), so 1 tuple. If s were empty, <code>∀y∈s</code> would be vacuously true and every <code>t</code> would qualify: the answer leaves the database (unsafe in the strict sense). See <a class="xref" href="ch06.html#set-ops">∃ supplies, ∀ doesn't</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q09" data-title="Same ∃p ∃q prefix: × or ∩ by t's schema">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=117">M3 L1–3 p.117</a></div>
+      <p>R(A,B) = {(α,1), (α,2), (β,1)} and S(C,D) = {(α,2), (β,3)}. Consider</p>
+<pre>E1 = { t | ∃p∈R ∃q∈S ( t.A = p.A ∧ t.B = p.B ∧ t.C = q.C ∧ t.D = q.D ) }
+E2 = { t | ∃p∈R ∃q∈S ( t.A = p.A ∧ t.B = p.B ∧ t.A = q.C ∧ t.B = q.D ) }</pre>
+      <p>How many tuples does E2 return?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 1</p>
+        <p>In E1, <code>t</code> has schema (A,B,C,D) and the two suppliers fill disjoint parts. That is R × S, with 3 × 2 = 6 tuples. In E2, <code>t</code> has schema (A,B) only, and <em>both</em> <code>p</code> and <code>q</code> must equal it. So <code>t</code> must be a row of R that also appears as a row (C,D) of S. That is R ∩ S by position: only (α,2) qualifies. Same quantifiers, different output schema, different operator. See <a class="xref" href="ch06.html#product-join">×, ⋈ and the output schema</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q10" data-title="Set semantics: (sname, age) with rating ≥ 7">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=52">M3 L4 p.52</a></div>
+      <p>On Sailors S3, how many tuples does <code>{ t | ∃x∈Sailors ( x.rating ≥ 7 ∧ t.sname = x.sname ∧ t.age = x.age ) }</code> return? How many rows would <code>SELECT sname, age FROM Sailors WHERE rating &gt;= 7</code> return?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 6 (SQL: 7 rows)</p>
+        <p>The sailors with rating ≥ 7 are 22 Dustin 45.0, 31 Lubber 55.5, 32 Andy 25.5, 58 Rusty 35.0, 64 Horatio 35.0, 71 Zorba 16.0 and 74 Horatio 35.0. That is 7 sailors, but the two Horatios are both 35.0, so they give the same (sname, age) tuple. TRC works on sets, so the answer is 6. SQL keeps duplicates unless you write <code>DISTINCT</code>, so it returns 7 rows. With "rating &gt; 7" instead, the answer is 5: Lubber, Andy, Rusty, Zorba and Horatio (74). See <a class="xref" href="ch06.html#declarative">sets vs bags</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q11" data-title="Division: Way 2 vs Way 1, empty divisor">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=127">M3 L1–3 p.122–131</a></div>
+      <p>R(A,B) = {(1,a), (1,b), (1,c), (2,d), (2,a), (3,a), (3,b)} and S(B) = {a, b}.</p>
+<pre>E1 = { t   | ∀x∈S ∃y∈R ( y.A = t.A ∧ y.B = x.B ) }
+E2 = { t.A | t ∈ R ∧ ∀x∈S ∃y∈R ( y.A = t.A ∧ y.B = x.B ) }</pre>
+      <p>Which statements are true?</p>
+      <ol class="opts">
+        <li>On this instance both return {1, 3}.</li>
+        <li>If S were empty, E2 would return {1, 2, 3}.</li>
+        <li>If S were empty, E1 would return {1, 2, 3}.</li>
+        <li>In E2, with t = (1, c) the condition holds, although c ∉ S.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, D</p>
+        <ul>
+          <li>A: true. 1 has (1,a) and (1,b). 2 lacks (2,b). 3 has (3,a) and (3,b). For E1 with S non-empty, the inner ∃y forces <code>t.A</code> to be an A-value of R, so E1 also gives {1, 3}.</li>
+          <li>B: true. With S = ∅ the ∀ is vacuously true, and <code>t ∈ R</code> still restricts t, so the result is π<sub>A</sub>(R) = {1,2,3}. This matches RA's R ÷ ∅.</li>
+          <li>C: false. With S = ∅ nothing restricts <code>t</code> in E1, so every possible value qualifies. This is an evaluation, so no convention is involved: E1 is unsafe in the strict sense. The fix is to add <code>∃p∈R ( t.A = p.A ) ∧</code>.</li>
+          <li>D: true. Only <code>t.A</code> = 1 is used. For x = a and x = b the witnesses (1,a) and (1,b) exist, so t = (1,c) passes and outputs 1.</li>
+        </ul>
+        <p>See <a class="xref" href="ch06.html#div-way2">Way 2</a> and <a class="xref" href="ch06.html#div-way1">Way 1</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q12" data-title="r(ABCDE) ÷ s(DE) in TRC">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=143">M3 L1–3 p.143</a></div>
+      <p>r(A,B,C,D,E) = {(α,a,α,a,1), (α,a,γ,a,1), (α,a,γ,b,1), (β,a,γ,a,1), (β,a,γ,b,3), (γ,a,γ,a,1), (γ,a,γ,b,1), (γ,a,β,b,1)} and s(D,E) = {(a,1), (b,1)}. How many tuples does this return?</p>
+<pre>{ t.A, t.B, t.C | t ∈ r ∧ ∀x∈s ∃y∈r ( y.A = t.A ∧ y.B = t.B ∧ y.C = t.C
+                                      ∧ y.D = x.D ∧ y.E = x.E ) }</pre>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 2</p>
+        <p>This is r ÷ s (Way 1). Check each (A,B,C) value for both (a,1) and (b,1):</p>
+        <table class="rel"><tr><th>(A,B,C)</th><th>(a,1)</th><th>(b,1)</th><th>out</th></tr>
+          <tr><td>(α,a,α)</td><td class="ok">✓</td><td class="no">✗</td><td>—</td></tr>
+          <tr><td>(α,a,γ)</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">yes</td></tr>
+          <tr><td>(β,a,γ)</td><td class="ok">✓</td><td class="no">✗ (has (b,3))</td><td>—</td></tr>
+          <tr><td>(γ,a,γ)</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">yes</td></tr>
+          <tr><td>(γ,a,β)</td><td class="no">✗</td><td class="ok">✓</td><td>—</td></tr></table>
+        <p>The result is {(α,a,γ), (γ,a,γ)}. See <a class="xref" href="ch06.html#div-way1">division Way 1</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q13" data-title="At least two boats: bid ≠, not tuple ≠">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=87">M3 L4 p.84–89</a></div>
+      <p>On S3 / R2 / B1, how many tuples does this return?</p>
+<pre>{ t | ∃x∈Sailors ∃y∈Reserves ∃z∈Reserves ( t.sname = x.sname ∧ x.sid = y.sid
+                                           ∧ y.sid = z.sid ∧ y.bid ≠ z.bid ) }</pre>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 3</p>
+        <p>The boats reserved by each sid are: 22 → {101,102,103,104}, 31 → {102,103,104}, 64 → {101,102}, 74 → {103}. The sids with at least two different boats are 22, 31 and 64, giving names Dustin, Lubber and Horatio, so 3 tuples.</p>
+        <p>Why <code>y.bid ≠ z.bid</code> and not <code>y ≠ z</code> (tuples differ)? Reserves' key is (sid, bid, day). If Art (85) reserved boat 101 on two different days, those are two different Reserves tuples. The <code>y ≠ z</code> version would then wrongly count Art as having two boats. See <a class="xref" href="ch06.html#sailors">the sailors ladder</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q14" data-title="All red boats: ⇒ vs ∧, ¬∃¬ form">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=104">M3 L4 p.97–104</a></div>
+      <p>The query is <code>{ t.sid | t ∈ Sailors ∧ Φ }</code>, where <code>Res(t,z)</code> abbreviates <code>∃y∈Reserves ( y.sid = t.sid ∧ y.bid = z.bid )</code>. Which choices of Φ give "sids of sailors who reserved all red boats"?</p>
+      <ol class="opts">
+        <li><code>∀z∈Boats ( z.color = 'red' ∧ Res(t,z) )</code></li>
+        <li><code>∀z∈Boats ( z.color ≠ 'red' ∨ Res(t,z) )</code></li>
+        <li><code>¬∃z∈Boats ( z.color = 'red' ∧ ¬Res(t,z) )</code></li>
+        <li><code>∃z∈Boats ( z.color = 'red' ⇒ Res(t,z) )</code></li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, C</p>
+        <ul>
+          <li>A: this demands that every boat be red <em>and</em> reserved. Boats 101 and 103 are not red, so on B1 the result is empty. Wrong.</li>
+          <li>B: this is <code>∀z∈Boats ( red ⇒ Res )</code> with <code>p ⇒ q</code> written as <code>¬p ∨ q</code>. Right.</li>
+          <li>C: this is B with <code>∀ = ¬∃¬</code>: "no red boat that t has not reserved". Right. It is also the shape of the SQL double NOT EXISTS.</li>
+          <li>D: this unpacks to <code>∃z ( z ∈ Boats ∧ ( red ⇒ Res ) )</code>. It is true as soon as one boat is non-red (101 is blue), so it returns every sailor. Wrong.</li>
+        </ul>
+        <p>On the instance the red boats are 102 and 104. Sid 22 has both, 31 has both, and 64 lacks 104. The answer is <strong>{22, 31}</strong>. See <a class="xref" href="ch06.html#all-boats">all red boats</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q15" data-title="All boats by name: sailor inside ∀ pools Horatios">
+      <div class="meta"><span class="t">MCQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=94">M3 L4 p.94</a></div>
+      <p>Add one row (74, 104, 9/9/98) to Reserves R2 (Sailors S3 and Boats B1 unchanged). Consider</p>
+<pre>E1 = { t | ∃x∈Sailors ( t.sname = x.sname ∧ ∀y∈Boats ∃z∈Reserves
+                              ( z.sid = x.sid ∧ z.bid = y.bid ) ) }
+
+E2 = { t | ∀y∈Boats ∃z∈Reserves ∃x∈Sailors ( z.bid = y.bid ∧ x.sid = z.sid
+                                            ∧ t.sname = x.sname ) }</pre>
+      <p>Which is true on the modified instance?</p>
+      <ol class="opts">
+        <li>E1 = E2 = {Dustin}</li>
+        <li>E1 = {Dustin}, E2 = {Dustin, Horatio}</li>
+        <li>E1 = {Dustin, Horatio}, E2 = {Dustin}</li>
+        <li>E1 = E2 = {Dustin, Horatio}</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>E1 fixes <em>one</em> sailor <code>x</code> and asks whether that sailor reserved every boat. Only 22 did, so E1 = {Dustin}. Sailor 74 now has {103, 104} and 64 has {101, 102}. Neither alone has all four.</p>
+        <p>E2 picks the sailor <em>inside</em> the ∀, so a different sailor may cover each boat as long as they share the name <code>t.sname</code>. For "Horatio": 101 by 64, 102 by 64, 103 by 74, 104 by 74. Every boat is covered, so Horatio is (wrongly) included. Lubber fails on 101. So E2 = {Dustin, Horatio}. Without the extra row the two expressions agree, because 104 is then uncovered for Horatio. See <a class="xref" href="ch06.html#all-boats">all boats</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q16" data-title="Max salary: which forms are right">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=162">M3 L1–3 p.159–167</a></div>
+      <p>salary(emp, sal) = {(e1,10), (e2,20), (e3,20), (e4,30)}. Which expressions return exactly {30}?</p>
+      <ol class="opts">
+        <li><code>{ t.sal | t ∈ salary ∧ ∀x∈salary ( t.sal ≥ x.sal ) }</code></li>
+        <li><code>{ t | ∀x∈salary ( t.sal ≥ x.sal ) }</code></li>
+        <li><code>{ t | ∃y∈salary ( t.sal = y.sal ∧ ¬∃x∈salary ( x.sal &gt; y.sal ) ) }</code></li>
+        <li><code>{ t.sal | t ∈ salary ∧ ∀x∈salary ( t.sal &gt; x.sal ) }</code></li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C</p>
+        <ul>
+          <li>A: <code>t</code> walks over salary, and only (e4,30) is ≥ everything. Right.</li>
+          <li>B: <code>t.sal</code> is never equated to a stored salary, so 31, 100, … all satisfy it. Not {30}, and unsafe under both the strict definition and GATE's test (no tie at all).</li>
+          <li>C: <code>t.sal</code> is a stored salary, and no salary is larger. Right.</li>
+          <li>D: <code>x</code> also takes <code>t</code>'s own tuple, and 30 &gt; 30 is false, so the result is empty.</li>
+        </ul>
+        <p>See <a class="xref" href="ch06.html#max-min">max and min with ∀</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q17" data-title="Spot the safe expressions (strict)">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=121">M3 L4 p.116–125</a></div>
+      <p>R(A,B) and S(A,B) are relations. Which expressions are safe in the strict sense, i.e. output only database values on every instance?</p>
+      <ol class="opts">
+        <li><code>{ t | ¬( t ∈ S ) }</code></li>
+        <li><code>{ t | t ∈ R ∧ ¬( t ∈ S ) }</code></li>
+        <li><code>{ t | ∃x∈R ( t.A = x.A ) ∧ ¬∃y∈S ( t.A = y.A ) }</code></li>
+        <li><code>{ t | ∃x∈R ( t.A = x.A ) ∧ ∀y∈S ( t.B ≠ y.B ) }</code></li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, C</p>
+        <ul>
+          <li>A: this is the textbook unsafe query: every tuple not in S. Unsafe.</li>
+          <li>B: <code>t ∈ R</code> anchors <code>t</code>, so this is R − S. Safe.</li>
+          <li>C: <code>t</code> has schema (A), and <code>t.A</code> is equated to an A-value of R outside any ∀. This is π<sub>A</sub>(R) − π<sub>A</sub>(S). Safe.</li>
+          <li>D: <code>t</code> has schema (A,B). <code>t.A</code> is pinned, but <code>t.B</code> appears only in ≠, so once R is non-empty, any B value not in S qualifies (infinitely many). Unsafe.</li>
+        </ul>
+        <p>Asked "which are safe?" in GATE, D would count as safe: <code>t</code> is tied through <code>t.A = x.A</code>, the same shape as query I of GATE 2017 (<a class="xref" href="#ch06-q31">q31</a>), which the key calls safe. Under GATE's test the answer is B, C, D. A stays unsafe either way, since <code>t</code> appears only under ¬. See <a class="xref" href="ch06.html#safety">where unsafety creeps in</a> and <a class="xref" href="ch06.html#safety-gate">GATE's test</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q18" data-title="Safety and power: true statements">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=118">M3 L4 p.118–132</a></div>
+      <p>Which statements are true? (Safe and unsafe in the strict sense.)</p>
+      <ol class="opts">
+        <li>Every unsafe TRC expression has an infinite result.</li>
+        <li>Every TRC expression with an infinite result is unsafe.</li>
+        <li>Relational algebra, safe TRC and safe DRC have the same expressive power.</li>
+        <li><code>{ t | t ∉ S }</code> has an equivalent relational algebra expression.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, C</p>
+        <ul>
+          <li>A: false. With finite domains, an answer drawn from outside the database is finite and still unsafe. Unsafe results are usually infinite, but not necessarily.</li>
+          <li>B: true. The database is finite, so an infinite answer must contain outside data. (GATE 2017's key calls an infinite-result query safe, <a class="xref" href="#ch06-q31">q31</a>; that is a keying habit, not the definition.)</li>
+          <li>C: true, by Codd's theorem.</li>
+          <li>D: false. RA only builds from stored relations, so it cannot produce an unsafe query. This is exactly why unrestricted TRC is "bigger" than RA.</li>
+        </ul>
+        <p>See <a class="xref" href="ch06.html#safety">safety</a> and <a class="xref" href="ch06.html#power">power</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q30" data-title="Which expression is not safe (GATE 2001)">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2001</span></div>
+      <p>Which of the following relational calculus expressions is <strong>not</strong> safe?</p>
+      <ol class="opts">
+        <li><code>{ t | ∃u∈R1 ( t[A] = u[A] ) ∧ ¬∃s∈R2 ( t[A] = s[A] ) }</code></li>
+        <li><code>{ t | ∀u∈R1 ( u[A] = "x" ⇒ ∃s∈R2 ( t[A] = s[A] ∧ s[A] = u[A] ) ) }</code></li>
+        <li><code>{ t | ¬( t ∈ R1 ) }</code></li>
+        <li><code>{ t | ∃u∈R1 ( t[A] = u[A] ) ∧ ∃s∈R2 ( t[A] = s[A] ) }</code></li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>"Which is not safe?" is a classification, so apply GATE's test: find a tie of <code>t</code> (<code>t ∈ R</code>, or <code>t[X] = u[X]</code> with <code>u</code> over a stored relation) that is not under ¬ and not in an "if" part.</p>
+        <ul>
+          <li>A: <code>∃u∈R1 ( t[A] = u[A] )</code> is a top-level tie. The R2 equality is under ¬ and does not count, but one tie is enough. Safe under both readings: it is π<sub>A</sub>(R1) − π<sub>A</sub>(R2).</li>
+          <li>B: the only tie, <code>t[A] = s[A]</code> with <code>s</code> ∈ R2, sits in the "then" part of <code>∀u∈R1 ( … ⇒ … )</code>. GATE's test counts it: safe. (Strictly it is unsafe. If some R1 tuple has A = "x", <code>t[A]</code> must be "x" and "x" must be in R2, so the answer is {("x")} or ∅. But take R1 = {("y")}, R2 = {("x")}: no R1 tuple has A = "x", every <code>u</code> makes the ⇒ vacuously true, and every <code>t</code> qualifies.)</li>
+          <li>C: <code>t</code> appears only inside ¬: "every tuple not in R1". No tie, so it is unsafe under both readings. This is the answer.</li>
+          <li>D: two top-level ties. Safe: π<sub>A</sub>(R1) ∩ π<sub>A</sub>(R2).</li>
+        </ul>
+        <p>The strict check would flag both B and C, which a one-answer question cannot have. The key, C, is GATE's test. See <a class="xref" href="ch06.html#safety-gate">how GATE's keys judge safety</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q31" data-title="EMP/DEPT: which queries are safe (GATE 2017)">
+      <div class="meta"><span class="t">MCQ</span><span>GATE CSE 2017</span></div>
+      <p>EMP(EmpId, EmpName, DeptId) and DEPT(DeptName, DeptId). DeptId is permitted to be NULL in EMP. Which of these queries are safe?</p>
+<pre>I.   { t | ∃u∈EMP ( t[EmpName] = u[EmpName] ∧ ∀v∈DEPT ( t[DeptId] ≠ v[DeptId] ) ) }
+II.  { t | ∃u∈EMP ( t[EmpName] = u[EmpName] ∧ ∃v∈DEPT ( t[DeptId] ≠ v[DeptId] ) ) }
+III. { t | ∃u∈EMP ( t[EmpName] = u[EmpName] ∧ ∃v∈DEPT ( t[DeptId] = v[DeptId] ) ) }</pre>
+      <ol class="opts">
+        <li>I and II only</li>
+        <li>I and III only</li>
+        <li>II and III only</li>
+        <li>I, II and III</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <p>"Which are safe?" is a classification, so apply GATE's test. <code>t</code> is free and unranged, so its schema is (EmpName, DeptId). All three queries have the same top-level tie, <code>t[EmpName] = u[EmpName]</code> with <code>u</code> ∈ EMP, not under ¬. So all three are safe under GATE's test.</p>
+        <p>The strict picture is different, and it is worth knowing why the key had to use the looser test:</p>
+        <ul>
+          <li>I: <code>t[DeptId]</code> is only compared with ≠. Any value that is no department's DeptId (999, 1000, …) qualifies, paired with any employee name. Strictly unsafe; GATE: safe.</li>
+          <li>II: once DEPT has a tuple, almost every value differs from <em>some</em> DeptId (with two distinct DeptIds, every value does). Strictly unsafe; GATE: safe.</li>
+          <li>III: <code>t[DeptId] = v[DeptId]</code> under a top-level ∃ ties the second attribute too. Safe both ways. (It returns every employee name paired with every department's DeptId, i.e. π<sub>EmpName</sub>(EMP) × π<sub>DeptId</sub>(DEPT), not each employee's own department, because nothing links <code>u</code> and <code>v</code>.)</li>
+        </ul>
+        <p>Strictly, only III is safe, and no option says "III only". Judging the options: A drops III, which is safe under every reading. B and C split I and II, which have the same tie and differ only in ∀ vs ∃ around the ≠. D is the only consistent choice, and it is the key. The NULL remark changes nothing: no query reads <code>u[DeptId]</code>. Compare <a class="xref" href="#ch06-q17">q17 D</a>, the same shape judged strictly. See <a class="xref" href="ch06.html#safety-gate">how GATE's keys judge safety</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q19" data-title="TRC ∀ → SQL double NOT EXISTS">
+      <div class="meta"><span class="t">MCQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=104">M3 L4 p.104</a></div>
+      <p>Which SQL query returns the same sids as <code>{ t.sid | t ∈ Sailors ∧ ∀z∈Boats ( z.color = 'red' ⇒ ∃y∈Reserves ( y.sid = t.sid ∧ y.bid = z.bid ) ) }</code>? Each option is <code>SELECT S.sid FROM Sailors S WHERE …</code> with the condition shown, and <code>[R]</code> = <code>(SELECT * FROM Reserves R WHERE R.sid = S.sid AND R.bid = B.bid)</code>.</p>
+      <ol class="opts">
+        <li><code>NOT EXISTS (SELECT * FROM Boats B WHERE B.color = 'red' AND NOT EXISTS [R])</code></li>
+        <li><code>EXISTS (SELECT * FROM Boats B WHERE B.color = 'red' AND EXISTS [R])</code></li>
+        <li><code>NOT EXISTS (SELECT * FROM Boats B WHERE B.color = 'red' AND EXISTS [R])</code></li>
+        <li><code>EXISTS (SELECT * FROM Boats B WHERE B.color = 'red' AND NOT EXISTS [R])</code></li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <p><code>∀z ( red ⇒ ∃y ) ≡ ¬∃z ( red ∧ ¬∃y )</code>: NOT EXISTS a red boat with NOT EXISTS a reservation.</p>
+        <ul>
+          <li>A: right. On the instance it gives {22, 31}.</li>
+          <li>B: reserved <em>some</em> red boat: {22, 31, 64}.</li>
+          <li>C: reserved <em>no</em> red boat: {29, 32, 58, 71, 74, 85, 95}.</li>
+          <li>D: missed at least one red boat. This is the complement of A: everyone except 22 and 31.</li>
+        </ul>
+        <p>See <a class="xref" href="ch06.html#three-ways">for-all three ways</a> and <a class="xref" href="ch07.html#division">NOT EXISTS in SQL</a>.</p>
+      </details>
+    </div>
+
+    <div class="q" id="ch06-q29" data-title="TRC ∀ over Reserves → RA division">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=104">M3 L4 p.104</a></div>
+      <p>Reserves(sid, bid, day) and Boats(bid, bname, color). Which relational algebra expressions return the same set of sids as the TRC query below <strong>on every instance</strong> (including one with no red boats)?</p>
+<pre>{ t.sid | t ∈ Reserves ∧ ∀z∈Boats ( z.color = 'red'
+                                ⇒ ∃y∈Reserves ( y.sid = t.sid ∧ y.bid = z.bid ) ) }</pre>
+      <p>Write P = π<sub>sid,bid</sub>(Reserves) and Red = π<sub>bid</sub>(σ<sub>color='red'</sub>(Boats)).</p>
+      <ol class="opts">
+        <li><code>P ÷ Red</code></li>
+        <li><code>π<sub>sid</sub>(P) − π<sub>sid</sub>( (π<sub>sid</sub>(P) × Red) − P )</code></li>
+        <li><code>π<sub>sid</sub>(Reserves ⋈ σ<sub>color='red'</sub>(Boats))</code></li>
+        <li><code>π<sub>sid</sub>(P) − π<sub>sid</sub>(Reserves ⋈ σ<sub>color='red'</sub>(Boats))</code></li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B</p>
+        <p>The TRC query says: <code>t.sid</code> is a sid that occurs in Reserves, and for every red boat that sid has a reservation of it. That is "reserved all red boats", i.e. division. <code>t</code> ranges over <strong>Reserves</strong>, not Sailors, and that decides the empty-divisor case.</p>
+        <ul>
+          <li>A: right. If there are red boats, both sides give the sids that reserved every one of them. If there are none, the ∀ is vacuously true and the TRC returns every sid in Reserves, and <code>P ÷ ∅ = π<sub>sid</sub>(P)</code> gives the same set.</li>
+          <li>B: right. This is the derivation of ÷ from basic operators: <code>π<sub>sid</sub>(P) × Red</code> is every (sid, red boat) pair that <em>should</em> exist, subtracting P leaves the missing pairs, and their sids are removed. With no red boats the product is empty, nothing is removed, and the result is π<sub>sid</sub>(P), as in A.</li>
+          <li>C: wrong. This is "reserved <em>some</em> red boat" (∃ instead of ∀). On S3/R2/B1 it gives {22, 31, 64}, but 64 lacks boat 104.</li>
+          <li>D: wrong. This is "reserved <em>no</em> red boat": {74} on R2.</li>
+        </ul>
+        <p>On R2/B1 the TRC query, A and B all give <strong>{22, 31}</strong>. If <code>t</code> ranged over Sailors instead (as in q14 and q19), then with no red boats the TRC query would return every sailor, including those with no reservations, and A and B would no longer match on that instance. See <a class="xref" href="ch06.html#three-ways">for-all three ways</a> and <a class="xref" href="ch05.html#div-edge">division in RA</a>.</p>
+      </details>
+    </div>
+    </section>
+
+    <section id="extra">
+    <h2 id="extra-set">Extra practice</h2>
+
+    <div class="q extra" id="ch06-q20" data-title="r1 ÷ r2 in TRC">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=140">M3 L1–3 p.140</a></div>
+      <p>r1(a,b) = {(1,1), (1,4), (2,1), (2,2), (2,3), (2,4), (3,1), (3,3), (3,4)} and r2(b) = {1, 3}. Write r1 ÷ r2 in Way 1 TRC and evaluate it.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: {2, 3}</p>
+<pre>{ t.a | t ∈ r1 ∧ ∀x∈r2 ∃y∈r1 ( y.a = t.a ∧ y.b = x.b ) }</pre>
+        <p>1 has b = 1 but not b = 3, so it fails. 2 has (2,1) and (2,3), so it is in. 3 has (3,1) and (3,3), so it is in. See <a class="xref" href="ch06.html#div-way1">division Way 1</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch06-q21" data-title="A(sno,pno) ÷ B2 both ways">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=142">M3 L1–3 p.142</a></div>
+      <p>A(sno, pno) = {(s1,p1), (s1,p2), (s1,p3), (s1,p4), (s2,p1), (s2,p2), (s3,p2), (s4,p2), (s4,p4)} and B2(pno) = {p2, p4}. Write A ÷ B2 in both ways and evaluate it.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: {s1, s4}</p>
+<pre>Way 1:  { t.sno | t ∈ A ∧ ∀x∈B2 ∃y∈A ( y.sno = t.sno ∧ y.pno = x.pno ) }
+Way 2:  { t | ∃p∈A ( t.sno = p.sno )
+            ∧ ∀x∈B2 ∃y∈A ( y.sno = t.sno ∧ y.pno = x.pno ) }</pre>
+        <p>s1 has p2 and p4. s2 lacks p4. s3 lacks p4. s4 has p2 and p4. Keep the <code>∃p∈A</code> range in Way 2, or the expression is unsafe (strict sense) when B2 is empty. See <a class="xref" href="ch06.html#div-way2">division Way 2</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch06-q22" data-title="π_A(σ_{B=10 ∧ A=β}(r)) in Way 2">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=76">M3 L1–3 p.76</a></div>
+      <p>On r(A,B,C) = {(α,10,1), (α,20,1), (β,30,1), (β,40,2)}, how many tuples does <code>{ t | ∃x∈r ( x.B = 10 ∧ x.A = β ∧ t.A = x.A ) }</code> return?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 0</p>
+        <p>The only tuple with B = 10 is (α,10,1), and its A is not β. No supplier exists, so the result is empty. The order of the three conjuncts doesn't matter. See <a class="xref" href="ch06.html#one-supplier">one supplier</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch06-q23" data-title="Natural join in Way 2 without an explicit join condition">
+      <div class="meta"><span class="t">NAT</span><span>Practice</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=151">M3 L1–3 p.151</a></div>
+      <p>r(A,B) = {(α,1), (α,2), (β,1)} and s(A,D) = {(α,7), (γ,8)}. How many tuples does <code>{ t | ∃x∈r ∃y∈s ( t.A = x.A ∧ t.B = x.B ∧ t.A = y.A ∧ t.D = y.D ) }</code> return?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 2</p>
+        <p><code>t.A = x.A ∧ t.A = y.A</code> forces <code>x.A = y.A</code>, so this is r ⋈ s even without a written join condition. Only A = α matches: (α,1,7) and (α,2,7). β and γ have no partner. See <a class="xref" href="ch06.html#product-join">natural join</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch06-q24" data-title="Min salary forms">
+      <div class="meta"><span class="t">MSQ</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=46">M3 L4 p.45–51</a></div>
+      <p>salary(emp, sal) = {(e1,10), (e2,20), (e3,20), (e4,30)}. Which expressions return exactly {10}?</p>
+      <ol class="opts">
+        <li><code>{ t.sal | t ∈ salary ∧ ∀x∈salary ( t.sal ≤ x.sal ) }</code></li>
+        <li><code>{ t | ∀x ( x ∈ salary ⇒ t.sal ≤ x.sal ) }</code></li>
+        <li><code>{ t | ∃y∈salary ( t.sal = y.sal ∧ ∀x∈salary ( y.sal ≤ x.sal ) ) }</code></li>
+        <li><code>{ t.sal | t ∈ salary ∧ ∃x∈salary ( t.sal ≤ x.sal ) }</code></li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C</p>
+        <ul>
+          <li>A: right.</li>
+          <li>B: every number ≤ 10 satisfies it (9, 0, −5, …). Unsafe under both the strict definition and GATE's test (no tie).</li>
+          <li>C: right. The ∃y pins <code>t.sal</code> to a stored salary.</li>
+          <li>D: every salary is ≤ itself, so this returns {10, 20, 30}.</li>
+        </ul>
+        <p>See <a class="xref" href="ch06.html#max-min">max and min</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch06-q25" data-title="Difference with ∀ and ≠">
+      <div class="meta"><span class="t">MSQ</span><span>Practice</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=99">M3 L1–3 p.96–100</a></div>
+      <p>r(A,B) = {(α,1), (α,2), (β,1)} and s(A,B) = {(α,2), (β,3)}. Which expressions equal r − s on every instance?</p>
+      <ol class="opts">
+        <li><code>{ t | t ∈ r ∧ ¬( t ∈ s ) }</code></li>
+        <li><code>{ t | ∃x∈r ( t = x ) ∧ ∀y∈s ( y.A ≠ t.A ∨ y.B ≠ t.B ) }</code></li>
+        <li><code>{ t | ∃x∈r ( t = x ) ∧ ∀y∈s ( y.A ≠ t.A ∧ y.B ≠ t.B ) }</code></li>
+        <li><code>{ t | ¬( t ∈ s ) }</code></li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B</p>
+        <ul>
+          <li>A: Way 1 difference.</li>
+          <li>B: <code>¬∃y∈s ( y = t ) ≡ ∀y∈s ( y.A ≠ t.A ∨ y.B ≠ t.B )</code>, i.e. differs somewhere.</li>
+          <li>C: this demands that t differ on <em>both</em> attributes. (α,1) fails against (α,2), and (β,1) fails against (β,3), so on this instance C is empty, while r − s = {(α,1), (β,1)}.</li>
+          <li>D: not anchored to r, so it is unsafe under both readings (<code>t</code> appears only under ¬).</li>
+        </ul>
+        <p>See <a class="xref" href="ch06.html#set-ops">difference with ∀</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch06-q26" data-title="sids who reserved a red boat: which tables">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=78">M3 L4 p.77–79</a></div>
+      <p>Write "sids of sailors who reserved a red boat" in both ways, using only the tables you need, and evaluate it on R2/B1.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: {22, 31, 64}</p>
+<pre>Way 2:  { t | ∃x∈Reserves ∃y∈Boats ( t.sid = x.sid ∧ x.bid = y.bid
+                                      ∧ y.color = 'red' ) }
+Way 1:  { t.sid | t ∈ Reserves ∧ ∃x∈Boats ( t.bid = x.bid ∧ x.color = 'red' ) }</pre>
+        <p>You don't need Sailors, because sid is already in Reserves. The red boats are 102 and 104. 102 was reserved by 22, 31 and 64, and 104 by 22 and 31. See <a class="xref" href="ch06.html#sailors">the sailors ladder</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch06-q27" data-title="sname, bid, day for each reservation">
+      <div class="meta"><span class="t">Short</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/26%20-%20Module%203%20Lecture%204%20-%20TRC%20Practice%20Questions.pdf#page=58">M3 L4 p.53–62</a></div>
+      <p>Write "sailor name, boat id and reservation date for each reservation" in both ways. How many tuples does it return on S3/R2? What if the question asked for sailor <em>id</em> instead of name?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 10 tuples</p>
+<pre>Way 1:  { t1.sname, t2.bid, t2.day | t1 ∈ Sailors ∧ t2 ∈ Reserves
+                                     ∧ t1.sid = t2.sid }
+Way 2:  { t | ∃x∈Sailors ∃y∈Reserves ( t.sname = x.sname ∧ x.sid = y.sid
+                                       ∧ t.bid = y.bid ∧ t.day = y.day ) }</pre>
+        <p>Each of the 10 reservations gives one (sname, bid, day). The only shared name is Horatio, and 64's rows (101, 9/5/98), (102, 9/8/98) differ from 74's (103, 9/8/98), so nothing collapses: 10 tuples. With sid instead of name you need only Reserves: <code>{ t | t ∈ Reserves }</code>. See <a class="xref" href="ch06.html#two-ways">the Way 2 method</a>.</p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch06-q28" data-title="Rating > 7: Way 1 whole tuples">
+      <div class="meta"><span class="t">NAT</span><span>GO Classes</span><a class="src" href="../../GO%20Classes/03%20-%20Tuple%20Relational%20Calculus/25%20-%20Module%203%20Lecture%201-3%20-%20Tuple%20Relational%20Calculus.pdf#page=39">M3 L1–3 p.38–42</a></div>
+      <p>How many tuples does <code>{ t | t ∈ Sailors ∧ t.rating &gt; 7 }</code> return on S3, and what is its schema?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 5, schema (sid, sname, rating, age)</p>
+        <p><code>t</code> ranges over Sailors, so it carries the full schema. Ratings above 7 belong to sids 31, 32, 58, 71 and 74. Dustin (22) and Horatio (64) have rating exactly 7 and are excluded by the strict &gt;. See <a class="xref" href="ch06.html#anatomy">anatomy</a>.</p>
+      </details>
+    </div>
+    </section>
+
+    <div class="pager">
+      <a href="ch06.html"><small>← Chapter</small>Tuple relational calculus</a>
+      <a href="ch07.html"><small>Next →</small>SQL</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>

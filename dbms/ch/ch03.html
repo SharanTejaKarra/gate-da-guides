@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Normal forms · DBMS &amp; Warehousing</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<script src="../assets/chapters.js?v=4"></script>
+</head>
+<body data-ch="ch03" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>DBMS &amp; Warehousing</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <span>03 · Normal forms</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch03-q.html">Practice →</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 03 · Lectures 6A–6E, 8B</span>
+    <h1>Normal forms: <span class="hl">which FDs may stay.</span></h1>
+    <p class="lede">A normal form is a promise about a schema's FDs. 2NF, 3NF and BCNF each forbid a larger share of the FDs whose left side is not a superkey, which are the FDs that store the same fact over and over. Once you can find every candidate key, the whole chapter comes down to one test applied to each FD.</p>
+
+
+    <!-- ===================================================== -->
+    <h2 id="why" data-short="Why: redundancy from FDs">Why normal forms: redundancy caused by FDs</h2>
+    <p>A normal form is a property of a <strong>schema</strong> (its attributes plus its FDs), not of one particular instance. The reason to care is redundancy: the same fact stored many times.</p>
+    <p>Take <code>Student(S_id, Name, DOB, District, State)</code> with key <code>S_id</code> and the FD <strong>District → State</strong>. Say there are 20,000 students and 1,000 of them are from Jaipur. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=20">L8B–C p.20</a></p>
+
+    <table class="rel">
+      <caption>Student (part of the instance)</caption>
+      <tr><th>S_id</th><th>District</th><th>State</th></tr>
+      <tr><td>S1</td><td>Jaipur</td><td>Raj</td></tr>
+      <tr><td>S2</td><td>Jaipur</td><td class="hi">Raj</td></tr>
+      <tr><td>S3</td><td>Jaipur</td><td class="hi">Raj</td></tr>
+      <tr><td>…</td><td>…</td><td class="hi">…</td></tr>
+      <tr><td>S1000</td><td>Jaipur</td><td class="hi">Raj</td></tr>
+    </table>
+
+    <p>The repeated <em>District</em> values are not redundant. That S2 lives in Jaipur is a separate fact from S1 living in Jaipur, and it has to be stored. The repeated <em>State</em> values (shaded) are redundant. Once one row says Jaipur → Raj, every later "Raj" next to "Jaipur" follows from the FD. Two things together cause this <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=22">L8B–C p.22</a>:</p>
+    <ol>
+      <li>District → State is <strong>non-trivial</strong>, so a District value forces a State value, and</li>
+      <li>District is <strong>not a superkey</strong> of Student, so the same District can appear in many rows. Each time the LHS repeats, the RHS is copied along with it.</li>
+    </ol>
+
+    <h3 id="which-fds">Which FDs cause redundancy</h3>
+    <table>
+      <tr><th>FD X → A</th><th>Can it cause redundancy?</th><th>Why</th></tr>
+      <tr><td>trivial (A ∈ X)</td><td class="ok">never</td><td>It holds in every relation whatever the data, so it constrains nothing.</td></tr>
+      <tr><td>non-trivial, X a superkey</td><td class="ok">never</td><td>An X value occurs in at most one tuple, so each X → A fact is stored once.</td></tr>
+      <tr><td>non-trivial, X not a superkey</td><td class="no">may</td><td>X values can repeat, and A repeats along with them.</td></tr>
+    </table>
+    <p>For example, take <code>R(A, B, C)</code> with F = {AB → C, C → B}. A is on no RHS, so it is in every key. A⁺ = A, AB⁺ = ABC and AC⁺ = ACB, so the candidate keys are <strong>AB and AC</strong>. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=24">L8B–C p.24</a></p>
+    <div class="tables">
+      <table class="rel">
+        <caption>AB → C: harmless</caption>
+        <tr><th>A</th><th>B</th><th>C</th></tr>
+        <tr><td>1</td><td>2</td><td>3</td></tr>
+        <tr><td>2</td><td>2</td><td>3</td></tr>
+        <tr><td>4</td><td>4</td><td>4</td></tr>
+        <tr><td>5</td><td>4</td><td>4</td></tr>
+      </table>
+      <table class="rel">
+        <caption>C → B: redundant</caption>
+        <tr><th>A</th><th>B</th><th>C</th></tr>
+        <tr><td>1</td><td>2</td><td>3</td></tr>
+        <tr><td>2</td><td class="hi">2</td><td>3</td></tr>
+        <tr><td>3</td><td class="hi">2</td><td>3</td></tr>
+        <tr><td>4</td><td class="hi">2</td><td>3</td></tr>
+      </table>
+    </div>
+    <p>AB is a superkey, so no AB value ever repeats. The repeated C values on the left come from different AB values, so they are separate facts and not redundancy. C is not a superkey, so C = 3 can repeat, and every time it does, B = 2 has to be stored again. <strong>C → B is the FD that creates redundancy.</strong> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=27">L8B–C p.27</a></p>
+
+    <div class="box yellow">
+      <span class="tag">Rule</span>
+      <p><strong>FDs cause redundancy only through a non-trivial FD whose LHS is not a superkey.</strong> BCNF forbids exactly these FDs, so a BCNF relation is 100% free of redundancy caused by FDs. 2NF and 3NF forbid only some of them, so a 3NF relation can still have it. For example, every attribute of the R(A, B, C) above is prime, so R is in 3NF, yet C → B repeats data. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=33">L8B–C p.33–35</a></p>
+    </div>
+    <p>Keep <code>R(A, B, C)</code>, AB → C, C → B in mind. It is the standard "3NF but not BCNF" relation in this chapter, and in <a class="xref" href="ch04.html#abc-case">Chapter 4</a> it is also the relation that cannot be split into BCNF without losing a dependency.</p>
+
+    <h3 id="anomalies">What redundancy costs: anomalies</h3>
+    <p>Redundant copies are not only wasted space: each copy is a chance for the data to contradict itself. With District → State stored inside Student(S_id, Name, DOB, District, State), correcting Jaipur's state means changing every Jaipur row, and missing one gives Jaipur two states (<strong>update anomaly</strong>); a new district cannot be recorded until some student from it exists, because S_id cannot be NULL (<strong>insertion anomaly</strong>); deleting a district's last student also deletes its state (<strong>deletion anomaly</strong>). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/15%20-%20Lecture%207A-7C%20-%20Decomposition.pdf#page=49">L7A–C p.49</a></p>
+    <p>The fix is <strong>decomposition</strong>: Student(S_id, Name, DOB, District) plus DistrictState(District, State), with District kept in both as the link. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=23">L8B–C p.23</a> Why NULLs don't help, and how to split without losing information or dependencies, is <a class="xref" href="ch04.html#why-decompose">Chapter 4</a>. This chapter is about recognising when a schema needs fixing.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="prime">Prime and non-prime attributes</h2>
+    <p>An attribute is <strong>prime</strong> if it belongs to <em>at least one</em> candidate key, and <strong>non-prime</strong> if it belongs to none. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=13">L6A p.13</a> In every normal-form definition, "key" means <strong>candidate key</strong>. It does not mean a superkey, and it does not mean only the primary key.</p>
+    <p>So every normal-form question starts by finding <strong>all</strong> candidate keys, using closures as in <a class="xref" href="ch02.html#find-ck">Chapter 2</a>. If you miss even one key, an attribute that is really prime looks non-prime and the verdict can flip. For example, A → BCD, BC → AD, D → B has keys A and BC, and <strong>also CD</strong> (CD⁺ = CDB, then BC → AD).</p>
+    <ul>
+      <li><code>R(A, B, C)</code>, A → B, B → C. A is on no RHS, so it is in every key, and A⁺ = ABC. The only CK is <strong>A</strong>. A is prime; B and C are non-prime. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=16">L6A p.16</a></li>
+      <li><code>R(A, B, C)</code>, A → B, B → C, C → A. The FDs form a cycle, and every single attribute's closure is ABC. The CKs are <strong>A, B and C</strong>, so there is no non-prime attribute. As shown under 3NF, this alone puts R in 3NF. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=18">L6A p.18</a></li>
+    </ul>
+
+    <h3 id="who-determines">Who can determine whom</h3>
+    <table>
+      <tr><th>FD shape</th><th>Possible?</th><th>Example</th></tr>
+      <tr><td>non-prime → non-prime</td><td>yes</td><td>R(ABCD), AB → CD, C → D (key AB). This breaks 3NF.</td></tr>
+      <tr><td>prime → non-prime</td><td>yes</td><td>R(ABCD), AB → CD, B → C. This breaks 2NF when the LHS is a proper part of a key.</td></tr>
+      <tr><td>prime → prime</td><td>yes</td><td>R(ABCD), AB → CD, CD → AB, A → C (keys AB, CD, AD).</td></tr>
+      <tr><td>non-prime → prime</td><td class="no"><strong>never</strong> (non-trivially)</td><td>See the proof below.</td></tr>
+    </table>
+    <p><a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=100">L6B p.100–107</a> <strong>Why a non-prime set never determines a prime attribute.</strong> Let B be prime, in candidate key K, and suppose X → B where X contains only non-prime attributes (so B ∉ X). Then (K − B) ∪ X determines K, so it is a superkey and contains some candidate key K′. K′ cannot lie inside K − B, which is a proper subset of the minimal key K. So K′ contains an attribute of X, and that attribute is prime. This is a contradiction.</p>
+    <p>Two consequences come up later:</p>
+    <ul>
+      <li>A set made only of non-prime attributes is never a superkey, since a superkey contains a key and therefore a prime attribute.</li>
+      <li>Any FD with a non-superkey LHS and a prime RHS has at least one prime attribute on its LHS.</li>
+    </ul>
+
+    <!-- ===================================================== -->
+    <h2 id="ground-rules" data-short="Ground rules">Ground rules: non-trivial FDs with one attribute on the right</h2>
+    <p>Recall from <a class="xref" href="ch02.html#trivial">Chapter 2</a>: X → Y is <strong>trivial</strong> if Y ⊆ X and holds in every relation; otherwise it is <strong>non-trivial</strong>. Non-trivial means Y ⊈ X, not X ∩ Y = ∅ (that stronger case is <em>completely</em> non-trivial): AB → BC is non-trivial, and its shared part is a trivial piece you can drop, X → Y ⇔ X → (Y − X). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=26">L6A p.26</a> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=31">L6A p.31–34</a></p>
+    <div class="box yellow">
+      <span class="tag">Rule</span>
+      <p>Every 2NF / 3NF / BCNF test is applied to <strong>non-trivial FDs X → A with a single attribute A ∉ X</strong>. Split each RHS first: X → AB becomes X → A and X → B. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=39">L6A p.39</a></p>
+    </div>
+    <p>The split matters because 3NF asks "is the RHS prime?" one attribute at a time. Suppose X is not a superkey, A is prime and B is non-prime. Then X → AB breaks 3NF through its B part, even though its A part is fine.</p>
+    <p>Some questions draw the FDs as a <strong>dependency diagram</strong> instead of listing them: the attributes in a row, the key underlined, and an arrow from each determinant (a bracket joins the attributes of a composite left side) to each attribute it determines. Read every arrow as one single-attribute FD and test as usual (<a class="xref" href="ch03-q.html#ch03-q21">these</a> <a class="xref" href="ch03-q.html#ch03-q22">two</a> practice questions are diagrams written out this way). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/06%20-%20Lecture%205A%20-%20Functional%20Dependency.pdf#page=104">L5A p.104–112</a></p>
+
+    <!-- ===================================================== -->
+    <h2 id="full-partial">Full and partial dependency</h2>
+    <p>X → A is <strong>full</strong> if no proper subset of X determines A. It is <strong>partial</strong> if some proper subset of X determines A. Think of a child who depends fully on both parents, BC: BC → A, but neither B → A nor C → A. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=42">L6A p.42–46</a></p>
+    <ul>
+      <li>It is enough to drop <strong>one attribute at a time</strong> and check whether (X − {a})⁺ still contains A. If some smaller subset Y works, then every X − {a} with a ∉ Y contains Y and works too.</li>
+      <li>An FD whose LHS is a single attribute is always full, because there is nothing to drop.</li>
+      <li>Classify only FDs that actually hold. Check the closure first.</li>
+    </ul>
+    <p><strong>Worked example.</strong> <code>R(A, B, C, D, E)</code>, F = {CD → E, D → A, A → E}. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=47">L6A p.47–52</a></p>
+    <ul>
+      <li><strong>CD → E is partial.</strong> C⁺ = C, but D⁺ = DAE ∋ E, so D alone already gives E.</li>
+      <li><strong>D → E is full</strong>, since its LHS is a single attribute.</li>
+      <li><strong>BD → C is neither.</strong> (BD)⁺ = BDAE does not contain C, so the FD does not hold and there is nothing to classify.</li>
+      <li><strong>Key.</strong> B, C and D are on no RHS, so they are in every key. BCD⁺ = ABCDE, so <strong>BCD is the only CK</strong>.</li>
+    </ul>
+    <p><strong>Codd's example.</strong> <code>R(A, B, C, D, E, F)</code> with ABC → DE, DE → ABC, DE → F, AB → D, E → C. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=57">L6A p.57–61</a></p>
+    <ul>
+      <li><strong>Dependencies.</strong> DE → C is partial (E → C). E → C is full. ABC → D is partial (AB → D).</li>
+      <li><strong>Keys.</strong> The candidate keys are <strong>DE, ABC and ABE</strong> (AB → D, then DE gives everything). So F is the only non-prime attribute.</li>
+      <li><strong>Codd's point.</strong> The <em>prime</em> attributes C and D depend partially on keys, and neither 2NF nor 3NF minds that. This R is in 3NF but not in BCNF (E → C, AB → D).</li>
+    </ul>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p>"Partial" is a property of <em>any</em> FD, and the LHS does not have to be a key. With keys AB and CD and the FD C → E, the FD BC → E is partial (because C → E), even though BC is not a key. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=65">L6A p.65</a> 2NF cares about only one special case of partial dependency: a <strong>candidate key</strong> partially determining a <strong>non-prime</strong> attribute.</p>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="transitive">Transitive dependency</h2>
+    <p>α → A (A a single attribute) is <strong>transitive</strong> if there is a set β with <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=72">L6A p.72–76</a></p>
+    <pre>α → β,   β ↛ α,   β → A,     A ∉ α,  A ∉ β</pre>
+    <p>It then follows that A ↛ α as well: otherwise β → A → α would give β → α. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=73">L6A p.73</a></p>
+    <ul>
+      <li><code>R(A, B, C)</code>, A → C. <strong>AB → C is transitive</strong>, with β = A: AB → A, A → C, and A ↛ AB (A⁺ = AC). Here β sits inside α, which the definition allows. AB → C is also partial. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=78">L6A p.78–80</a></li>
+      <li>In the same R, <strong>A → C is not transitive</strong>. β would have to lie inside A⁺ = AC without containing C, so β = A, but then β → α.</li>
+      <li><code>R(A, B, C, D)</code>, A → B, B → C, C → D. <strong>A → D is full</strong> (single-attribute LHS) <strong>and transitive</strong> (β = B, since B⁺ = BCD does not contain A). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/11%20-%20Lecture%206A%20-%20Partial%20and%20Transitive%20Dependencies.pdf#page=81">L6A p.81</a></li>
+      <li><code>R(A, B, C)</code>, A → B, A → C. AB → C is partial but <strong>not</strong> transitive. The only β that gives C without containing it is A, and A → AB.</li>
+    </ul>
+    <p>So full/partial and transitive/non-transitive are two independent classifications.</p>
+    <p>One overlap is worth noticing. Under this definition, every partial dependency of an attribute A ∉ K on a key K is also transitive: if Y ⊂ K and Y → A, then K → Y → A with Y ↛ K. That is why 3NF, which bans transitive dependencies of non-prime attributes, automatically bans the partial ones that 2NF bans. Some textbooks require β to be neither a candidate key nor a subset of one. Under that definition a partial dependency is no longer transitive just because it passes through part of the key, so 3NF is stated as "2NF + no transitive dependency". (An FD can still be both: with key AB, A → C and C → D, AB → D is partial and also transitive through C.) The normal form is the same either way.</p>
+
+    <!-- ===================================================== -->
+    <h2 id="1nf">1NF: atomic domains</h2>
+    <p>A domain is <strong>atomic</strong> if its elements are treated as indivisible. A schema is in <strong>1NF</strong> if every attribute's domain is atomic, so no cell holds a set, a list or a nested record. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=8">L6B p.8–11</a></p>
+    <p>Atomicity depends on how the values are used, not on how they look. Roll numbers such as <code>CS0012</code> and <code>EE1127</code> are strings. If the application extracts the first two characters to find the department, that domain is <em>not</em> atomic.</p>
+    <p>In the relational model, atomic values are part of the definition of a relation, so <strong>every relation is in 1NF</strong>. In questions, any R(…) given with FDs is taken to be in 1NF, and the real checking starts at 2NF. 1NF is defined in terms of domains; 2NF, 3NF and BCNF are defined in terms of FDs. A cell that holds a set is the one 1NF violation that questions use (GATE 2020 option D). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=13">L6B p.13</a></p>
+
+    <!-- ===================================================== -->
+    <h2 id="2nf" data-short="2NF">2NF: no part of a key determines a non-prime attribute</h2>
+    <div class="box yellow">
+      <span class="tag">Definition</span>
+      <p>R is in <strong>2NF</strong> if <strong>every non-prime</strong> attribute is <strong>fully</strong> dependent on <strong>every candidate key</strong>. Equivalently, no non-prime attribute is partially dependent on any candidate key. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=19">L6B p.19–24</a></p>
+      <p>A violation looks like either of these, and they say the same thing: <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=57">L6B p.57</a></p>
+      <pre>proper subset of some CK  →  non-prime attribute
+some CK  —partially→  non-prime attribute</pre>
+    </div>
+    <p>For example, <code>R(A, B, C, D)</code> with AB → CD, B → C. The CK is AB, and C and D are non-prime. B is a proper part of the key and determines the non-prime C, so <strong>R is not in 2NF</strong>. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=37">L6B p.37–40</a></p>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p><strong>B → C is not a partial FD.</strong> Its LHS is a single attribute, so it is <em>full</em>. The partial one is <strong>AB → C</strong>, the key determining C when a part of it would already do. So don't scan the FD list for "a partial FD". Look for <em>part of a key → non-prime</em>. GATE IT 2005 has the same pattern: F1 → F3 is full, and it is F1F2 → F3 that is partial. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=58">L6B p.58–60</a> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=18">L6E p.18</a></p>
+    </div>
+
+    <h3 id="2nf-allows">What 2NF still allows</h3>
+    <p>"A 2NF relation has no partial dependency" is false. 2NF objects to <strong>one particular kind</strong> of partial dependency and lets the others through. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=24">L6E p.24</a></p>
+    <ul>
+      <li><strong>Partial dependency of a prime attribute.</strong> <code>R(A, B, C, D)</code>, AB → CD, CD → AB, B → D. The keys are AB, CD and BC (BC⁺ = BCD, then CD → AB), so every attribute is prime. AB → D is partial (B → D), but D is prime, so R is in 2NF. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=69">L6B p.69–73</a></li>
+      <li><strong>Partial dependency on a superkey that is not a candidate key.</strong> <code>R(A, B, C, D)</code>, AB → CD, C → D, with key AB. ABC → D is partial (C → D), but ABC is not a <em>candidate</em> key. A⁺ = A and B⁺ = B, so no part of the key determines anything and R is in 2NF. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=87">L6B p.87–88</a></li>
+      <li><strong>Non-prime → non-prime.</strong> Invoice(inv_no, line_no, prod_no, prod_desc, qty), with inv_no line_no → the rest and prod_no → prod_desc. As AB → CDE, C → D: A⁺ = A and B⁺ = B, so R is in 2NF. C → D is the textbook reason for 3NF. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=33">L6B p.33–36</a></li>
+    </ul>
+    <p>The wording questions come from the same idea. <strong>Only "all non-prime attributes are fully dependent on all candidate keys" is correct.</strong> Changing any one word to "some non-prime", "some candidate key", "all prime attributes" or "all superkeys" makes the statement false. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=74">L6B p.74–89</a></p>
+
+    <h3 id="2nf-test">Testing 2NF</h3>
+    <ol>
+      <li>Find all CKs and split the attributes into prime and non-prime.</li>
+      <li>Check the shortcuts in the box below.</li>
+      <li>For each composite CK K, compute the closure of each proper subset. The subsets of size |K| − 1 are enough. If any closure contains a non-prime attribute, R is <strong>not in 2NF</strong>. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=49">L6B p.49</a></li>
+    </ol>
+    <div class="box green">
+      <span class="tag">Shortcut</span>
+      <p><strong>No non-prime attribute ⇒ 2NF</strong> (in fact 3NF). <strong>Every candidate key is a single attribute ⇒ 2NF</strong>, because a one-attribute key has no non-empty proper subset. These are Codd's two special cases. The second one needs <em>every</em> key to be a single attribute: if one key is composite, a partial dependency on that key is still possible. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=91">L6B p.91–94</a></p>
+    </div>
+    <p>Step 3 uses closures, not the list of FDs, because the violating FD is often only implied. Take <code>R(A, B, C, D)</code> with ABD → C, A → B, AB → C, B → A:</p>
+    <ul>
+      <li>D is on no RHS, and the keys are <strong>AD and BD</strong>.</li>
+      <li>No listed FD has the form "part of a key → C".</li>
+      <li>But A⁺ = ABC contains the non-prime C, so A → C holds, and R is not in 2NF. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=52">L6C p.52</a></li>
+    </ul>
+    <p>Another example: <code>R(A, B, C, D, E)</code> with E → A, C → B, AB → D.</p>
+    <ul>
+      <li>C and E are on no RHS, and CE⁺ = CEBAD, so <strong>CE is the only key</strong>.</li>
+      <li>E⁺ = EA and C⁺ = CB both contain non-prime attributes, so R is not in 2NF.</li>
+      <li>AB → D is not a 2NF problem, because AB is not part of the key. It is a 3NF problem. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=53">L6B p.53–56</a></li>
+    </ul>
+
+    <!-- ===================================================== -->
+    <h2 id="3nf" data-short="3NF">3NF: no non-superkey determines a non-prime attribute</h2>
+    <p>Codd's 3NF is the 2NF sentence with one word changed. 2NF says no non-prime attribute is <em>partially</em> dependent on any candidate key. <strong>3NF</strong> says no non-prime attribute is <em>transitively</em> dependent on any candidate key. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=4">L6C p.4–6</a> For solving questions, use this equivalent per-FD form:</p>
+    <div class="box yellow">
+      <span class="tag">Rule</span>
+      <p>R is in <strong>3NF</strong> if, for every non-trivial X → A (A a single attribute), <strong>X is a superkey OR A is prime</strong>. In other words, no FD of the shape <strong>non-superkey → non-prime</strong> holds. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=21">L6C p.21</a> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=65">L6C p.65</a></p>
+    </div>
+    <p><strong>Why the two forms agree.</strong> Let X be a non-superkey, A a non-prime attribute not in X, and X → A. Any CK determines X, and X ↛ CK (otherwise X would be a superkey). So CK → X → A is a transitive dependency of a non-prime attribute on a key. The argument also runs the other way: in a transitive chain CK → β → A, the condition β ↛ CK says β is not a superkey. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=11">L6C p.11–12</a></p>
+    <div class="box green">
+      <span class="tag">Shortcut</span>
+      <p><strong>Every attribute prime ⇒ 3NF</strong>, without looking at a single FD, because 3NF only restricts FDs with a non-prime RHS. Example: R(ABCD), C → D, CD → A, AB → C, BD → A has keys AB, BC and BD, so it is in 3NF. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=28">L6C p.28</a></p>
+    </div>
+
+    <h3 id="3nf-shapes">Shapes of a 3NF violation</h3>
+    <p>When the RHS is non-prime, the LHS can be any of these <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=23">L6C p.23–24</a>:</p>
+    <ol>
+      <li>one or more non-prime attributes (non-prime → non-prime; C → D in the invoice relation),</li>
+      <li>a proper subset of a CK (this is also the 2NF violation), or</li>
+      <li>a mix of prime and non-prime attributes that is not a superkey.</li>
+    </ol>
+    <p>Treat the list as a memory aid. It is not complete. The LHS can also consist only of prime attributes, taken from <em>two different</em> keys. In <code>R(A, B, C, D, E)</code> with AB → CDE, CD → AB, AC → E:</p>
+    <ul>
+      <li>The keys are AB and CD.</li>
+      <li>AC is not a superkey (AC⁺ = ACE), and E is non-prime, so R is not in 3NF.</li>
+      <li>No proper part of AB or CD determines E, so R <em>is</em> in 2NF.</li>
+    </ul>
+    <p>Always apply "non-superkey → non-prime", not the list.</p>
+    <p><strong>3NF ⇒ 2NF.</strong> A proper subset of a CK is never a superkey, so every 2NF violation is also a 3NF violation. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=42">L6C p.42–46</a> In practice, once you find part of a key determining a non-prime attribute, stop: the highest normal form is 1NF.</p>
+
+    <h3 id="3nf-allows">What 3NF still allows</h3>
+    <p>3NF still allows a <strong>prime</strong> attribute to depend transitively on a key. Take <code>R(A, B, C, D)</code> with AB → CD, CD → AB, A → C. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=32">L6C p.32–34</a></p>
+    <ul>
+      <li>The keys are AB, CD and AD (AD⁺ = ADC, then CD → AB). Every attribute is prime, so R is in 3NF.</li>
+      <li>AB → A → C, with A ↛ AB, is a transitive dependency. 3NF allows it because C is prime.</li>
+      <li>The cost: A → C has a non-superkey LHS, so a value such as A = 2 → C = 4 is repeated in every row where A = 2. That redundancy is exactly what BCNF removes.</li>
+    </ul>
+    <p>The lecture's true/false checks follow from this. In a 3NF relation:</p>
+    <ul>
+      <li>a non-prime attribute can be transitively determined by a candidate key: <strong>false</strong>;</li>
+      <li>a prime attribute can be transitively determined by a candidate key: <strong>true</strong>;</li>
+      <li>a non-prime attribute can be determined by another non-prime attribute: <strong>false</strong>. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=35">L6C p.35–41</a></li>
+    </ul>
+
+    <!-- ===================================================== -->
+    <h2 id="bcnf" data-short="BCNF">BCNF: every determinant is a superkey</h2>
+    <div class="box yellow">
+      <span class="tag">Rule</span>
+      <p>R is in <strong>BCNF</strong> if, for every non-trivial X → A, <strong>X is a superkey</strong>. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=2">L6E p.2–5</a></p>
+      <pre>3NF :  X → A   needs   X superkey  OR  A prime
+BCNF:  X → A   needs   X superkey</pre>
+      <p>BCNF is 3NF with the "or A is prime" escape removed, so <strong>BCNF ⇒ 3NF</strong>.</p>
+    </div>
+
+    <h3 id="3nf-not-bcnf">3NF but not BCNF</h3>
+    <p>A relation that <em>is</em> in 3NF fails BCNF <strong>exactly when some non-trivial X → A has X not a superkey and A prime</strong>. (Such an FD alone does not prove 3NF: R(A, B, C, D) with AB → C, C → B, C → D has C → B of this kind, but C → D breaks 3NF.) 3NF accepts that FD because A is prime, and BCNF rejects it because X is not a superkey. By the "who determines whom" result, such an X always contains a prime attribute. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=6">L6E p.6–8</a> Witnesses you have already met:</p>
+    <table>
+      <tr><th>Relation</th><th>Candidate keys</th><th>The FD that breaks BCNF</th></tr>
+      <tr><td>R(ABC): AB → C, C → B</td><td>AB, AC</td><td>C → B</td></tr>
+      <tr><td>R(ABCD): AB → CD, CD → AB, A → C</td><td>AB, CD, AD</td><td>A → C</td></tr>
+      <tr><td>R(ABCD): A → BCD, BC → AD, D → B</td><td>A, BC, CD</td><td>D → B</td></tr>
+      <tr><td>R(ABCDE): A → B, BC → E, ED → A</td><td>ACD, BCD, CDE</td><td>A → B (also BC → E, ED → A)</td></tr>
+      <tr><td>Codd's R(ABCDEF)</td><td>DE, ABC, ABE</td><td>E → C, AB → D</td></tr>
+    </table>
+    <p>The opposite case: R is <strong>not in 3NF</strong> (so also not in BCNF) exactly when some non-trivial X → A has X not a superkey and A <strong>non-prime</strong>. GATE 2020 asks this contrast directly.</p>
+
+    <h3 id="bcnf-facts">BCNF facts that GATE asks</h3>
+    <ul>
+      <li><strong>Every two-attribute relation is in BCNF.</strong> R(A, B) can have four sets of non-trivial FDs <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=38">L6E p.38–39</a>:
+        <ul>
+          <li>none, so the key is AB;</li>
+          <li>A → B, so A is the key;</li>
+          <li>B → A, so B is the key;</li>
+          <li>both, so both are keys.</li>
+        </ul>
+        In every case each non-trivial FD has a key as its LHS.</li>
+      <li><strong>In BCNF, no attribute, prime or non-prime, depends transitively or partially on a key.</strong> In a chain α → β → A, the step β → A is non-trivial, so BCNF makes β a superkey. Then β → α, which contradicts β ↛ α. A partial dependency needs a proper subset of a key to determine something non-trivially, and such a subset is never a superkey. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=43">L6E p.43–50</a></li>
+      <li><strong>BCNF ≠ no redundancy at all.</strong> Students(sid, cid, movie), the join of two independent many-many tables, has no non-trivial FD, so it is in BCNF. Yet a student with 3 courses and 3 movies needs 9 rows instead of 6. The cause is a multivalued dependency (4NF), which is outside the syllabus. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/18%20-%20Lecture%208B-8C%20-%20Redundancies%20and%20Decomposition.pdf#page=37">L8B–C p.37–60</a></li>
+    </ul>
+
+    <!-- ===================================================== -->
+    <h2 id="hierarchy">The hierarchy at a glance</h2>
+    <figure>
+      <svg viewBox="0 0 720 330" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif">
+        <rect x="8" y="8" width="704" height="314" fill="#FFFBEF" stroke="#141414" stroke-width="2"/>
+        <rect x="38" y="62" width="644" height="250" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+        <rect x="68" y="116" width="584" height="186" fill="#C3F07A" stroke="#141414" stroke-width="2"/>
+        <rect x="98" y="170" width="524" height="122" fill="#FBE04B" stroke="#141414" stroke-width="2"/>
+        <text x="22" y="40" font-size="18" font-weight="800">1NF</text>
+        <text x="80" y="40" font-size="13" font-family="Space Mono, monospace">AB→CD, B→C</text>
+        <text x="400" y="40" font-size="13" font-family="Space Mono, monospace">part of a key → non-prime</text>
+        <text x="52" y="94" font-size="18" font-weight="800">2NF</text>
+        <text x="110" y="94" font-size="13" font-family="Space Mono, monospace">AB→CDE, C→D</text>
+        <text x="400" y="94" font-size="13" font-family="Space Mono, monospace">non-prime → non-prime</text>
+        <text x="82" y="148" font-size="18" font-weight="800">3NF</text>
+        <text x="140" y="148" font-size="13" font-family="Space Mono, monospace">AB→C, C→B</text>
+        <text x="400" y="148" font-size="13" font-family="Space Mono, monospace">non-superkey → prime only</text>
+        <text x="112" y="202" font-size="18" font-weight="800">BCNF</text>
+        <text x="180" y="202" font-size="13" font-family="Space Mono, monospace">every LHS is a superkey</text>
+        <text x="112" y="236" font-size="13" font-family="Space Mono, monospace">BD→C, AB→D, AC→B, BD→A  (keys AB, AC, BD)</text>
+        <text x="112" y="262" font-size="13" font-family="Space Mono, monospace">any 2-attribute relation · any relation with</text>
+        <text x="112" y="280" font-size="13" font-family="Space Mono, monospace">no non-trivial FD</text>
+      </svg>
+      <figcaption>BCNF ⊂ 3NF ⊂ 2NF ⊂ 1NF. Each band shows a relation that sits in that band and not in the next one inside, together with the FD that keeps it out.</figcaption>
+    </figure>
+    <table>
+      <tr><th>Dependency of attribute A on a candidate key</th><th>2NF</th><th>3NF</th><th>BCNF</th></tr>
+      <tr><td>CK partially → non-prime</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td></tr>
+      <tr><td>CK transitively → non-prime (not through part of the key)</td><td class="ok">allowed</td><td class="no">✗</td><td class="no">✗</td></tr>
+      <tr><td>CK partially → prime</td><td class="ok">allowed</td><td class="ok">allowed</td><td class="no">✗</td></tr>
+      <tr><td>CK transitively → prime</td><td class="ok">allowed</td><td class="ok">allowed</td><td class="no">✗</td></tr>
+      <tr><td><strong>Per-FD test for X → A</strong></td><td>X is not a proper subset of a CK, or A is prime</td><td>X superkey or A prime</td><td>X superkey</td></tr>
+    </table>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p>"R is in 3NF if every non-prime attribute is <em>fully</em> functionally dependent on every key" is <strong>false</strong>. That sentence defines <strong>2NF</strong>. R(ABCD) with AB → CD, C → D satisfies it, yet C → D breaks 3NF. The two definitions differ by one word: <em>fully dependent</em> (2NF) versus <em>non-transitively dependent</em> (3NF). <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=51">L6E p.51–53</a></p>
+    </div>
+
+    <!-- ===================================================== -->
+    <h2 id="procedure" data-short="Fast procedure">Fast procedure: the highest normal form</h2>
+    <ol>
+      <li><strong>Normalise the FDs.</strong> Split each RHS into single attributes and drop the trivial parts.</li>
+      <li><strong>Find all candidate keys</strong> and mark the prime attributes. Attributes on no RHS are in every key. <a class="xref" href="ch02.html#find-ck">Chapter 2</a></li>
+      <li><strong>BCNF?</strong> Is the LHS of every FD a superkey? If yes, the answer is BCNF. For BCNF and 3NF it is enough to test the FDs you were given on R itself. (For one piece of a decomposition, the given FDs are not enough: test the FDs that hold on that piece, found by closures. See <a class="xref" href="ch04.html#projected-fds">Chapter 4</a>.)</li>
+      <li><strong>3NF?</strong> Among the FDs that failed step 3, is every RHS prime? If yes, the answer is 3NF.</li>
+      <li><strong>2NF?</strong> For every composite key, take the closure of each proper subset. If any closure contains a non-prime attribute, the answer is <strong>1NF</strong>. Otherwise it is <strong>2NF</strong>. This step must use closures, because the violating FD may be only implied.</li>
+    </ol>
+    <div class="box green">
+      <span class="tag">Shortcut</span>
+      <p>If every attribute is prime, the answer is at least 3NF, so only step 3 is left. If every key is a single attribute, the answer is at least 2NF, so skip step 5.</p>
+    </div>
+    <p><strong>Worked example.</strong> R(sno, sname, age, cno, cname, group), renamed R(A, B, C, D, E, F), with A → BC, C → F, D → E. <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/14%20-%20Lecture%206E%20-%20BCNF.pdf#page=10">L6E p.10–13</a></p>
+    <ol>
+      <li><strong>Keys.</strong> A and D are on no RHS, and AD⁺ = ADBCFE, so <strong>AD is the only key</strong>. B, C, E and F are non-prime.</li>
+      <li><strong>BCNF:</strong> C → F has the non-superkey LHS C. ✗</li>
+      <li><strong>3NF:</strong> F is non-prime. ✗</li>
+      <li><strong>2NF:</strong> A⁺ = ABCF contains the non-prime B, C and F, and D⁺ = DE contains E. ✗</li>
+      <li><strong>Highest normal form: 1NF.</strong></li>
+    </ol>
+    <p>The lectures run five FD sets on R(A, B, C, D) through 2NF, 3NF and BCNF. Together they show every outcome: <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=28">L6B p.28–32</a> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/12%20-%20Lecture%206B%20-%201NF%20and%202NF.pdf#page=64">L6B p.64–68</a> <a class="src" href="../../GO%20Classes/01%20-%20Relational%20Model%20and%20Normalization/13%20-%20Lecture%206C-6D%20-%203NF.pdf#page=25">L6C p.25–31</a></p>
+    <table>
+      <tr><th>FDs</th><th>Candidate keys</th><th>Highest NF</th><th>Deciding fact</th></tr>
+      <tr><td>A → C, B → A, A → D, AD → C</td><td>B</td><td class="hi">2NF</td><td>single-attribute key; A → C is non-prime → non-prime</td></tr>
+      <tr><td>C → D, CD → A, AB → C, BD → A</td><td>AB, BC, BD</td><td class="hi">3NF</td><td>all attributes prime; C → D has a non-superkey LHS</td></tr>
+      <tr><td>A → D, C → A, D → B, AC → B</td><td>C</td><td class="hi">2NF</td><td>single-attribute key; A → D, D → B</td></tr>
+      <tr><td>BD → C, AB → D, AC → B, BD → A</td><td>AB, AC, BD</td><td class="ok">BCNF</td><td>every LHS is a key</td></tr>
+      <tr><td>C → B, BC → A, A → C, BD → A</td><td>AD, BD, CD</td><td class="hi">3NF</td><td>all attributes prime; C → B has a non-superkey LHS</td></tr>
+    </table>
+
+    <!-- ===================================================== -->
+    <h2 id="fixing" data-short="Fixing a bad schema">Fixing a schema that fails (next chapter)</h2>
+    <p>A normal form only says whether a schema is bad. The fix is to <strong>decompose</strong> (<a class="xref" href="ch04.html#nf-decomp">Chapter 4</a>): split R so that each FD that broke the form ends up in a relation where its LHS is a key, as DistrictState(District, State) did above. Any decomposition has to be <a class="xref" href="ch04.html#lossless">lossless</a> (joining the pieces gives back exactly R) and, ideally, <a class="xref" href="ch04.html#dep-pres">dependency preserving</a>. There are two guarantees to remember:</p>
+    <ul>
+      <li><strong>3NF</strong>, by <a class="xref" href="ch04.html#threenf-synthesis">synthesis</a> from a minimal cover, can always be reached losslessly while preserving every dependency.</li>
+      <li><strong>BCNF</strong> can always be <a class="xref" href="ch04.html#bcnf-decomp">reached losslessly</a> but not always with every dependency preserved. AB → C, C → B is the <a class="xref" href="ch04.html#abc-case">standard example</a>.</li>
+    </ul>
+    <p>That trade-off is the reason 3NF is still used even though BCNF removes more redundancy.</p>
+
+    <div class="pager">
+      <a href="ch02.html"><small>← Previous</small>Functional dependencies</a>
+      <a href="ch03-q.html"><small>Practice →</small>Questions for this chapter</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="../assets/site.js?v=4"></script>
+</body>
+</html>
