@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resampling methods · Practice · Machine Learning</title>
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/style.css?v=1">
+<script src="../assets/chapters.js?v=1"></script>
+<script defer src="../assets/katex/katex.min.js"></script>
+<script defer src="../assets/katex/contrib/auto-render.min.js"></script>
+</head>
+<body data-ch="ch07" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>Machine Learning</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <a href="ch07.html">07 · Resampling methods</a> / <span>Practice</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch07.html">← Chapter</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 07 · Practice</span>
+    <h1>Resampling: <span class="hl">practice.</span></h1>
+    <p class="lede">Core covers every idea of the chapter: why validation and never test, LOOCV and \(k\)-fold, counting fits and rows, the final model, bias and variance of the estimate, nested CV, and LOOCV run by hand on SVMs and decision trees. Extra adds more decision-tree and SVM questions: stumps, error-rate splits, an XOR pattern, and what to do when a model overfits the validation data. Unless a question says otherwise, folds are equal in size, and "error" of a classifier counts misclassified points.</p>
+
+    <!-- ======================= CORE ======================= -->
+    <h2 id="core">Core</h2>
+
+    <div class="q" id="ch07-q01" data-title="Does a higher polynomial degree mean a better model?">
+      <div class="meta"><span class="t">Work</span><span>Model complexity</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/01%20-%20Class%201.pdf#page=5">Resampling · Class 1 p.5</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=1">Summary · Resampling p.1</a></div>
+      <p>We learn \(y = w^Tf(x) + b\), where \(f(\cdot)\) is a polynomial basis function, by least squares on the 20 noisy sine-curve points of the chapter, and fit degrees \(1, 2, 3, \dots, 19\). (a) How does the training error change as the degree grows? (b) Does a higher degree mean a better model? (c) How should the degree be chosen?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) it never increases; (b) no, not necessarily; (c) at the minimum of the validation error</p>
+        <div class="work">
+          <div class="step"><div>(a) Training error is non-increasing in the degree</div><span class="why">the degree-\(d\) fit is still available at degree \(d+1\) with coefficient 0 on \(x^{d+1}\), and least squares picks the best available fit</span></div>
+          <div class="step"><div>(b) No: on this noisy sine data, degree 1 underfits, degree 3 fits well, degree 19 chases the noise and overfits</div><span class="why">low training error ≠ low error on new data</span></div>
+          <div class="step"><div>(c) Compute the error on data not used in training (validation error) for each degree; choose its minimum</div><span class="why">it typically falls then rises: U shape</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch07.html#degree">higher degree?</a>, <a class="xref" href="ch07.html#choose-rule">choose by validation error</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q02" data-title="Which data decide the amount of regularization?">
+      <div class="meta"><span class="t">MCQ</span><span>Hyperparameter tuning</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/03%20-%20Practice.pdf#page=13">Resampling · Practice p.13</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=23">Summary · Resampling p.23</a></div>
+      <p>To prevent overfitting of our linear model, we apply regularization. Which of the following datasets should we evaluate using our model in order to decide the right amount of regularization?</p>
+      <ol class="opts"><li>Train</li><li>Validation</li><li>Test</li><li>All of the above</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (B) Validation</p>
+        <p>The amount of regularization is \(\lambda\), a hyperparameter, and hyperparameters are chosen by the error on data the model was not trained on.</p>
+        <ul>
+          <li>(A) ✗ With a penalty like ridge, the training error never falls as \(\lambda\) grows (at best it stays level), so it always points to the least regularization (the most flexible model).</li>
+          <li>(B) ✓ Validation error (or CV error) is exactly what tuning uses.</li>
+          <li>(C) ✗ Never choose anything based on the test data; it is only for the final report.</li>
+          <li>(D) ✗ Includes train and test.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch07.html#golden-rule">golden rule</a>, <a class="xref" href="ch07.html#lambda">choosing λ</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q03" data-title="Why a separate test set?">
+      <div class="meta"><span class="t">MCQ</span><span>Test vs validation</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/04%20-%20Practice%202.pdf#page=12">Resampling · Practice 2 p.12</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=24">Summary · Resampling p.24</a></div>
+      <p>Why is it important to use a separate test set to evaluate the final performance of a model, rather than using the validation set used during model selection? (The validation and test sets are random samples of the same data.)</p>
+      <ol class="opts" type="a"><li>The model may have overfit to the validation set.</li><li>The test set is a better representation of new, unseen data.</li><li>Both (a) and (b).</li><li>None of the above.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (c)</p>
+        <ul>
+          <li>(a) ✓ The validation set was used to pick the model, so its error is optimistic: the choice can fit the quirks of that particular validation data.</li>
+          <li>(b) ✓ The test set played no part in any choice, and it is a random sample of the same data, so it stands in for new data.</li>
+          <li>(c) ✓ Both statements hold, so this is the single answer.</li>
+          <li>(d) ✗</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch07.html#golden-rule">golden rule</a>, <a class="xref" href="ch07.html#final-model">final model</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q04" data-title="Choosing the degree by LOOCV: how many fits, what final model">
+      <div class="meta"><span class="t">Work</span><span>LOOCV procedure</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/01%20-%20Class%201.pdf#page=20">Resampling · Class 1 p.20</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=5">Summary · Resampling p.5</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=76">Combat · Trees &amp; Eval p.76</a></div>
+      <p>After setting the test set aside, \(n = 100\) points remain. We want to choose the degree of a polynomial regression (with intercept) from the candidates \(1, 2, 3, 4, 5\) by LOOCV, using squared error. (a) How many models are trained for one candidate degree, and on how many points each? (b) How is the LOOCV error of one degree computed? (c) How many trainings to evaluate all five candidates? (d) Degree 3 has the lowest LOOCV error. What is done next, and how many coefficients does the final model have?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 100 models, 99 points each; (b) \(\frac{1}{100}\sum_i SE_i\); (c) 500; (d) refit once on all 100 points, 4 coefficients, then test</p>
+        <div class="work">
+          <div class="step"><div>(a) Leave out each point once: 100 trainings on 99 points</div><span class="why">\(k = n\)</span></div>
+          <div class="step"><div>(b) \(CV_{(100)} = \frac{1}{100}\sum_{i=1}^{100}(y_i - \hat y_i)^2\)</div><span class="why">\(\hat y_i\) from the model trained without point \(i\)</span></div>
+          <div class="step"><div>(c) \(5 \times 100 = 500\)</div><span class="why">the whole LOOCV run for every candidate</span></div>
+          <div class="step"><div>(d) Train degree 3 on all 100 points → \(w_0^*, w_1^*, w_2^*, w_3^*\); report error on the test set</div><span class="why">degree 3 + intercept = 4 coefficients</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch07.html#loocv-steps">LOOCV steps</a>, <a class="xref" href="ch07.html#loocv-formula">\(CV_{(n)}\)</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q05" data-title="LOOCV is equivalent to which k-fold?">
+      <div class="meta"><span class="t">MCQ</span><span>LOOCV = k-fold</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/03%20-%20Practice.pdf#page=14">Resampling · Practice p.14</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=18">Summary · Resampling p.18</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=86">Combat · Trees &amp; Eval p.86</a></div>
+      <p>Suppose we have \(m\) data points in our training set and \(n\) data points in our test set. In leave-one-out cross-validation, we use only one data point for validation while the rest are used for training. Which of the following is leave-one-out cross-validation equivalent to?</p>
+      <ol class="opts"><li>\(m\)-fold cross-validation</li><li>\(n\)-fold cross-validation</li><li>\((m+n)\)-fold cross-validation</li><li>1-fold cross-validation</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (A)</p>
+        <ul>
+          <li>(A) ✓ Cross-validation runs on the training set only; leave-one-out has as many folds as training points: \(k = m\).</li>
+          <li>(B) ✗ \(n\) counts the test set, which never enters cross-validation.</li>
+          <li>(C) ✗ Would put test points into the folds.</li>
+          <li>(D) ✗ One fold leaves nothing to train on.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch07.html#k-equals-n">LOOCV is k = n</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q06" data-title="10-fold CV on 100 examples: N1, N2, N3">
+      <div class="meta"><span class="t">MCQ</span><span>Fold sizes</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/03%20-%20Practice.pdf#page=11">Resampling · Practice p.11</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=19">Summary · Resampling p.19</a></div>
+      <p>We want to compute the 10-fold cross-validation error on 100 training examples. We need to compute an error \(N_1\) times, and the cross-validation error is the average of these errors. To compute each error, we build a model with data of size \(N_2\) and test the model on data of size \(N_3\). What are \(N_1, N_2, N_3\)?</p>
+      <ol class="opts" type="a"><li>\(N_1 = 10, N_2 = 90, N_3 = 10\)</li><li>\(N_1 = 1, N_2 = 90, N_3 = 10\)</li><li>\(N_1 = 10, N_2 = 100, N_3 = 10\)</li><li>\(N_1 = 10, N_2 = 100, N_3 = 100\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a)</p>
+        <div class="work">
+          <div class="step"><div>10 folds of \(100/10 = 10\) examples</div><span class="why">equal folds</span></div>
+          <div class="step"><div>\(N_1 = 10\)</div><span class="why">one error per fold</span></div>
+          <div class="step"><div>\(N_2 = 90,\ N_3 = 10\)</div><span class="why">train on the other 9 folds, test on the held-out fold</span></div>
+        </div>
+        <ul>
+          <li>(b) ✗ only one split. (c) ✗ \(N_2 = 100\) would train on the held-out fold too. (d) ✗ both sizes wrong.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch07.html#kfold-formula">k-fold</a>, <a class="xref" href="ch07.html#count-rule">counting</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q07" data-title="Ridge closed form in 3-fold CV: how often, how many rows">
+      <div class="meta"><span class="t">MCQ</span><span>Counting fits</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/04%20-%20Practice%202.pdf#page=7">Resampling · Practice 2 p.7</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=21">Summary · Resampling p.21</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=81">Combat · Trees &amp; Eval p.81</a></div>
+      <p>We want to select the best of three values of \(\lambda\) using 3-fold cross-validation. The ridge regression parameters are computed with the closed form \(\beta = (X^TX + n\lambda I)^{-1}X^Ty\) every time the model is fitted. The training data have 90 rows; a separate test set has 30 rows.</p>
+      <p>1. During the selection of the best \(\lambda\), how many times in total is \((X^TX + n\lambda I)^{-1}X^Ty\) evaluated?</p>
+      <ol class="opts" type="a"><li>1</li><li>2</li><li>3</li><li>6</li><li>9</li><li>30</li><li>60</li><li>90</li><li>270</li></ol>
+      <p>2. How many rows does \(X\) have each time this expression is evaluated?</p>
+      <ol class="opts" type="a"><li>1</li><li>2</li><li>3</li><li>6</li><li>9</li><li>30</li><li>60</li><li>90</li><li>120</li><li>It will vary each time</li><li>Not enough information</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 1 → 9 (e); 2 → 60 (g)</p>
+        <div class="work">
+          <div class="step"><div>3 folds of \(90/3 = 30\) rows</div><span class="why">the 30 test rows never enter</span></div>
+          <div class="step"><div>For one \(\lambda\): 3 trainings, each computes \(\beta\) once</div><span class="why">leave out one fold at a time</span></div>
+          <div class="step"><div>Part 1: \(3 \times 3 = 9\)</div><span class="why">3 candidates × 3 folds</span></div>
+          <div class="step"><div>Part 2: \(30 + 30 = 60\)</div><span class="why">\(\beta\) is fitted on the two training folds</span></div>
+        </div>
+        <ul>
+          <li>Part 1: 1, 2, 3, 6 ✗ miss candidates or folds; 30, 60, 90 ✗ are row counts, not runs; 270 ✗ multiplies rows by runs.</li>
+          <li>Part 2: 30 ✗ is the validation fold; 90 ✗ all training rows (only in the final refit); 120 ✗ includes the test set; "vary" ✗ folds are equal; "not enough information" ✗ 90 is given.</li>
+        </ul>
+        <p>The factor in front of \(\lambda I\) doesn't change either count.</p>
+        <p>Uses: <a class="xref" href="ch07.html#ex-ridge-count">ridge counting</a>, <a class="xref" href="ch07.html#count-rule">counting</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q08" data-title="Validation sum of squares in 3-fold CV: how often, how many rows">
+      <div class="meta"><span class="t">MCQ</span><span>Counting evaluations</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/04%20-%20Practice%202.pdf#page=8">Resampling · Practice 2 p.8</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=22">Summary · Resampling p.22</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=83">Combat · Trees &amp; Eval p.83</a></div>
+      <p>Same setting: 3-fold cross-validation to select the best of three values of \(\lambda\), 90 training rows (30 test rows kept aside). To score a fitted \(\beta\) on its validation fold we compute the sum of squared errors \(\|y - X\beta\|_2^2 = \sum_i (y_i - x_i^T\beta)^2\).</p>
+      <p>1. During the selection of the best \(\lambda\), how many times is this expression evaluated?</p>
+      <ol class="opts" type="a"><li>1</li><li>2</li><li>3</li><li>6</li><li>9</li><li>30</li><li>60</li><li>90</li></ol>
+      <p>2. How many rows does \(X\) have each time it is evaluated?</p>
+      <ol class="opts" type="a"><li>1</li><li>2</li><li>3</li><li>6</li><li>9</li><li>30</li><li>60</li><li>90</li><li>120</li><li>It will vary each time</li><li>Not enough information</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 1 → 9 (e); 2 → 30 (f)</p>
+        <div class="work">
+          <div class="step"><div>One evaluation per fitted model: \(3 \times 3 = 9\)</div><span class="why">each of the 9 fits is scored once on its left-out fold</span></div>
+          <div class="step"><div>Rows: one fold, \(90/3 = 30\)</div><span class="why">now we evaluate on the validation fold, not the training folds</span></div>
+          <div class="step"><div>MSE of that fold \(= \frac{1}{30}\|y - X\beta\|_2^2\)</div><span class="why">the expression itself is the sum of squared errors</span></div>
+        </div>
+        <ul>
+          <li>Part 2: 60 ✗ is the training size (previous question); 90 ✗ all training rows; 120 ✗ includes the test set.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch07.html#ex-ridge-count">ridge counting</a>, <a class="xref" href="ch07.html#fold-sums">sums vs means</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q09" data-title="LOO vs 10-fold: how many times more models?">
+      <div class="meta"><span class="t">NAT</span><span>Cost of LOOCV</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/04%20-%20Practice%202.pdf#page=11">Resampling · Practice 2 p.11</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=24">Summary · Resampling p.24</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=82">Combat · Trees &amp; Eval p.82</a></div>
+      <p>We perform leave-one-out (LOO) validation and, separately, 10-fold cross-validation on a dataset of 100,000 points to choose between 4 different values of a single hyperparameter. How many times greater is the number of models trained for LOO than for 10-fold cross-validation (counting only the models trained while choosing the value)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 10,000</p>
+        <div class="work">
+          <div class="step"><div>LOO: \(4 \times 100{,}000 = 400{,}000\)</div><span class="why">one model per data point, per value</span></div>
+          <div class="step"><div>10-fold: \(4 \times 10 = 40\)</div><span class="why">one model per fold, per value</span></div>
+          <div class="step"><div>\(400{,}000 / 40 = 10{,}000\)</div><span class="why">= \(n/k\)</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch07.html#ex-loo-ratio">LOO vs 10-fold</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q10" data-title="Two hyperparameters, k folds, intercept: count the parameters">
+      <div class="meta"><span class="t">Work</span><span>Counting parameters</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/03%20-%20Practice.pdf#page=12">Resampling · Practice p.12</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=19">Summary · Resampling p.19</a></div>
+      <p>A design matrix \(X\) has \(n\) observations, \(d\) features and an additional intercept term. We tune a regularized linear regression with two hyperparameters \(\lambda_1\) and \(\lambda_2\): \(i\) choices for \(\lambda_1\) and \(j\) for \(\lambda_2\), so \(i\cdot j\) combinations. We set aside 20% of the data as a test set and run \(k\)-fold cross-validation (equal folds) on the rest, computing the CV error of each of the \(i \cdot j\) combinations. Answer in terms of \(i, j, n, d, k\).</p>
+      <p>(a) For a single combination of hyperparameter values, how many model parameters do we fit? (b) How many observations are in the validation set of each fold? (c) How many model parameters do we calculate in total?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) \(k(d+1)\); (b) \(0.8n/k\); (c) \(k(d+1)\,ij\)</p>
+        <div class="work">
+          <div class="step"><div>Each model has \(d + 1\) parameters</div><span class="why">\(d\) weights + the intercept</span></div>
+          <div class="step"><div>(a) \(k(d+1)\)</div><span class="why">\(\lambda_1, \lambda_2\) fixed; one model per fold, \(k\) folds</span></div>
+          <div class="step"><div>(b) \(0.8n\) left for CV → \(\frac{0.8n}{k}\) per validation fold</div><span class="why">20% is the test set; the training part of each fold is \(\frac{0.8(k-1)n}{k}\)</span></div>
+          <div class="step"><div>(c) \(k(d+1) \times ij\)</div><span class="why">every one of the \(ij\) combinations repeats (a); the intercept is refitted in every fold too</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch07.html#count-rule">counting</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q11" data-title="After 10-fold CV: final model and error estimate">
+      <div class="meta"><span class="t">MCQ</span><span>Final model</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/04%20-%20Practice%202.pdf#page=9">Resampling · Practice 2 p.9</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=23">Summary · Resampling p.23</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=84">Combat · Trees &amp; Eval p.84</a></div>
+      <p>You have selected the optimal value of a hyperparameter \(\theta\) for a learning algorithm using 10-fold cross-validation on a given training dataset. Which of the following is the best practice to choose the final model and to obtain an estimate of its generalization error?</p>
+      <ol class="opts" type="a">
+        <li>Choose any one of the 10 models trained during cross-validation and report its error on the corresponding validation fold.</li>
+        <li>Choose any one of the 10 models and use the average cross-validation error across all folds as its error estimate.</li>
+        <li>Average the parameters of all 10 models to form a combined model, and use the average cross-validation error as the estimate.</li>
+        <li>Average the parameters of all 10 models to form a combined model, and report its error on the full training dataset.</li>
+        <li>Train a new model on the full training dataset using the selected \(\theta\), and use the average cross-validation error as the estimate of the generalization error.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (e)</p>
+        <p>We split only to choose \(\theta\). Once it is fixed we want the best parameters, so we use as much data as possible: all the training data (never the test set).</p>
+        <ul>
+          <li>(a) ✗ That model saw only 90% of the data, and one fold's error is a noisy estimate.</li>
+          <li>(b) ✗ Still a model trained on 90% of the data.</li>
+          <li>(c) ✗ Averaging parameters is not the procedure; that combined model was never evaluated.</li>
+          <li>(d) ✗ Same, and error on data it was trained on is optimistic.</li>
+          <li>(e) ✓ Refit on everything, and quote the average CV error: every training point was validated once, so it is the standard estimate. (It was minimised over the candidates, so it is optimistic, the more so the more candidates were tried: the untouched test set still gives the final word.)</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch07.html#final-refit">final refit</a>, <a class="xref" href="ch07.html#params-vs-hyper">parameters vs hyperparameters</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q12" data-title="Nested CV: 10 outer, 5 inner, 5 λ's">
+      <div class="meta"><span class="t">NAT</span><span>Nested CV</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=85">Combat · Trees &amp; Eval p.85</a></div>
+      <p>You are tuning a ridge regression model using nested cross-validation with 5 candidate values of \(\lambda\). A 10-fold cross-validation is used in the outer loop to estimate the generalization error. For each outer training fold, a 5-fold cross-validation is performed in the inner loop to select the best \(\lambda\) from the 5 candidates. After selecting the best \(\lambda\) in each outer fold, one model is trained on the entire outer training set and evaluated on the corresponding outer validation fold. Finally, after completing all cross-validation steps, a single final model is trained on the entire dataset using the selected hyperparameter. How many model trainings are performed in total?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 261</p>
+        <div class="work">
+          <div class="step"><div>Inner CV in one outer fold: \(5 \times 5 = 25\)</div><span class="why">5 candidates × 5 inner folds</span></div>
+          <div class="step"><div>Over 10 outer folds: \(250\)</div><span class="why"></span></div>
+          <div class="step"><div>\(+10\)</div><span class="why">one model per outer fold with its best \(\lambda\) (not one per \(\lambda\))</span></div>
+          <div class="step"><div>\(+1\)</div><span class="why">the final model</span></div>
+          <div class="step"><div>\(250 + 10 + 1 = 261\)</div><span class="why"></span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch07.html#nested">nested CV</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q13" data-title="True statements about cross-validation">
+      <div class="meta"><span class="t">MSQ</span><span>CV concepts</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/04%20-%20Practice%202.pdf#page=13">Resampling · Practice 2 p.13</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=24">Summary · Resampling p.24</a></div>
+      <p>Mark all the statements that are true about cross-validation.</p>
+      <ol class="opts" type="1">
+        <li>Increasing \(k\) in \(k\)-fold cross-validation decreases the bias of the cross-validation estimate of the error.</li>
+        <li>We use cross-validation because it is less computationally intensive than regular validation.</li>
+        <li>We use cross-validation over regular validation because cross-validation allows us to use the entire training dataset to validate the model.</li>
+        <li>Cross-validation cannot be used in production, as the model is cheating by looking at validation samples.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 1 and 3</p>
+        <ul>
+          <li>1 ✓ Larger \(k\) → each model trains on \(\frac{k-1}{k}n\) points, closer to all \(n\) → less pessimistic bias. This is the standard result, assuming (as always here) that more training data gives a model at least as good on average. (The usual price: a higher variance of the estimate.)</li>
+          <li>2 ✗ CV trains \(k\) models per candidate; a single validation split trains one. CV is <em>more</em> expensive.</li>
+          <li>3 ✓ Every training point is in a validation fold exactly once; a single validation split uses only part of the data to validate.</li>
+          <li>4 ✗ Each fold's model is scored only on the fold it did not see: no cheating.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch07.html#k-bias-variance">bias and variance as k grows</a>, <a class="xref" href="ch07.html#val-issues">validation-set weaknesses</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q14" data-title="Bernoulli noise, always-0 predictor: LOOCV MSE">
+      <div class="meta"><span class="t">Work</span><span>LOOCV error</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/03%20-%20Practice.pdf#page=10">Resampling · Practice p.10</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=16">Summary · Resampling p.16</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=92">Combat · Trees &amp; Eval p.92</a></div>
+      <p>We have 100 data points \(\{(x^{(k)}, y^{(k)})\}_{k=1}^{100}\) with \(x^{(k)} = \frac{k}{100}\) and \(y^{(k)} \sim \text{Bernoulli}(p)\) (1 with probability \(p\), 0 with probability \(1 - p\)), all \(y^{(k)}\) independent: pure noise. The algorithm always predicts 0. (a) For a given sample, what is the mean squared LOOCV error? (b) What is its expected value?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) (number of \(y^{(k)} = 1\))/100; (b) \(p\)</p>
+        <div class="work">
+          <div class="step"><div>Leaving out point \(k\) changes nothing: the prediction is 0</div><span class="why">the algorithm ignores its training data</span></div>
+          <div class="step"><div>\(\text{Error}_k = (y^{(k)} - 0)^2 = y^{(k)}\)</div><span class="why">\(y \in \{0, 1\}\): squared error = misclassification</span></div>
+          <div class="step"><div>(a) \(\text{LOOCV} = \frac{\text{Error}_1 + \cdots + \text{Error}_{100}}{100} = \frac{\#\{k: y^{(k)} = 1\}}{100}\)</div><span class="why">mean squared error = misclassification rate here</span></div>
+          <div class="step"><div>\(E[\text{Error}_k] = p\cdot(1-0)^2 + (1-p)\cdot(0-0)^2 = p\)</div><span class="why">one point</span></div>
+          <div class="step"><div>(b) \(E[\text{LOOCV}] = \frac{1}{100}\times 100p = p\)</div><span class="why">linearity of expectation</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch07.html#loocv-formula">\(CV_{(n)}\)</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q15" data-title="Linear SVM on a line: training and LOOCV error">
+      <div class="meta"><span class="t">NAT</span><span>LOOCV · SVM</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/03%20-%20Practice.pdf#page=2">Resampling · Practice p.2</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=7">Summary · Resampling p.7</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=87">Combat · Trees &amp; Eval p.87</a></div>
+      <p>We learn a (hard-margin) linear SVM \(f(x) = \operatorname{sign}(wx + b)\) from this dataset:</p>
+      <table class="rel"><tr><th>\(X\)</th><td>1</td><td>2</td><td>3.5</td><td>4</td><td>5</td></tr><tr><th>\(Y\)</th><td>−1</td><td>−1</td><td>−1</td><td>1</td><td>1</td></tr></table>
+      <p>(a) What is the training set error, as a percentage of training points misclassified? (b) What is the leave-one-out cross-validation error, as a percentage of left-out points misclassified?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 0%; (b) 40%</p>
+        <div class="work">
+          <div class="step"><div>Boundary \(\frac{3.5 + 4}{2} = 3.75\); all 5 correct → 0%</div><span class="why">separable; support vectors 3.5 and 4</span></div>
+          <div class="step"><div>Leave out 1, 2 or 5: boundary unchanged → correct</div><span class="why">not support vectors</span></div>
+          <div class="step"><div>Leave out 3.5: boundary \(\frac{2+4}{2} = 3\) → 3.5 predicted \(+1\) ✗</div><span class="why"></span></div>
+          <div class="step"><div>Leave out 4: boundary \(\frac{3.5+5}{2} = 4.25\) → 4 predicted \(-1\) ✗</div><span class="why"></span></div>
+          <div class="step"><div>\(\frac{2}{5} = 0.4 = 40\%\)</div><span class="why">errors 0, 0, 1, 1, 0</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch07.html#ex-svm1d">SVM on a line</a>, <a class="xref" href="ch07.html#sv-bound">SV bound</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q16" data-title="Max-margin picture with several points on each margin">
+      <div class="meta"><span class="t">NAT</span><span>LOOCV · SVM</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/03%20-%20Practice.pdf#page=3">Resampling · Practice p.3</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=8">Summary · Resampling p.8</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=88">Combat · Trees &amp; Eval p.88</a></div>
+      <p>The figure shows a linearly separable dataset and its maximum-margin separator (solid) with the two margin lines (dashed). Crosses: one class; dots: the other. Three crosses lie on the upper margin, at \((1,3), (3,5), (5,7)\); three dots on the lower margin, at \((3,1), (5,3), (7,5)\); every other point is strictly beyond its margin. What is the leave-one-out cross-validation error of maximum-margin separation on this data? (We are asking for a number.)</p>
+      <figure>
+<svg style="max-width:300px" viewBox="0 0 300 290" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, ui-sans-serif, sans-serif" role="img" aria-label="Two separable classes; three crosses lie on the upper margin line and three dots on the lower margin line"><title>Two separable classes; three crosses lie on the upper margin line and three dots on the lower margin line</title><defs><marker id="rdn-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.5 L10 5 L0 9.5 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="297" height="287" fill="#fff" stroke="#141414" stroke-width="2.5"/><rect x="40.0" y="15.0" width="250.0" height="250.0" fill="#fff" stroke="#141414" stroke-width="1.6"/><clipPath id="rdc"><rect x="40" y="15" width="250" height="250"/></clipPath><g clip-path="url(#rdc)"><line x1="40.0" y1="265.0" x2="290.0" y2="15.0" stroke="#141414" stroke-width="2.2"/><line x1="40.0" y1="215.0" x2="240.0" y2="15.0" stroke="#141414" stroke-width="1.5" stroke-dasharray="6 4"/><line x1="90.0" y1="265.0" x2="290.0" y2="65.0" stroke="#141414" stroke-width="1.5" stroke-dasharray="6 4"/></g><line x1="60.0" y1="185.0" x2="70.0" y2="195.0" stroke="#1f6fa8" stroke-width="2.4"/><line x1="60.0" y1="195.0" x2="70.0" y2="185.0" stroke="#1f6fa8" stroke-width="2.4"/><line x1="110.0" y1="135.0" x2="120.0" y2="145.0" stroke="#1f6fa8" stroke-width="2.4"/><line x1="110.0" y1="145.0" x2="120.0" y2="135.0" stroke="#1f6fa8" stroke-width="2.4"/><line x1="160.0" y1="85.0" x2="170.0" y2="95.0" stroke="#1f6fa8" stroke-width="2.4"/><line x1="160.0" y1="95.0" x2="170.0" y2="85.0" stroke="#1f6fa8" stroke-width="2.4"/><line x1="60.0" y1="110.0" x2="70.0" y2="120.0" stroke="#1f6fa8" stroke-width="2.4"/><line x1="60.0" y1="120.0" x2="70.0" y2="110.0" stroke="#1f6fa8" stroke-width="2.4"/><line x1="85.0" y1="60.0" x2="95.0" y2="70.0" stroke="#1f6fa8" stroke-width="2.4"/><line x1="85.0" y1="70.0" x2="95.0" y2="60.0" stroke="#1f6fa8" stroke-width="2.4"/><line x1="35.0" y1="135.0" x2="45.0" y2="145.0" stroke="#1f6fa8" stroke-width="2.4"/><line x1="35.0" y1="145.0" x2="45.0" y2="135.0" stroke="#1f6fa8" stroke-width="2.4"/><line x1="110.0" y1="35.0" x2="120.0" y2="45.0" stroke="#1f6fa8" stroke-width="2.4"/><line x1="110.0" y1="45.0" x2="120.0" y2="35.0" stroke="#1f6fa8" stroke-width="2.4"/><line x1="135.0" y1="60.0" x2="145.0" y2="70.0" stroke="#1f6fa8" stroke-width="2.4"/><line x1="135.0" y1="70.0" x2="145.0" y2="60.0" stroke="#1f6fa8" stroke-width="2.4"/><circle cx="115.0" cy="240.0" r="5" fill="#c2185b" stroke="#141414" stroke-width="1.2"/><circle cx="165.0" cy="190.0" r="5" fill="#c2185b" stroke="#141414" stroke-width="1.2"/><circle cx="215.0" cy="140.0" r="5" fill="#c2185b" stroke="#141414" stroke-width="1.2"/><circle cx="190.0" cy="240.0" r="5" fill="#c2185b" stroke="#141414" stroke-width="1.2"/><circle cx="240.0" cy="215.0" r="5" fill="#c2185b" stroke="#141414" stroke-width="1.2"/><circle cx="265.0" cy="140.0" r="5" fill="#c2185b" stroke="#141414" stroke-width="1.2"/><circle cx="165.0" cy="265.0" r="5" fill="#c2185b" stroke="#141414" stroke-width="1.2"/><circle cx="240.0" cy="165.0" r="5" fill="#c2185b" stroke="#141414" stroke-width="1.2"/><text x="286.0" y="281.0" font-size="12" text-anchor="end" fill="#141414" font-style="italic">x₁</text><text x="30.0" y="29.0" font-size="12" text-anchor="end" fill="#141414" font-style="italic">x₂</text></svg>
+      </figure>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 0</p>
+        <div class="work">
+          <div class="step"><div>Leave out a point away from the margins: same boundary → correct</div><span class="why">not a support vector</span></div>
+          <div class="step"><div>Leave out one margin cross: two crosses still lie on the same margin line, facing the three dots</div><span class="why">the closest parts of the two classes are unchanged</span></div>
+          <div class="step"><div>So the max-margin separator is the same line → the left-out point is correct</div><span class="why">same for any one margin dot</span></div>
+          <div class="step"><div>Total \(= 0 + 0 + \cdots + 0 = 0\); average 0</div><span class="why"></span></div>
+        </div>
+        <p>Six support vectors, zero LOOCV errors: the bound "errors \(\le\) #SV" is only an upper bound. It is not zero every time, but in this case it is zero.</p>
+        <p>Uses: <a class="xref" href="ch07.html#sv-bound">SV bound</a>, <a class="xref" href="ch07.html#loo-classifier">LOOCV for a classifier</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q17" data-title="Seven diamonds, hard-margin SVM: average LOOCV">
+      <div class="meta"><span class="t">NAT</span><span>LOOCV · SVM</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/03%20-%20Practice.pdf#page=4">Resampling · Practice p.4</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=9">Summary · Resampling p.9</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=89">Combat · Trees &amp; Eval p.89</a></div>
+      <p>A hard-margin linear SVM is trained on seven points. Filled class: 1 \((-1, 3)\), 2 \((-1, 1)\), 3 \((-1, -1)\), 4 \((-1, -3)\). Open class: 5 \((0, 0)\), 6 \((3, 3)\), 7 \((3, -3)\). Find the average LOOCV error.</p>
+      <figure>
+<svg style="max-width:320px" viewBox="0 0 320 250" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, ui-sans-serif, sans-serif" role="img" aria-label="Seven points: filled 1 to 4 at x1 = -1 with x2 = 3, 1, -1, -3; open 5 at the origin, open 6 at (3,3), open 7 at (3,-3)"><title>Seven points: filled 1 to 4 at x1 = -1 with x2 = 3, 1, -1, -3; open 5 at the origin, open 6 at (3,3), open 7 at (3,-3)</title><defs><marker id="dmd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.5 L10 5 L0 9.5 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="317" height="247" fill="#fff" stroke="#141414" stroke-width="2.5"/><line x1="20.0" y1="125.0" x2="300.0" y2="125.0" stroke="#6b6457" stroke-width="1.2" marker-end="url(#dmd-ah)"/><line x1="120.0" y1="235.0" x2="120.0" y2="15.0" stroke="#6b6457" stroke-width="1.2" marker-end="url(#dmd-ah)"/><text x="296.0" y="117.0" font-size="12" text-anchor="end" fill="#141414" font-style="italic">x₁</text><text x="128.0" y="24.0" font-size="12" text-anchor="start" fill="#141414" font-style="italic">x₂</text><polygon points="90,27 98,35 90,43 82,35" fill="#141414" stroke="#141414" stroke-width="1.8"/><text x="76.0" y="39.0" font-size="12" text-anchor="middle" fill="#141414" font-weight="700">1</text><polygon points="90,87 98,95 90,103 82,95" fill="#141414" stroke="#141414" stroke-width="1.8"/><text x="76.0" y="99.0" font-size="12" text-anchor="middle" fill="#141414" font-weight="700">2</text><polygon points="90,147 98,155 90,163 82,155" fill="#141414" stroke="#141414" stroke-width="1.8"/><text x="76.0" y="159.0" font-size="12" text-anchor="middle" fill="#141414" font-weight="700">3</text><polygon points="90,207 98,215 90,223 82,215" fill="#141414" stroke="#141414" stroke-width="1.8"/><text x="76.0" y="219.0" font-size="12" text-anchor="middle" fill="#141414" font-weight="700">4</text><polygon points="120,117 128,125 120,133 112,125" fill="#fff" stroke="#141414" stroke-width="1.8"/><text x="134.0" y="119.0" font-size="12" text-anchor="middle" fill="#141414" font-weight="700">5</text><polygon points="210,27 218,35 210,43 202,35" fill="#fff" stroke="#141414" stroke-width="1.8"/><text x="224.0" y="39.0" font-size="12" text-anchor="middle" fill="#141414" font-weight="700">6</text><polygon points="210,207 218,215 210,223 202,215" fill="#fff" stroke="#141414" stroke-width="1.8"/><text x="224.0" y="219.0" font-size="12" text-anchor="middle" fill="#141414" font-weight="700">7</text><line x1="116.0" y1="215.0" x2="124.0" y2="215.0" stroke="#6b6457" stroke-width="1"/><text x="114.0" y="211.0" font-size="1" text-anchor="middle" fill="#141414"></text><line x1="116.0" y1="155.0" x2="124.0" y2="155.0" stroke="#6b6457" stroke-width="1"/><text x="114.0" y="151.0" font-size="1" text-anchor="middle" fill="#141414"></text><line x1="116.0" y1="95.0" x2="124.0" y2="95.0" stroke="#6b6457" stroke-width="1"/><text x="114.0" y="91.0" font-size="1" text-anchor="middle" fill="#141414"></text><line x1="116.0" y1="35.0" x2="124.0" y2="35.0" stroke="#6b6457" stroke-width="1"/><text x="114.0" y="31.0" font-size="1" text-anchor="middle" fill="#141414"></text><text x="90.0" y="141.0" font-size="10" text-anchor="middle" fill="#6b6457">−1</text><text x="210.0" y="141.0" font-size="10" text-anchor="middle" fill="#6b6457">3</text><text x="128.0" y="39.0" font-size="10" text-anchor="start" fill="#6b6457">3</text><text x="128.0" y="99.0" font-size="10" text-anchor="start" fill="#6b6457">1</text></svg>
+      </figure>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(1/7\) (total 1)</p>
+        <div class="work">
+          <div class="step"><div>Full data: boundary \(x_1 = \frac{-1 + 0}{2} = -0.5\)</div><span class="why">filled points form the line \(x_1 = -1\); the nearest open point is 5; support vectors 1–5</span></div>
+          <div class="step"><div>Leave out 1, 2, 3 or 4: the others still lie on \(x_1 = -1\) on both sides of \(x_2 = 0\) → same boundary → correct</div><span class="why"></span></div>
+          <div class="step"><div>Leave out 6 or 7: not support vectors → correct</div><span class="why"></span></div>
+          <div class="step"><div>Leave out 5: nearest open points are now 6, 7 → boundary \(x_1 = \frac{-1 + 3}{2} = 1\); point 5 (\(x_1 = 0\)) falls on the filled side ✗</div><span class="why">the boundary jumps past the origin</span></div>
+          <div class="step"><div>\[\frac{0+0+0+0+1+0+0}{7} = \frac{1}{7}\]</div><span class="why">average; the total is 1</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch07.html#sv-bound">SV bound</a>, <a class="xref" href="ch07.html#total-vs-average">total vs average</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q18" data-title="DT2 vs DT*: training and LOOCV error">
+      <div class="meta"><span class="t">NAT</span><span>LOOCV · trees</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/03%20-%20Practice.pdf#page=7">Resampling · Practice p.7</a><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/03%20-%20Practice.pdf#page=8">Resampling · Practice p.8</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=15">Summary · Resampling p.15</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=90">Combat · Trees &amp; Eval p.90</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=91">Combat · Trees &amp; Eval p.91</a></div>
+      <p>Binary output \(Y \in \{0, 1\}\), one real-valued input \(X\). A decision tree split on \(X\) puts its threshold halfway between the data points around it; for example, with information gain as the criterion the first split is at \(X = 5\), halfway between 4 and 6. DT2 learns a tree with only two leaves (one split). DT* learns a tree fully, with no pruning.</p>
+      <table class="rel"><tr><th>\(X\)</th><td>1</td><td>2</td><td>3</td><td>4</td><td>6</td><td>7</td><td>8</td><td>8.5</td><td>9</td><td>10</td></tr><tr><th>\(Y\)</th><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td><td>0</td><td>1</td><td>1</td></tr></table>
+      <p>Give each answer as the number of misclassifications out of 10. (a) Training error of DT2. (b) LOOCV error of DT2. (c) Training error of DT*. (d) LOOCV error of DT*.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 1; (b) 1; (c) 0; (d) 3</p>
+        <div class="work">
+          <div class="step"><div>(a) DT2: \(X \le 5 \to 0\), \(X > 5 \to 1\); only 8.5 wrong → 1</div><span class="why"></span></div>
+          <div class="step"><div>(b) Leaving out 4 or 6 moves the split to 4.5 or 5.5 (still correct); leaving out 8.5 → predicted 1 ✗ → 1</div><span class="why">all other points: split stays at 5</span></div>
+          <div class="step"><div>(c) DT*: extra splits at 8.25 and 8.75 isolate 8.5 → 0</div><span class="why">grown to pure leaves</span></div>
+          <div class="step"><div>(d) Leave out 8 → split 7.75 → 8 in the 0-region ✗; leave out 8.5 → predicted 1 ✗; leave out 9 → split 9.25 → 9 in the 0-region ✗ → 3</div><span class="why">the rest are correct</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch07.html#ex-dt-line">DT2 vs DT*</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch07-q19" data-title="OVERFIT vs UNDERFIT trees on a checkerboard">
+      <div class="meta"><span class="t">NAT</span><span>LOOCV · trees</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/03%20-%20Practice.pdf#page=5">Resampling · Practice p.5</a><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/03%20-%20Practice.pdf#page=6">Resampling · Practice p.6</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=14">Summary · Resampling p.14</a></div>
+      <p>The figure shows 16 points with two inputs \(X_1, X_2\) and output \(Y \in \{+, -\}\): 12 positive and 4 negative, in two rows of eight equally spaced columns. Algorithm OVERFIT builds a decision tree in the standard fashion: axis-parallel splits halfway between points, each chosen by information gain (entropy), and every node that is still mixed is split again; it never prunes. Algorithm UNDERFIT refuses to split at all, so its tree is a single leaf.</p>
+      <figure>
+<svg style="max-width:360px" viewBox="0 0 360 150" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, ui-sans-serif, sans-serif" role="img" aria-label="Sixteen points in two rows of eight: top row + - + - + + + +, bottom row - + - + + + + +"><title>Sixteen points in two rows of eight: top row + - + - + + + +, bottom row - + - + + + + +</title><defs><marker id="grd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.5 L10 5 L0 9.5 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="357" height="147" fill="#fff" stroke="#141414" stroke-width="2.5"/><line x1="30.0" y1="120.0" x2="340.0" y2="120.0" stroke="#6b6457" stroke-width="1.2" marker-end="url(#grd-ah)"/><line x1="30.0" y1="120.0" x2="30.0" y2="15.0" stroke="#6b6457" stroke-width="1.2" marker-end="url(#grd-ah)"/><text x="336.0" y="136.0" font-size="12" text-anchor="end" fill="#141414" font-style="italic">X₁</text><text x="22.0" y="24.0" font-size="12" text-anchor="end" fill="#141414" font-style="italic">X₂</text><text x="50.0" y="59.0" font-size="26" text-anchor="middle" fill="#1f6fa8" font-weight="700">+</text><text x="50.0" y="104.0" font-size="26" text-anchor="middle" fill="#c2185b" font-weight="700">−</text><text x="86.0" y="59.0" font-size="26" text-anchor="middle" fill="#c2185b" font-weight="700">−</text><text x="86.0" y="104.0" font-size="26" text-anchor="middle" fill="#1f6fa8" font-weight="700">+</text><text x="122.0" y="59.0" font-size="26" text-anchor="middle" fill="#1f6fa8" font-weight="700">+</text><text x="122.0" y="104.0" font-size="26" text-anchor="middle" fill="#c2185b" font-weight="700">−</text><text x="158.0" y="59.0" font-size="26" text-anchor="middle" fill="#c2185b" font-weight="700">−</text><text x="158.0" y="104.0" font-size="26" text-anchor="middle" fill="#1f6fa8" font-weight="700">+</text><text x="194.0" y="59.0" font-size="26" text-anchor="middle" fill="#1f6fa8" font-weight="700">+</text><text x="194.0" y="104.0" font-size="26" text-anchor="middle" fill="#1f6fa8" font-weight="700">+</text><text x="230.0" y="59.0" font-size="26" text-anchor="middle" fill="#1f6fa8" font-weight="700">+</text><text x="230.0" y="104.0" font-size="26" text-anchor="middle" fill="#1f6fa8" font-weight="700">+</text><text x="266.0" y="59.0" font-size="26" text-anchor="middle" fill="#1f6fa8" font-weight="700">+</text><text x="266.0" y="104.0" font-size="26" text-anchor="middle" fill="#1f6fa8" font-weight="700">+</text><text x="302.0" y="59.0" font-size="26" text-anchor="middle" fill="#1f6fa8" font-weight="700">+</text><text x="302.0" y="104.0" font-size="26" text-anchor="middle" fill="#1f6fa8" font-weight="700">+</text></svg>
+      </figure>
+      <p>(a) Exactly how many leaf nodes does OVERFIT's tree have? (b) What is the leave-one-out classification error of OVERFIT? (c) Of UNDERFIT? Report (b) and (c) as total numbers of misclassifications.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 9; (b) 8 (rate \(8/16 = 0.5\)); (c) 4 (rate \(4/16 = 0.25\))</p>
+        <div class="work">
+          <div class="step"><div>(a) Right half (8 points) all + → 1 leaf; left half is a \(2 \times 4\) checkerboard → 8 leaves; total 9</div><span class="why">each checkerboard cell needs its own leaf</span></div>
+          <div class="step"><div>(b) Leave out a checkerboard point: its cell is now empty and is absorbed by a neighbouring cell of the checkerboard, and inside the checkerboard its row and column neighbours all have the opposite sign ✗</div><span class="why">8 such points (every tied choice of best split gives the same count)</span></div>
+          <div class="step"><div>Leave out a point of the right half: the region is still all + → correct</div><span class="why">so 8 errors</span></div>
+          <div class="step"><div>(c) UNDERFIT predicts the majority of the other 15: always + (11 or 12 of them are +)</div><span class="why">each of the 4 negatives is wrong, each positive right → 4</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch07.html#loo-classifier">LOOCV for a classifier</a>, <a class="xref" href="ch07.html#tree-lesson">overfit trees</a></p>
+      </details>
+    </div>
+
+    <!-- ======================= EXTRA ======================= -->
+    <h2 id="extra">Extra practice</h2>
+
+    <div class="q extra" id="ch07-q20" data-title="Soft-margin SVM overfits: what helps?">
+      <div class="meta"><span class="t">MSQ</span><span>Validation · SVM</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/04%20-%20Practice%202.pdf#page=10">Resampling · Practice 2 p.10</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=25">Summary · Resampling p.25</a></div>
+      <p>You are training a soft-margin SVM on a binary classification problem. Training accuracy is very high, but validation accuracy is very low. The training and validation data come from the same distribution. Which actions are likely to improve performance on the validation data?</p>
+      <ol class="opts"><li>Training your model on more data.</li><li>Adding a quadratic feature to each sample point.</li><li>Increasing the hyperparameter \(C\).</li><li>Decreasing the hyperparameter \(C\).</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (A) and (D)</p>
+        <p>High training accuracy with low validation accuracy means the model is <strong>overfitting</strong>.</p>
+        <ul>
+          <li>(A) ✓ More data from the same distribution typically helps the model generalize.</li>
+          <li>(B) ✗ A quadratic feature makes the model more flexible: typically more overfitting.</li>
+          <li>(C) ✗ \(C \uparrow\) → slack is penalized more heavily → the boundary follows the training points more closely → overfitting typically \(\uparrow\).</li>
+          <li>(D) ✓ \(C \downarrow\) → slack is penalized less → softer, wider margin, more regularization → overfitting typically \(\downarrow\).</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch07.html#lambda">hyperparameters</a>, <a class="xref" href="ch05.html#c-effect">C in the soft-margin SVM</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch07-q21" data-title="DT1 vs DT* on five points">
+      <div class="meta"><span class="t">NAT</span><span>LOOCV · trees</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/03%20-%20Practice.pdf#page=9">Resampling · Practice p.9</a></div>
+      <p>Five points on a line: class 1 at \(x = 1.5, 2, 3.75\); class 0 at \(x = 3, 3.5\). DT1 learns a depth-1 tree (one split); DT* splits as often as needed to classify the training data perfectly. Splits are chosen by information gain (entropy, base 2), with the threshold halfway between neighbouring points. If two thresholds tie, take the smaller one; a leaf with equally many points of each class predicts 0. Training error = number of misclassified training points; LOOCV error = total number of misclassified left-out points.</p>
+      <figure>
+<svg style="max-width:420px" viewBox="0 0 420 94" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, ui-sans-serif, sans-serif" role="img" aria-label="Five points on a line: class 1 at 1.5, 2 and 3.75; class 0 at 3 and 3.5"><title>Five points on a line: class 1 at 1.5, 2 and 3.75; class 0 at 3 and 3.5</title><defs><marker id="dt1-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.5 L10 5 L0 9.5 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="417" height="91" fill="#fff" stroke="#141414" stroke-width="2.5"/><line x1="18.0" y1="50.0" x2="392.0" y2="50.0" stroke="#141414" stroke-width="1.4" marker-end="url(#dt1-ah)"/><line x1="40.0" y1="46.0" x2="40.0" y2="54.0" stroke="#141414" stroke-width="1.6"/><text x="40.0" y="70.0" font-size="10" text-anchor="middle" fill="#6b6457">1</text><line x1="95.0" y1="46.0" x2="95.0" y2="54.0" stroke="#141414" stroke-width="1.6"/><text x="95.0" y="70.0" font-size="10" text-anchor="middle" fill="#6b6457">1.5</text><line x1="150.0" y1="46.0" x2="150.0" y2="54.0" stroke="#141414" stroke-width="1.6"/><text x="150.0" y="70.0" font-size="10" text-anchor="middle" fill="#6b6457">2</text><line x1="205.0" y1="46.0" x2="205.0" y2="54.0" stroke="#141414" stroke-width="1.6"/><text x="205.0" y="70.0" font-size="10" text-anchor="middle" fill="#6b6457">2.5</text><line x1="260.0" y1="46.0" x2="260.0" y2="54.0" stroke="#141414" stroke-width="1.6"/><text x="260.0" y="70.0" font-size="10" text-anchor="middle" fill="#6b6457">3</text><line x1="315.0" y1="46.0" x2="315.0" y2="54.0" stroke="#141414" stroke-width="1.6"/><text x="315.0" y="70.0" font-size="10" text-anchor="middle" fill="#6b6457">3.5</text><line x1="370.0" y1="46.0" x2="370.0" y2="54.0" stroke="#141414" stroke-width="1.6"/><text x="370.0" y="70.0" font-size="10" text-anchor="middle" fill="#6b6457">4</text><circle cx="95.0" cy="34.0" r="6" fill="#86D3FA" stroke="#141414" stroke-width="1.6"/><circle cx="150.0" cy="34.0" r="6" fill="#86D3FA" stroke="#141414" stroke-width="1.6"/><polygon points="253.0,28 267.0,28 260.0,40" fill="#F6A8D6" stroke="#141414" stroke-width="1.6"/><polygon points="308.0,28 322.0,28 315.0,40" fill="#F6A8D6" stroke="#141414" stroke-width="1.6"/><circle cx="342.5" cy="34.0" r="6" fill="#86D3FA" stroke="#141414" stroke-width="1.6"/><circle cx="250.0" cy="82.0" r="5" fill="#86D3FA" stroke="#141414" stroke-width="1.4"/><text x="260.0" y="86.0" font-size="10.5" text-anchor="start" fill="#141414">class 1</text><polygon points="324,77 336,77 330,87" fill="#F6A8D6" stroke="#141414" stroke-width="1.4"/><text x="342.0" y="86.0" font-size="10.5" text-anchor="start" fill="#141414">class 0</text></svg>
+      </figure>
+      <p>(a) Training error and LOOCV error of DT1. (b) Training error and LOOCV error of DT*.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 1 and 1; (b) 0 and 2</p>
+        <div class="work">
+          <div class="step"><div>Full data, thresholds 1.75, 2.5, 3.25, 3.625: weighted entropies 0.8, 0.551, 0.951, 0.8 → split at 2.5</div><span class="why">left {1, 1} pure; right {0, 0, 1}</span></div>
+          <div class="step"><div>DT1 training: right leaf predicts 0, so 3.75 is wrong → 1</div><span class="why"></span></div>
+          <div class="step"><div>DT1 LOO: leave out 1.5 → 2.5 and 3.625 tie (0.689) → 2.5 → correct; leave out 2 → 2.25 → correct</div><span class="why">tie rule: smaller threshold</span></div>
+          <div class="step"><div>Leave out 3 → split 2.75, right leaf {3.5: 0, 3.75: 1} ties → predicts 0 → correct; leave out 3.5 → split 2.5, right leaf {3: 0, 3.75: 1} → 0 → correct</div><span class="why">leaf-tie rule</span></div>
+          <div class="step"><div>Leave out 3.75 → split 2.5, right leaf {0, 0} → predicts 0 ✗ → DT1 LOOCV 1</div><span class="why"></span></div>
+          <div class="step"><div>DT*: 2.5, then 3.625 → training 0</div><span class="why">right child {0, 0, 1} split between 3.5 and 3.75</span></div>
+          <div class="step"><div>DT* LOO: leave out 3.5 → second split at \(\frac{3 + 3.75}{2} = 3.375\) → 3.5 predicted 1 ✗; leave out 3.75 → no 1 left on the right → 0 ✗; others correct → 2</div><span class="why"></span></div>
+        </div>
+        <p>Again the fully grown tree has lower training error but higher LOOCV error.</p>
+        <p>Uses: <a class="xref" href="ch07.html#ex-dt-line">DT2 vs DT*</a>, <a class="xref" href="ch07.html#tree-refresher">split criteria</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch07-q22" data-title="Decision stump with the lowest training error">
+      <div class="meta"><span class="t">MCQ</span><span>Decision stump</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/04%20-%20Practice%202.pdf#page=1">Resampling · Practice 2 p.1</a><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/04%20-%20Practice%202.pdf#page=2">Resampling · Practice 2 p.2</a><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/04%20-%20Practice%202.pdf#page=3">Resampling · Practice 2 p.3</a><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/04%20-%20Practice%202.pdf#page=4">Resampling · Practice 2 p.4</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=10">Summary · Resampling p.10</a></div>
+      <p>Splitting on which attribute \(\{A, B, C\}\) creates a decision stump (one split, each leaf predicting its majority class) with the lowest training error?</p>
+      <table class="rel"><tr><th>Y</th><td>−</td><td>−</td><td>−</td><td>+</td><td>+</td><td>+</td><td>+</td><td>+</td></tr><tr><th>A</th><td>1</td><td>1</td><td>1</td><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td></tr><tr><th>B</th><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td></tr><tr><th>C</th><td>0</td><td>1</td><td>0</td><td>1</td><td>0</td><td>1</td><td>0</td><td>1</td></tr></table>
+      <ol class="opts"><li>A</li><li>B</li><li>C</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (B), training error \(1/8\)</p>
+        <div class="work">
+          <div class="step"><div>A: A=0 → 0−, 1+ (predict +, 0 wrong); A=1 → 3−, 4+ (predict +, 3 wrong) → \(3/8\)</div><span class="why">root 3−, 5+</span></div>
+          <div class="step"><div>B: B=0 → 3−, 1+ (predict −, 1 wrong); B=1 → 0−, 4+ (0 wrong) → \(1/8\)</div><span class="why"></span></div>
+          <div class="step"><div>C: C=0 → 2−, 2+ (either label, 2 wrong); C=1 → 1−, 3+ (1 wrong) → \(3/8\)</div><span class="why"></span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch07.html#tree-refresher">error rate</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch07-q23" data-title="Which tree does the error-rate criterion learn?">
+      <div class="meta"><span class="t">MCQ</span><span>Error-rate tree</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/04%20-%20Practice%202.pdf#page=5">Resampling · Practice 2 p.5</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=11">Summary · Resampling p.11</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=12">Summary · Resampling p.12</a></div>
+      <p>Which tree is learned by the decision tree algorithm using "error rate" as the splitting criterion? Ties are broken alphabetically, and a node keeps being split while it is impure and an unused attribute remains. Notation: <code>X(left = X=0, right = X=1)</code>.</p>
+      <table class="rel"><tr><th>Y</th><td>+</td><td>+</td><td>−</td><td>+</td><td>−</td><td>−</td><td>−</td><td>+</td></tr><tr><th>A</th><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td></tr><tr><th>B</th><td>0</td><td>0</td><td>1</td><td>1</td><td>0</td><td>0</td><td>1</td><td>1</td></tr><tr><th>C</th><td>0</td><td>1</td><td>0</td><td>1</td><td>0</td><td>1</td><td>0</td><td>1</td></tr></table>
+      <ol class="opts" type="1">
+        <li>A( C(+, −), C(−, +) )</li>
+        <li>A( B(+, −), C(−, +) )</li>
+        <li>A( B(+, C(−, +)), B(−, C(−, +)) )</li>
+        <li>C( B(+, −), A(−, +) )</li>
+        <li>B( A(+, −), C(−, +) )</li>
+        <li>B( A(+, −), A(C(+, −), C(−, +)) )</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (3)</p>
+        <div class="work">
+          <div class="step"><div>Root 4+, 4−. Errors (sum of minority counts): A: (3+,1−),(1+,3−) → 2; B: (2+,2−),(2+,2−) → 4; C: (1+,3−),(3+,1−) → 2</div><span class="why">A and C tie → alphabetical → A</span></div>
+          <div class="step"><div>A=0 branch (+, +, −, +): B → (++), (−+): 1; C → (+−), (++): 1 → tie → B; B=1 still mixed → split on C: (−, +)</div><span class="why"></span></div>
+          <div class="step"><div>A=1 branch (−, −, −, +): B and C both give 1 → B; B=0 pure −; B=1 → C: (−, +)</div><span class="why"></span></div>
+        </div>
+        <ul>
+          <li>(1) ✗ uses C under A=0 (B wins the tie). (2) ✗ uses C under A=1 and stops B=1 while impure. (3) ✓ (4)–(6) ✗ C or B at the root, but A wins the root.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch07.html#tree-refresher">error rate</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch07-q24" data-title="Error rate: A or B for the next split?">
+      <div class="meta"><span class="t">MCQ</span><span>Error-rate tie</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/04%20-%20Practice%202.pdf#page=6">Resampling · Practice 2 p.6</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=12">Summary · Resampling p.12</a></div>
+      <p>Which attribute \(\{A, B\}\) would error rate select for the next split? Score each attribute by the total misclassifications of the partition it creates; \(A\) is constant here, so its "partition" is the node itself.</p>
+      <table class="rel"><tr><th>Y</th><td>−</td><td>−</td><td>+</td><td>+</td><td>+</td><td>+</td><td>+</td><td>+</td></tr><tr><th>A</th><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td></tr><tr><th>B</th><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td></tr></table>
+      <ol class="opts" type="1"><li>A</li><li>B</li><li>A or B (tie)</li><li>I don't know</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 3 (tie)</p>
+        <div class="work">
+          <div class="step"><div>Node: 6+, 2− → predicting + makes 2 errors</div><span class="why"></span></div>
+          <div class="step"><div>A: every row has A = 1 → nothing changes → 2 errors</div><span class="why"></span></div>
+          <div class="step"><div>B: B=0 → 2+, 2− (2 errors); B=1 → 4+ (0) → 2 errors</div><span class="why">same score</span></div>
+        </div>
+        <p>Error rate cannot see that B makes one child pure; entropy or Gini would prefer B. (An algorithm that accepts only splits with two non-empty children would not consider \(A\) at all.)</p>
+        <p>Uses: <a class="xref" href="ch07.html#tree-refresher">split criteria</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch07-q25" data-title="XOR pattern: which classifier separates it?">
+      <div class="meta"><span class="t">MSQ</span><span>Classifiers</span><a class="src" href="../../TAAI%20Notes/06%20-%20Resampling%20Methods/03%20-%20Practice.pdf#page=1">Resampling · Practice p.1</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/06%20-%20Resampling%20Methods.pdf#page=13">Summary · Resampling p.13</a></div>
+      <p>Which of the following classifiers can perfectly classify this data? The + points are at \((0.25, 0.75)\) and \((0.75, 0.25)\); the − points at \((0.25, 0.25)\) and \((0.75, 0.75)\). Logistic regression uses the raw features \(x_1, x_2\).</p>
+      <figure>
+<svg style="max-width:260px" viewBox="0 0 260 240" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, ui-sans-serif, sans-serif" role="img" aria-label="Four points: plus at (0.25,0.75) and (0.75,0.25), minus at (0.25,0.25) and (0.75,0.75)"><title>Four points: plus at (0.25,0.75) and (0.75,0.25), minus at (0.25,0.25) and (0.75,0.75)</title><defs><marker id="xor-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.5 L10 5 L0 9.5 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="257" height="237" fill="#fff" stroke="#141414" stroke-width="2.5"/><rect x="50.0" y="20.0" width="180.0" height="180.0" fill="#fff" stroke="#141414" stroke-width="1.6"/><text x="50.0" y="216.0" font-size="10" text-anchor="middle" fill="#6b6457">0</text><text x="42.0" y="204.0" font-size="10" text-anchor="end" fill="#6b6457">0</text><text x="140.0" y="216.0" font-size="10" text-anchor="middle" fill="#6b6457">0.5</text><text x="42.0" y="114.0" font-size="10" text-anchor="end" fill="#6b6457">0.5</text><text x="230.0" y="216.0" font-size="10" text-anchor="middle" fill="#6b6457">1</text><text x="42.0" y="24.0" font-size="10" text-anchor="end" fill="#6b6457">1</text><text x="140.0" y="232.0" font-size="12" text-anchor="middle" fill="#141414" font-style="italic">x₁</text><text x="20.0" y="110.0" font-size="12" text-anchor="middle" fill="#141414" font-style="italic">x₂</text><text x="95.0" y="74.0" font-size="28" text-anchor="middle" fill="#1f6fa8" font-weight="700">+</text><text x="185.0" y="164.0" font-size="28" text-anchor="middle" fill="#1f6fa8" font-weight="700">+</text><text x="95.0" y="164.0" font-size="28" text-anchor="middle" fill="#c2185b" font-weight="700">−</text><text x="185.0" y="74.0" font-size="28" text-anchor="middle" fill="#c2185b" font-weight="700">−</text></svg>
+      </figure>
+      <ol class="opts" type="a"><li>Decision tree</li><li>Logistic regression</li><li>Gaussian naive Bayes</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) only</p>
+        <ul>
+          <li>(a) ✓ Split on \(x_1 < 0.5\), then on \(x_2 < 0.5\) in each branch: four pure leaves.</li>
+          <li>(b) ✗ Its boundary is one straight line, and no line separates the two diagonals (XOR).</li>
+          <li>(c) ✗ In each class the two points have the same mean \((0.5, 0.5)\) and the same variance along \(x_1\) and along \(x_2\), so the two class-conditional Gaussians are identical and cannot tell the classes apart.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch06.html#rectilinear">decision trees</a>, <a class="xref" href="ch04.html#decision-boundary">logistic regression</a>, <a class="xref" href="ch03.html#continuous">Gaussian naive Bayes</a></p>
+      </details>
+    </div>
+
+    <div class="pager">
+      <a href="ch07.html"><small>← Chapter</small>Resampling methods</a>
+      <a href="ch08.html"><small>Next chapter →</small>k-nearest neighbours</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script defer src="../assets/site.js?v=1"></script>
+</body>
+</html>

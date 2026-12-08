@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neural networks: practice · Machine Learning</title>
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/style.css?v=1">
+<script src="../assets/chapters.js?v=1"></script>
+<script defer src="../assets/katex/katex.min.js"></script>
+<script defer src="../assets/katex/contrib/auto-render.min.js"></script>
+</head>
+<body data-ch="ch11" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>Machine Learning</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <a href="ch11.html">11 · Neural networks</a> / <span>Practice</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch11.html">← Chapter</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 11 · Practice</span>
+    <h1>Neural networks: <span class="hl">practice.</span></h1>
+    <p class="lede">Core tests every idea of the chapter: logic gates and linear separability, the perceptron rule and its convergence, depth and layers, MLP constructions, sigmoid and softmax gradients, backpropagation through ReLU and sigmoid networks, parameter counts, symmetry, vanishing and exploding gradients, overfitting. Both GATE DA 2025 questions are in Core. Extra repeats the methods on harder or longer questions. Throughout, \(\log\) means the natural log \(\ln\).</p>
+
+    <!-- ======================= CORE ======================= -->
+    <h2 id="core">Core</h2>
+
+    <div class="q" id="ch11-q01" data-title="AND, OR, XOR with one perceptron: weights or impossibility">
+      <div class="meta"><span class="t">Work</span><span>Perceptron · gates</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=7">Summary · Neural Nets p.7</a><a class="src" href="../../TAAI%20Notes/10%20-%20Neural%20Networks/05%20-%20Feed%20Forward%20I.pdf#page=4">Neural Nets · Feed Fwd I p.4</a></div>
+      <p>Inputs \((0,0), (0,1), (1,0), (1,1)\). AND has labels \((0,0,0,1)\), OR \((0,1,1,1)\), XOR \((0,1,1,0)\). A perceptron outputs 1 when \(w_0 + w_1x_1 + w_2x_2 > 0\). For each gate, give weights that work, or show that none exist.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: AND: e.g. \(w_0 = -2, w_1 = w_2 = 1.5\). OR: e.g. \(w_0 = -2, w_1 = 5, w_2 = 6\). XOR: impossible.</p>
+        <div class="work">
+          <div class="step"><div>AND: \((0,0) \to -2\), \((1,0), (0,1) \to -0.5\), \((1,1) \to 1\)</div><span class="why">only \((1,1)\) is positive</span></div>
+          <div class="step"><div>OR: \((0,0) \to -2\), \((1,0) \to 3\), \((0,1) \to 4\), \((1,1) \to 9\)</div><span class="why">only \((0,0)\) is negative</span></div>
+          <div class="step"><div>XOR needs \(w_0 \le 0\), \(w_0 + w_1 > 0\), \(w_0 + w_2 > 0\), \(w_0 + w_1 + w_2 \le 0\)</div><span class="why">one inequality per row; output 0 means score \(\le 0\)</span></div>
+          <div class="step"><div>\(w_0 + w_1 + w_2 = (w_0 + w_1) + (w_0 + w_2) - w_0 > 0\)</div><span class="why">two positives minus something \(\le 0\); contradicts the last row</span></div>
+        </div>
+        <p>A trial such as \(w_0 = -2, w_1 = w_2 = 5\) satisfies three rows but gives \(8 > 0\) at \((1,1)\). XOR is not linearly separable.</p>
+        <p>Uses: <a class="xref" href="ch11.html#perceptron-gates">AND, OR, not XOR</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q02" data-title="XOR: separable? single-layer? multi-layer?">
+      <div class="meta"><span class="t">MSQ</span><span>XOR · MLP</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=10">Summary · Neural Nets p.10</a></div>
+      <p>The XOR function of two binary variables is \(f(x, y) = 0\) if \(x = y\) and \(f(x, y) = 1\) if \(x \ne y\). Select all true statements.</p>
+      <ol class="opts">
+        <li>The XOR function is linearly separable.</li>
+        <li>A single-layer perceptron is incapable of representing the XOR function.</li>
+        <li>A multi-layer perceptron is incapable of representing the XOR function.</li>
+        <li>None of the above.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>Class 0 is \((0,0), (1,1)\), class 1 is \((0,1), (1,0)\): the diagonals cross, so no single line separates them. With a hidden layer, \(h_1 = \text{OR}\), \(h_2 = \text{NAND}\), output \(= h_1\) AND \(h_2\) gives \(0, 1, 1, 0\).</p>
+        <ul>
+          <li>A ✗ no single line separates the two diagonals.</li>
+          <li>B ✓ one perceptron makes one linear cut.</li>
+          <li>C ✗ OR and NAND followed by AND compute XOR.</li>
+          <li>D ✗ B is true.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch11.html#xor-mlp">XOR with a hidden layer</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q03" data-title="Which (w, b) classifies the scatterplot">
+      <div class="meta"><span class="t">MCQ</span><span>Weight vector orientation</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=10">Summary · Neural Nets p.10</a><a class="src" href="../../TAAI%20Notes/10%20-%20Neural%20Networks/04%20-%20Perceptron%20VII.pdf#page=25">Neural Nets · Perceptron VII p.25</a></div>
+      <p>The + points have label \(y = +1\), the − points \(y = -1\); prediction is \(\operatorname{sgn}(w^Tx + b)\). Both axes use the same scale. Which parameters classify this data perfectly?</p>
+      <figure>
+<svg style="max-width:320px" viewBox="0 0 320 250" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Scatterplot: plus points to the upper right of the line x1+x2=0, minus points to the lower left"><defs><marker id="q101" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="317" height="247" fill="#FFFBEF" stroke="#141414" stroke-width="3"/><line x1="24.8" y1="130.0" x2="295.2" y2="130.0" stroke="#141414" stroke-width="1.2"/><line x1="160.0" y1="239.2" x2="160.0" y2="7.8" stroke="#141414" stroke-width="1.2"/><text x="295.2" y="145.0" font-size="12" text-anchor="end" font-style="italic">x₁</text><text x="168.0" y="17.8" font-size="12" text-anchor="start" font-style="italic">x₂</text><text x="89.8" y="28.4" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="123.6" y="29.4" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="135.6" y="44.0" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="109.6" y="70.0" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="143.9" y="83.5" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="160.0" y="112.1" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="170.4" y="52.8" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="201.6" y="37.8" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="227.6" y="23.2" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="245.8" y="48.2" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="256.7" y="65.8" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="201.6" y="71.0" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="230.7" y="77.8" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="182.4" y="100.7" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="212.0" y="112.1" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="243.7" y="112.6" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="258.8" y="129.8" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="232.8" y="154.2" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="256.2" y="174.0" font-size="17" text-anchor="middle" fill="#1f6fb2" font-weight="bold">+</text><text x="61.2" y="71.6" font-size="19" text-anchor="middle" fill="#c2185b" font-weight="bold">−</text><text x="69.0" y="102.8" font-size="19" text-anchor="middle" fill="#c2185b" font-weight="bold">−</text><text x="97.6" y="109.0" font-size="19" text-anchor="middle" fill="#c2185b" font-weight="bold">−</text><text x="135.0" y="127.7" font-size="19" text-anchor="middle" fill="#c2185b" font-weight="bold">−</text><text x="92.4" y="145.9" font-size="19" text-anchor="middle" fill="#c2185b" font-weight="bold">−</text><text x="61.2" y="179.2" font-size="19" text-anchor="middle" fill="#c2185b" font-weight="bold">−</text><text x="105.4" y="173.5" font-size="19" text-anchor="middle" fill="#c2185b" font-weight="bold">−</text><text x="139.2" y="161.0" font-size="19" text-anchor="middle" fill="#c2185b" font-weight="bold">−</text><text x="136.6" y="179.2" font-size="19" text-anchor="middle" fill="#c2185b" font-weight="bold">−</text><text x="180.8" y="167.2" font-size="19" text-anchor="middle" fill="#c2185b" font-weight="bold">−</text><text x="82.0" y="206.8" font-size="19" text-anchor="middle" fill="#c2185b" font-weight="bold">−</text><text x="110.6" y="204.2" font-size="19" text-anchor="middle" fill="#c2185b" font-weight="bold">−</text><text x="160.0" y="206.8" font-size="19" text-anchor="middle" fill="#c2185b" font-weight="bold">−</text><text x="209.4" y="206.2" font-size="19" text-anchor="middle" fill="#c2185b" font-weight="bold">−</text></svg>
+      </figure>
+      <ol class="opts">
+        <li>\(w = [1, 1]^T,\ b = 0\)</li>
+        <li>\(w = [-1, 1]^T,\ b = 0\)</li>
+        <li>\(w = [1, -1]^T,\ b = 0\)</li>
+        <li>\(w = [-1, -1]^T,\ b = 0\)</li>
+        <li>None of the above</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <p>The classes are split by the line through the origin \(x_1 = -x_2\), i.e. \(x_1 + x_2 = 0\). Both \([1, 1]^T\) and \([-1, -1]^T\) give this line. The prediction is the sign of \(w^Tx\), so \(w\) must point <strong>towards</strong> the + class (upper right): \(w = [1, 1]^T\).</p>
+        <ul>
+          <li>A ✓ every + point has \(x_1 + x_2 > 0\), every − point \(< 0\).</li>
+          <li>B ✗ the line \(x_2 = x_1\) has the wrong slope.</li>
+          <li>C ✗ same wrong line.</li>
+          <li>D ✗ right line, but \(w\) points to the − side: every point is labelled the wrong way round.</li>
+          <li>E ✗ A works.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch11.html#geometry">W points to the + side</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q04" data-title="NAND with bias fixed at 5: choose w1, w2">
+      <div class="meta"><span class="t">Work</span><span>Perceptron · NAND</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=51">Summary · Neural Nets p.51</a></div>
+      <p>A single unit receives \(x_1, x_2 \in \{0, 1\}\) and outputs \(\sigma(z) = 1\) if \(z \ge 0\), else 0, with \(z = w_1x_1 + w_2x_2 + b\). The bias is fixed at \(b = 5\). Give \(w_1, w_2\) that compute NAND.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: e.g. \(w_1 = w_2 = -2.75\) (any \(w_1, w_2 \ge -5\) with \(w_1 + w_2 < -5\))</p>
+        <div class="work">
+          <div class="step"><div>\((0,0)\): \(5 \ge 0\); \((1,0)\): \(5 + w_1 \ge 0\); \((0,1)\): \(5 + w_2 \ge 0\); \((1,1)\): \(5 + w_1 + w_2 < 0\)</div><span class="why">NAND is 1, 1, 1, 0</span></div>
+          <div class="step"><div>\(w_1, w_2 \ge -5\) and \(w_1 + w_2 < -5\)</div><span class="why">rearrange</span></div>
+          <div class="step"><div>\(w_1 = w_2 = -2.75\): scores \(5,\ 2.25,\ 2.25,\ -0.5\) → \(1, 1, 1, 0\) ✓</div><span class="why">one choice of infinitely many</span></div>
+        </div>
+        <p>Negative weights flip the side that gives 1, which the MP neuron cannot do.</p>
+        <p>Uses: <a class="xref" href="ch11.html#mp-gates">MP neuron cannot do NAND</a>, <a class="xref" href="ch11.html#perceptron">learnable weights</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q05" data-title="Perceptron update in each of the four cases">
+      <div class="meta"><span class="t">Work</span><span>Training rule</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=4">Summary · Neural Nets p.4</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=5">Summary · Neural Nets p.5</a></div>
+      <p>With labels \(y \in \{0, 1\}\) the rule is \(\Delta w = \eta(y - \hat y)x\). (a) Give \(\Delta w\) for each combination of actual \(y\) and predicted \(\hat y\). (b) Rewrite the rule for labels \(y \in \{+1, -1\}\) with \(\eta = 1\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) correct: 0; \(y = 1, \hat y = 0\): \(+\eta x\); \(y = 0, \hat y = 1\): \(-\eta x\). (b) on a mistake, \(w \leftarrow w + yx\).</p>
+        <table class="rel">
+          <tr><th>\(y\)</th><th>\(\hat y\)</th><th>\(y - \hat y\)</th><th>\(\Delta w\)</th></tr>
+          <tr><td>1</td><td>1</td><td>0</td><td>0</td></tr>
+          <tr><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+          <tr><td>1</td><td>0</td><td>1</td><td>\(+\eta x\): add the point</td></tr>
+          <tr><td>0</td><td>1</td><td>\(-1\)</td><td>\(-\eta x\): subtract the point</td></tr>
+        </table>
+        <p>(b) A misclassified positive (\(y = +1\)) is added, a misclassified negative (\(y = -1\)) subtracted: both are \(w \leftarrow w + yx\). Correct points: no change. With the bias as a weight on a constant input 1, \(b \leftarrow b + y\).</p>
+        <p>Uses: <a class="xref" href="ch11.html#training-rule">training rule</a>, <a class="xref" href="ch11.html#pm1-rule">labels ±1</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q06" data-title="Four ordered examples from zero weights">
+      <div class="meta"><span class="t">NAT</span><span>Perceptron run</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=12">Summary · Neural Nets p.12</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=13">Summary · Neural Nets p.13</a></div>
+      <table class="rel">
+        <tr><th>example</th><th>\(x_1\)</th><th>\(x_2\)</th><th>\(y\)</th></tr>
+        <tr><td>1</td><td>−1</td><td>2</td><td>−1</td></tr>
+        <tr><td>2</td><td>−2</td><td>−2</td><td>+1</td></tr>
+        <tr><td>3</td><td>1</td><td>−1</td><td>+1</td></tr>
+        <tr><td>4</td><td>−3</td><td>1</td><td>−1</td></tr>
+      </table>
+      <p>Run the perceptron from \(\theta = [0, 0]^T\), \(b = 0\), taking the examples in order and updating after each one (prediction \(\operatorname{sgn}(\theta^Tx + b)\), \(\operatorname{sgn}(0) = +1\); on a mistake \(\theta \leftarrow \theta + yx\), \(b \leftarrow b + y\)). Give \(\theta\) and \(b\) after examples 1, 2 and 3. (vii) After example 3 a friend says no more updates are needed. True or false?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\theta = [1, -2]^T\), \(b = -1\) after each of examples 1, 2, 3; (vii) True</p>
+        <div class="work">
+          <div class="step"><div>Ex. 1: score 0 → \(+1\), actual \(-1\): \(\theta = [1, -2]^T\), \(b = -1\)</div><span class="why">mistake</span></div>
+          <div class="step"><div>Ex. 2: \(-2 + 4 - 1 = 1\) → \(+1\) ✓</div><span class="why">no update</span></div>
+          <div class="step"><div>Ex. 3: \(1 + 2 - 1 = 2\) → \(+1\) ✓</div><span class="why">no update</span></div>
+          <div class="step"><div>Scores with the final weights: \(-6,\ 1,\ 2,\ -6\)</div><span class="why">signs \(-, +, +, -\) match all labels</span></div>
+        </div>
+        <p>All four points are correct, so the perceptron will make no more updates: (vii) is true. The boundary is \(x_1 - 2x_2 = 1\).</p>
+        <p>Uses: <a class="xref" href="ch11.html#ex-four">one pass over four points</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q07" data-title="One pass, strict rule w·x > 0, no bias">
+      <div class="meta"><span class="t">Work</span><span>Perceptron run</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=40">Summary · Neural Nets p.40</a></div>
+      <p>Points \((x_1, x_2, y)\): \((1, 0, +)\), \((1, 1, +)\), \((0, 1, -)\). No bias, step size 1, start at \(w = 0\). Predict \(+1\) if \(w^Tx > 0\), else \(-1\); on a mistake with \(y = +1\), \(w \leftarrow w + x\); with \(y = -1\), \(w \leftarrow w - x\). Execute one pass. What is the final \(w\)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(w = [1, 0]^T\)</p>
+        <div class="work">
+          <div class="step"><div>\((1, 0, +)\): \(w^Tx = 0 \not> 0\) → \(-1\), actual \(+1\): \(w = [1, 0]^T\)</div><span class="why">mistake: add</span></div>
+          <div class="step"><div>\((1, 1, +)\): \(w^Tx = 1 > 0\) → \(+1\) ✓</div><span class="why">no change</span></div>
+          <div class="step"><div>\((0, 1, -)\): \(w^Tx = 0 \not> 0\) → \(-1\) ✓</div><span class="why">no change</span></div>
+        </div>
+        <p>Here a score of 0 counts as negative, so the tie rule matters for the last point.</p>
+        <p>Uses: <a class="xref" href="ch11.html#pm1-rule">perceptron algorithm</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q08" data-title="After a mistake on a positive point, what is guaranteed (no bias)">
+      <div class="meta"><span class="t">MCQ</span><span>Score after an update</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=14">Summary · Neural Nets p.14</a></div>
+      <p>On round \(t\) the perceptron predicts \(\hat y_t = \operatorname{sign}(w_t^Tx_t)\) and on a mistake updates \(w_{t+1} \leftarrow w_t + y_tx_t\). Suppose it predicts \(\hat y_t = -1\) and the true label is \(y_t = +1\). Assume \(x_t \ne 0\). After the update it is guaranteed that:</p>
+      <ol class="opts">
+        <li>\(w_{t+1}^Tx_t > w_t^Tx_t\)</li>
+        <li>\(w_{t+1}^Tx_t < w_t^Tx_t\)</li>
+        <li>\(w_{t+1}^Tx_t > 0\)</li>
+        <li>\(w_{t+1}^Tx_t < 0\)</li>
+        <li>None or more than one of the above</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        \[w_{t+1}^Tx_t = (w_t + x_t)^Tx_t = w_t^Tx_t + \|x_t\|^2 > w_t^Tx_t.\]
+        <p>The score rises by \(\|x_t\|^2 > 0\), but it started negative, so it may end up negative, zero or positive.</p>
+        <ul>
+          <li>A ✓ strict increase by \(\|x_t\|^2\).</li>
+          <li>B ✗ it increases.</li>
+          <li>C ✗ may still be \(\le 0\).</li>
+          <li>D ✗ may become \(\ge 0\).</li>
+          <li>E ✗ exactly A is guaranteed.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch11.html#update-picture">score moves by ‖x‖²</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q09" data-title="GATE 2025: linear classifier update with bias, case (x, +1)">
+      <div class="meta"><span class="t">MCQ</span><span>GATE DA 2025</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20PCA%2C%20LDA%20%26%20Perceptron%20anno.pdf#page=191">Combat · PCA &amp; LDA p.191</a></div>
+      <p>A linear classifier \(y = \operatorname{sign}(f(x; w, b))\), \(f(x; w, b) = w^Tx + b\), is trained on \(D = \{(x_1, y_1), \ldots, (x_N, y_N)\}\), \(x_i \in \mathbb{R}^d\), \(y_i \in \{+1, -1\}\). The sign function outputs \(+1\) if its argument is positive and \(-1\) if it is non-positive. Whenever \(\operatorname{sign}(f(x_n; w_{\text{old}}, b_{\text{old}})) \ne y_n\), the parameters are updated as \(w_{\text{new}} = w_{\text{old}} + y_nx_n\), \(b_{\text{new}} = b_{\text{old}} + y_n\). Consider the case \((x_n, +1)\), \(f(x_n; w_{\text{old}}, b_{\text{old}}) < 0\). Then</p>
+      <ol class="opts">
+        <li>\(f(x_n; w_{\text{new}}, b_{\text{new}}) > f(x_n; w_{\text{old}}, b_{\text{old}})\)</li>
+        <li>\(f(x_n; w_{\text{new}}, b_{\text{new}}) < f(x_n; w_{\text{old}}, b_{\text{old}})\)</li>
+        <li>\(f(x_n; w_{\text{new}}, b_{\text{new}}) = f(x_n; w_{\text{old}}, b_{\text{old}})\)</li>
+        <li>\(y_nf(x_n; w_{\text{old}}, b_{\text{old}}) > 1\)</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <div class="work">
+          <div class="step"><div>\[f_{\text{new}} = (w_{\text{old}} + x_n)^Tx_n + (b_{\text{old}} + 1)\]</div><span class="why">\(y_n = +1\)</span></div>
+          <div class="step"><div>\[= f_{\text{old}} + \|x_n\|^2 + 1 > f_{\text{old}}\]</div><span class="why">the gain is at least 1, even if \(x_n = 0\)</span></div>
+        </div>
+        <ul>
+          <li>A ✓ the score rises by \(\|x_n\|^2 + 1\).</li>
+          <li>B ✗ it rises, not falls.</li>
+          <li>C ✗ the bias alone adds 1.</li>
+          <li>D ✗ \(y_nf_{\text{old}} = f_{\text{old}} < 0\).</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch11.html#update-picture">score moves by ‖x‖² + 1 with a bias</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q10" data-title="Does one online update fix the misclassified point?">
+      <div class="meta"><span class="t">MCQ</span><span>Perceptron facts</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=11">Summary · Neural Nets p.11</a></div>
+      <p>True or false? After the \(i\)-th iteration of online perceptron learning you have a model \(h_i\) and receive \(X_{i+1}\). The model misclassifies it as \(h_i(X_{i+1}) = +1\) when the actual label is \(Y_{i+1} = -1\). You update with the perceptron algorithm and get \(h_{i+1}\). Is \(h_{i+1}\) guaranteed to classify \(X_{i+1}\) correctly as \(-1\)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: False</p>
+        <p>The update is \(w_{i+1} = w_i - X_{i+1}\), so the score of \(X_{i+1}\) drops by \(\|X_{i+1}\|^2\). It moves in the right direction, but nothing says how far. Example: \(w = (10, 0)\), \(X = (1, 0)\): score 10, after the update \(w = (9, 0)\) and the score is \(9 > 0\), still \(+1\).</p>
+        <p>Uses: <a class="xref" href="ch11.html#update-picture">no guarantee how far</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q11" data-title="Convergence time vs sample size n">
+      <div class="meta"><span class="t">MCQ</span><span>Convergence</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=12">Summary · Neural Nets p.12</a></div>
+      <p>True or false: given a linearly separable dataset, the perceptron's convergence time, measured by the guaranteed upper bound on the number of updates (mistakes) when it starts from \(w = 0\), depends on the sample size \(n\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: False</p>
+        <p>The number of mistakes (updates) before convergence is at most \((R/\gamma)^2\), which depends only on the margin \(\gamma\) and \(R\), the length of the longest input vector, not on \(n\). Adding points raises the bound only if they shrink \(\gamma\) or grow \(R\). (The bound counts updates; the actual number of updates can be smaller, and checking a pass over the data still visits all \(n\) points.)</p>
+        <p>Uses: <a class="xref" href="ch11.html#convergence">mistake bound</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q12" data-title="Perceptron: OR, AND, order dependence, non-convergence">
+      <div class="meta"><span class="t">MSQ</span><span>Perceptron facts</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=14">Summary · Neural Nets p.14</a></div>
+      <p>Which of the following is/are true about the perceptron classifier?</p>
+      <ol class="opts">
+        <li>It can learn an OR function.</li>
+        <li>It can learn an AND function.</li>
+        <li>The obtained separating hyperplane can depend on the order in which the points are presented in the training process.</li>
+        <li>For a linearly separable problem, there exists some initialisation of the weights which might lead to non-convergent cases.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, C</p>
+        <ul>
+          <li>A ✓ OR is linearly separable.</li>
+          <li>B ✓ AND is linearly separable.</li>
+          <li>C ✓ the perceptron stops at the first separating hyperplane it reaches, which can change with the order of updates.</li>
+          <li>D ✗ on linearly separable data it converges from any initialisation.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch11.html#perceptron-facts">perceptron facts</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q13" data-title="Perceptron vs hard SVM: boundaries A, B, C; support vectors">
+      <div class="meta"><span class="t">Work</span><span>Perceptron vs max margin</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=35">Summary · Neural Nets p.35</a></div>
+      <p>Circles are the positive class: D \((5, 8.5)\), E \((7.5, 6)\), F \((7.5, 9.5)\), G \((9, 8.5)\). Squares are the negative class: \((1, 3.5), (1, 2.5), (2, 2.5), (3, 2.5), (2, 1.5), (4.5, 1), (5, 3.5), (2, 5.5), (2.5, 6)\). The lines are A: \(x_1 + x_2 = 9\), B: \(x_1 + x_2 = 11\), C: \(20x_1 + 9x_2 = 160\).</p>
+      <figure>
+<svg style="max-width:320px" viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Grid from 0 to 10 on both axes. Positive circles D, E, F, G at the upper right, negative squares at the lower left, and three lines A, B, C that all separate them"><rect x="1.5" y="1.5" width="317" height="297" fill="#FFFBEF" stroke="#141414" stroke-width="3"/><line x1="40.0" y1="30" x2="40.0" y2="270" stroke="#d9d2bf" stroke-width="0.8"/><line x1="40" y1="270.0" x2="280" y2="270.0" stroke="#d9d2bf" stroke-width="0.8"/><line x1="64.0" y1="30" x2="64.0" y2="270" stroke="#d9d2bf" stroke-width="0.8"/><line x1="40" y1="246.0" x2="280" y2="246.0" stroke="#d9d2bf" stroke-width="0.8"/><line x1="88.0" y1="30" x2="88.0" y2="270" stroke="#d9d2bf" stroke-width="0.8"/><line x1="40" y1="222.0" x2="280" y2="222.0" stroke="#d9d2bf" stroke-width="0.8"/><line x1="112.0" y1="30" x2="112.0" y2="270" stroke="#d9d2bf" stroke-width="0.8"/><line x1="40" y1="198.0" x2="280" y2="198.0" stroke="#d9d2bf" stroke-width="0.8"/><line x1="136.0" y1="30" x2="136.0" y2="270" stroke="#d9d2bf" stroke-width="0.8"/><line x1="40" y1="174.0" x2="280" y2="174.0" stroke="#d9d2bf" stroke-width="0.8"/><line x1="160.0" y1="30" x2="160.0" y2="270" stroke="#d9d2bf" stroke-width="0.8"/><line x1="40" y1="150.0" x2="280" y2="150.0" stroke="#d9d2bf" stroke-width="0.8"/><line x1="184.0" y1="30" x2="184.0" y2="270" stroke="#d9d2bf" stroke-width="0.8"/><line x1="40" y1="126.0" x2="280" y2="126.0" stroke="#d9d2bf" stroke-width="0.8"/><line x1="208.0" y1="30" x2="208.0" y2="270" stroke="#d9d2bf" stroke-width="0.8"/><line x1="40" y1="102.0" x2="280" y2="102.0" stroke="#d9d2bf" stroke-width="0.8"/><line x1="232.0" y1="30" x2="232.0" y2="270" stroke="#d9d2bf" stroke-width="0.8"/><line x1="40" y1="78.0" x2="280" y2="78.0" stroke="#d9d2bf" stroke-width="0.8"/><line x1="256.0" y1="30" x2="256.0" y2="270" stroke="#d9d2bf" stroke-width="0.8"/><line x1="40" y1="54.0" x2="280" y2="54.0" stroke="#d9d2bf" stroke-width="0.8"/><line x1="280.0" y1="30" x2="280.0" y2="270" stroke="#d9d2bf" stroke-width="0.8"/><line x1="40" y1="30.0" x2="280" y2="30.0" stroke="#d9d2bf" stroke-width="0.8"/><rect x="40" y="30" width="240" height="240" fill="none" stroke="#141414" stroke-width="1.5"/><text x="40.0" y="284" font-size="10" text-anchor="middle">0</text><text x="34" y="273.5" font-size="10" text-anchor="end">0</text><text x="160.0" y="284" font-size="10" text-anchor="middle">5</text><text x="34" y="153.5" font-size="10" text-anchor="end">5</text><text x="280.0" y="284" font-size="10" text-anchor="middle">10</text><text x="34" y="33.5" font-size="10" text-anchor="end">10</text><line x1="40.0" y1="54.0" x2="256.0" y2="270.0" stroke="#141414" stroke-width="2"/><text x="26.8" y="58.8" font-size="13" text-anchor="middle" font-weight="bold">A</text><line x1="64.0" y1="30.0" x2="280.0" y2="246.0" stroke="#141414" stroke-width="2"/><text x="64.0" y="21.6" font-size="13" text-anchor="middle" font-weight="bold">B</text><line x1="124.0" y1="30.0" x2="232.0" y2="270.0" stroke="#141414" stroke-width="2"/><text x="124.0" y="21.6" font-size="13" text-anchor="middle" font-weight="bold">C</text><circle cx="160.0" cy="66.0" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><text x="170.0" y="70.0" font-size="11" text-anchor="start">D</text><circle cx="220.0" cy="126.0" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><text x="230.0" y="130.0" font-size="11" text-anchor="start">E</text><circle cx="220.0" cy="42.0" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><text x="230.0" y="46.0" font-size="11" text-anchor="start">F</text><circle cx="256.0" cy="66.0" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><text x="266.0" y="70.0" font-size="11" text-anchor="start">G</text><rect x="58.0" y="180.0" width="12" height="12" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><rect x="58.0" y="204.0" width="12" height="12" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><rect x="82.0" y="204.0" width="12" height="12" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><rect x="106.0" y="204.0" width="12" height="12" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><rect x="82.0" y="228.0" width="12" height="12" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><rect x="142.0" y="240.0" width="12" height="12" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><rect x="154.0" y="180.0" width="12" height="12" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><rect x="82.0" y="132.0" width="12" height="12" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><rect x="94.0" y="120.0" width="12" height="12" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/></svg>
+      </figure>
+      <p>(a) Which of the boundaries could a perceptron (with bias) return after training to convergence? (b) Which could the hard-SVM objective (with bias) return? (c) Which positive points are support vectors of the hard SVM? (d) If F and G are removed and the hard SVM is retrained, does the boundary change?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) A, B, C; (b) B; (c) D, E; (d) No</p>
+        <p>(a) Each of A, B, C separates the circles from the squares (check \(x_1 + x_2\): every square has at most 8.5, every circle at least 13.5; for C, every square gives \(20x_1 + 9x_2 \le 131.5 < 160\) and every circle at least 176.5), and the perceptron stops at any separating boundary. (b) The hard SVM returns the unique maximum-margin separator. The closest circles D, E lie on \(x_1 + x_2 = 13.5\) and the closest squares \((5, 3.5), (2.5, 6)\) on \(x_1 + x_2 = 8.5\); B, \(x_1 + x_2 = 11\), is midway, at distance \(2.5/\sqrt2 \approx 1.77\) from both. No line can do better: projected on the direction \((1, 1)/\sqrt2\), every circle is at least \(13.5/\sqrt2\) and every square at most \(8.5/\sqrt2\), and the segment DE faces the segment joining \((5, 3.5)\) and \((2.5, 6)\) at exactly that gap. A (only \(0.5/\sqrt2 \approx 0.35\) from the nearest squares) and C (about 0.75 from D) have smaller margins. (c) D and E, the positive points on the margin. (d) F and G are not support vectors, so removing them leaves the maximum-margin boundary unchanged.</p>
+        <p>Uses: <a class="xref" href="ch11.html#perceptron-facts">perceptron returns any separator</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q14" data-title="Depth of two small graphs; layers of a 14-node network">
+      <div class="meta"><span class="t">Work</span><span>Depth and layers</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=8">Summary · Neural Nets p.8</a></div>
+      <p>(a) Find the depth of the graphs \(A \to B, B \to C, A \to C\) and \(A \to B, A \to D, B \to C, B \to D, C \to D\). (b) A network has inputs \(A, B, C\) and edges \(A \to D, G, H\); \(B \to D, F, E, I\); \(C \to E, G, H\); \(D \to F\); \(E \to I\); \(F \to J, L\); \(G \to K\); \(H \to K\); \(I \to J, L\); \(J, K, L \to M, N\). Group the neurons into layers.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 2 and 3. (b) layer 1: D, E, G, H; layer 2: F, I, K; layer 3: J, L; layer 4: M, N.</p>
+        <p>(a) The longest paths are \(A \to B \to C\) (2 edges) and \(A \to B \to C \to D\) (3 edges).</p>
+        <div class="work">
+          <div class="step"><div>D, E, G, H: depth 1</div><span class="why">fed only by inputs</span></div>
+          <div class="step"><div>F (\(B \to D \to F\)), I (\(B \to E \to I\)), K (\(A \to G \to K\)): depth 2</div><span class="why">longest path, though \(B \to F\) and \(B \to I\) are direct</span></div>
+          <div class="step"><div>J, L: depth 3; M, N: depth 4</div><span class="why">fed by F and I; then by J, K, L</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch11.html#layers-example">layers by depth</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q15" data-title="Network that fires inside a pentagon; square; two pentagons">
+      <div class="meta"><span class="t">Work</span><span>MLP as classifier</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=15">Summary · Neural Nets p.15</a><a class="src" href="../../TAAI%20Notes/10%20-%20Neural%20Networks/04%20-%20Perceptron%20VII.pdf#page=37">Neural Nets · Perceptron VII p.37</a></div>
+      <p>Build a network of threshold units with a single output that fires if the input lies inside (a) a given convex pentagon, (b) a square, (c) either of two separate pentagons.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 5 line units, output fires if \(\sum y_i \ge 5\); (b) 4 line units, \(\sum y_i \ge 4\); (c) 10 line units, two AND units, one OR unit.</p>
+        <p>(a) Each side is a line \(w^Tx + w_0 = 0\); give it a hidden unit \(y_i\) that outputs 1 on the side containing the pentagon. Inside, all five are 1, so the output is the AND: fire when \(\sum_{i=1}^5 y_i \ge 5\). (b) The same with four sides. (c) An AND of half-planes is one convex region, so build each pentagon separately (5 lines + AND each) and join them with an OR unit: input → 10 lines → 2 ANDs → OR.</p>
+        <p>Uses: <a class="xref" href="ch11.html#classifier">MLP as classifier</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q16" data-title="|x1 − x2| < ε with a single-layer perceptron?">
+      <div class="meta"><span class="t">MSQ</span><span>Two linear cuts</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=36">Summary · Neural Nets p.36</a></div>
+      <p>Consider the function \(|x_1 - x_2| < \varepsilon\) for some \(\varepsilon > 0\), on inputs \((x_1, x_2) \in \mathbb{R}^2\). Can a single-layer perceptron encode this function?</p>
+      <ol class="opts">
+        <li>Yes, a single-layer perceptron can encode this function by adjusting the weights appropriately.</li>
+        <li>No, a single-layer perceptron cannot encode this function because its decision boundary is not a single straight line.</li>
+        <li>It can be encoded, but only by a perceptron network with more than one layer.</li>
+        <li>No, a single-layer perceptron cannot encode this function because it requires multiple linear cuts.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, C, D</p>
+        <p>\(|x_1 - x_2| < \varepsilon\) is the band between the parallel lines \(x_2 = x_1 + \varepsilon\) and \(x_2 = x_1 - \varepsilon\): \(x_1 - x_2 < \varepsilon\) <em>and</em> \(x_2 - x_1 < \varepsilon\). That is an AND of two half-planes, two linear cuts.</p>
+        <ul>
+          <li>A ✗ one perceptron makes one cut.</li>
+          <li>B ✓ the region's boundary is not a single line (it is piecewise: two lines).</li>
+          <li>C ✓ two cuts followed by an AND unit encode it; one layer cannot.</li>
+          <li>D ✓ it needs two linear cuts; this is the exact reason.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch11.html#classifier">intersection of half-planes</a>, <a class="xref" href="ch11.html#xor-mlp">the band</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q17" data-title="L = ½(σ(z) − a)²: dL/dw0, dL/dw1">
+      <div class="meta"><span class="t">Work</span><span>Sigmoid gradient</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=21">Summary · Neural Nets p.21</a></div>
+      <p>\(L = \tfrac12(\sigma(z) - a)^2\) with \(z = w_0 + w_1x\) and \(\sigma(z) = 1/(1 + e^{-z})\); \(w_0, w_1\) are parameters, \(x\) an input, \(a\) a constant. Compute \(\partial L/\partial w_0\) and \(\partial L/\partial w_1\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\partial L/\partial w_0 = (\sigma(z) - a)\,\sigma(z)(1 - \sigma(z))\); \(\partial L/\partial w_1 = (\sigma(z) - a)\,\sigma(z)(1 - \sigma(z))\,x\)</p>
+        <p>Chain \(L \to \sigma(z) \to z \to w\): \(\partial L/\partial\sigma = \sigma(z) - a\), \(\partial\sigma/\partial z = \sigma(z)(1 - \sigma(z))\), \(\partial z/\partial w_0 = 1\), \(\partial z/\partial w_1 = x\).</p>
+        <p>Uses: <a class="xref" href="ch11.html#gd-neuron">gradient of a sigmoid neuron</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q18" data-title="Two sigmoid layers: dL/dw3 and dL/dw11">
+      <div class="meta"><span class="t">Work</span><span>Chain rule</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-Neural%20Networks%20%20anno.pdf#page=18">Combat · Neural Nets p.18</a></div>
+      <p>Hidden: \(g_1 = w_{11}x_1 + w_{12}x_2 + b_1\), \(f_1 = \sigma(g_1)\). Output: \(g_2 = w_3f_1 + b_2\), \(\hat y = \sigma(g_2)\). Loss \(L = (y - \hat y)^2\). Find \(\partial L/\partial w_3\) and \(\partial L/\partial w_{11}\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(-2(y - \hat y)\hat y(1 - \hat y)f_1\) and \(-2(y - \hat y)\hat y(1 - \hat y)\,w_3\,f_1(1 - f_1)\,x_1\)</p>
+        <div class="work">
+          <div class="step"><div>\[\frac{\partial L}{\partial w_3} = \underbrace{-2(y - \hat y)}_{\partial L/\partial\hat y}\cdot\underbrace{\hat y(1 - \hat y)}_{\partial\hat y/\partial g_2}\cdot\underbrace{f_1}_{\partial g_2/\partial w_3}\]</div><span class="why">three factors</span></div>
+          <div class="step"><div>\[\frac{\partial L}{\partial w_{11}} = -2(y - \hat y)\cdot\hat y(1 - \hat y)\cdot\underbrace{w_3}_{\partial g_2/\partial f_1}\cdot\underbrace{f_1(1 - f_1)}_{\partial f_1/\partial g_1}\cdot\underbrace{x_1}_{\partial g_1/\partial w_{11}}\]</div><span class="why">two more factors for one more layer</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch11.html#two-neuron">two neurons in a chain</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q19" data-title="Sigmoid output, cross-entropy: one gradient step">
+      <div class="meta"><span class="t">Work</span><span>Sigmoid + cross-entropy</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=21">Summary · Neural Nets p.21</a></div>
+      <p>A 1-layer net has three inputs, one sigmoid output \(y = 1/(1 + e^{-z})\), no hidden units and no biases; \(z\) is the total input. With desired output \(d\) and \(C = -d\log y - (1 - d)\log(1 - y)\) (natural log), write one gradient-descent step on a single sample and derive the derivatives.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\partial C/\partial w_i = (y - d)x_i\); \(w_i \leftarrow w_i - \eta(y - d)x_i\), \(i = 1, 2, 3\)</p>
+        <div class="work">
+          <div class="step"><div>\[z = \textstyle\sum_{i=1}^3 w_ix_i,\quad \frac{\partial C}{\partial y} = -\frac dy + \frac{1 - d}{1 - y} = \frac{y - d}{y(1 - y)}\]</div><span class="why"></span></div>
+          <div class="step"><div>\[\frac{\partial y}{\partial z} = y(1 - y),\quad \frac{\partial z}{\partial w_i} = x_i\]</div><span class="why"></span></div>
+          <div class="step"><div>\[\frac{\partial C}{\partial w_i} = \frac{y - d}{y(1 - y)}\cdot y(1 - y)\cdot x_i = (y - d)x_i\]</div><span class="why">the sigmoid derivative cancels</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch11.html#ce-cancel">sigmoid with cross-entropy</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q20" data-title="All weights and biases zero, sigmoids: output?">
+      <div class="meta"><span class="t">MCQ</span><span>Initialisation</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=26">Summary · Neural Nets p.26</a></div>
+      <p>A 2-layer fully connected network has sigmoid activations everywhere and is trained with SGD. All weights and biases are initialised to zero and an input \(x \in \mathbb{R}^{n\times 1}\) is propagated forward. What is the output \(\hat y\)?</p>
+      <ol class="opts"><li>\(-1\)</li><li>0</li><li>0.5</li><li>1</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C (0.5)</p>
+        <p>Every pre-activation is \(0\cdot x + 0 = 0\), so every hidden unit outputs \(\sigma(0) = 1/(1 + e^0) = 0.5\). The output's pre-activation is again \(0\cdot 0.5 + \cdots + 0 = 0\), so \(\hat y = 0.5\).</p>
+        <ul><li>A ✗ a sigmoid is never negative.</li><li>B ✗ \(\sigma(0) = 0.5\), not 0.</li><li>C ✓</li><li>D ✗ that needs \(g \to \infty\).</li></ul>
+        <p>Uses: <a class="xref" href="ch11.html#training-loop">zero initialisation</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q21" data-title="Bounds and limits of σ′ and tanh′">
+      <div class="meta"><span class="t">MSQ</span><span>Activation derivatives</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=27">Summary · Neural Nets p.27</a></div>
+      <p>For \(\sigma(x) = \dfrac{1}{1 + e^{-x}}\) and \(\tanh(x) = \dfrac{e^x - e^{-x}}{e^x + e^{-x}}\), which statements are correct?</p>
+      <ol class="opts">
+        <li>\(0 < \sigma'(x) \le \tfrac18\)</li>
+        <li>\(\lim_{x\to-\infty}\sigma'(x) = 0\)</li>
+        <li>\(0 < \tanh'(x) \le 1\)</li>
+        <li>\(\lim_{x\to+\infty}\tanh'(x) = 1\)</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 2 and 3</p>
+        <ul>
+          <li>1 ✗ \(\sigma' = \sigma(1 - \sigma)\) is largest at \(\sigma = \tfrac12\): \(\tfrac14 > \tfrac18\).</li>
+          <li>2 ✓ \(\sigma \to 0\), so \(\sigma(1 - \sigma) \to 0\).</li>
+          <li>3 ✓ \(\tanh' = 1 - \tanh^2\) with \(\tanh^2 \in [0, 1)\); maximum 1 at \(x = 0\).</li>
+          <li>4 ✗ \(\tanh \to 1\), so \(\tanh' \to 1 - 1 = 0\).</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch11.html#act-derivations">deriving σ′ and tanh′</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q22" data-title="ŷ = σ(ReLU(z)): ratio of non-cat to cat predictions">
+      <div class="meta"><span class="t">NAT</span><span>Activation ranges</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=27">Summary · Neural Nets p.27</a></div>
+      <p>A network has a single output neuron \(z\) and final output \(\hat y = \sigma(\text{ReLU}(z))\). Inputs are classified as cat if \(\hat y \ge 0.5\). Given 50 cat and 50 non-cat images, what is the ratio of non-cat predictions to cat predictions? (Two decimal places.)</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 0.00</p>
+        <p>\(\text{ReLU}(z) \ge 0\), and \(\sigma(a) \ge 0.5\) for every \(a \ge 0\): for \(z < 0\), \(\hat y = \sigma(0) = 0.5\); for \(z \ge 0\), \(\hat y = \sigma(z) \ge 0.5\). Every image is predicted cat: \(0/100 = 0.00\).</p>
+        <p>Uses: <a class="xref" href="ch11.html#activations">ranges of the activations</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q23" data-title="Two-output softmax vs one sigmoid neuron">
+      <div class="meta"><span class="t">MSQ</span><span>Softmax</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=24">Summary · Neural Nets p.24</a></div>
+      <p>Approach 1: one neuron, \(\hat y = \sigma(Wx + b)\), class 0 if \(\hat y \le 0.5\), else 1. Approach 2: two neurons, \(\hat y = \text{softmax}(Wx + b) = [\hat y_1, \hat y_2]^T\), class 0 if \(\hat y_1 \ge \hat y_2\), else 1. Choose the correct statements.</p>
+      <ol class="opts">
+        <li>Approach 2 can learn more complex models than Approach 1.</li>
+        <li>Approach 2 does not learn more complex models than Approach 1.</li>
+        <li>The number of parameters learned in Approach 1 and Approach 2 are equal.</li>
+        <li>The number of parameters learned in Approach 1 and Approach 2 are not equal.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 2 and 4</p>
+        \[\hat y_2 = \frac{e^{g_2}}{e^{g_1} + e^{g_2}} = \frac{1}{1 + e^{-(g_2 - g_1)}} = \sigma(g_2 - g_1),\qquad g_2 - g_1 = (W_2 - W_1)x + (b_2 - b_1).\]
+        <p>Two-class softmax is logistic regression with weight \(W_2 - W_1\) and bias \(b_2 - b_1\): the same linear boundary. For \(x \in \mathbb{R}^d\), Approach 1 learns \(d + 1\) parameters, Approach 2 learns \(2(d + 1)\) (one set is redundant).</p>
+        <ul><li>1 ✗ same linear boundary.</li><li>2 ✓</li><li>3 ✗ \(d + 1\) vs \(2(d + 1)\).</li><li>4 ✓</li></ul>
+        <p>Uses: <a class="xref" href="ch11.html#softmax">two-class softmax</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q24" data-title="Leaky-ReLU + softmax network: shapes and Jacobians">
+      <div class="meta"><span class="t">Work</span><span>Matrix form · softmax</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=29">Summary · Neural Nets p.29</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=30">Summary · Neural Nets p.30</a></div>
+      <p>A 2-layer network for \(K\)-class classification: \(z^{[1]} = W^{[1]}x + b^{[1]}\), \(a^{[1]} = \text{LeakyReLU}(z^{[1]}, \alpha = 0.01)\), \(z^{[2]} = W^{[2]}a^{[1]} + b^{[2]}\), \(\hat y = \text{softmax}(z^{[2]})\), \(L = -\sum_{i=1}^K y_i\ln\hat y_i\). Input \(x\) is \(D_x \times 1\), \(y \in \{0,1\}^K\) is one-hot, the hidden layer has \(D_a\) nodes, and \(\hat y_k = \exp(z_k^{[2]})/Z\), \(Z = \sum_j \exp(z_j^{[2]})\).</p>
+      <p>(i) Shapes of \(W^{[2]}, b^{[2]}\)? With a batch \(X \in \mathbb{R}^{D_x\times m}\), shape of the hidden output? (ii) \(\partial\hat y_k/\partial z_k^{[2]}\)? (iii) \(\partial\hat y_k/\partial z_i^{[2]}\), \(i \ne k\)? (iv) With \(y\) one-hot at \(k\), \(\partial L/\partial z_i^{[2]}\)? (v) \(\partial z^{[2]}/\partial a^{[1]}\)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (i) \(K \times D_a\), \(K \times 1\), \(D_a \times m\); (ii) \(\hat y_k(1 - \hat y_k)\); (iii) \(-\hat y_k\hat y_i\); (iv) \(\hat y_i - y_i\); (v) \(W^{[2]}\)</p>
+        <div class="work">
+          <div class="step"><div>\[\underset{K\times1}{z^{[2]}} = \underset{K\times D_a}{W^{[2]}}\ \underset{D_a\times1}{a^{[1]}} + \underset{K\times1}{b^{[2]}}\]</div><span class="why">(i); a batch gives one column per example: \(D_a \times m\)</span></div>
+          <div class="step"><div>\[\frac{\partial\hat y_k}{\partial z_k} = \frac{e^{z_k}Z - e^{z_k}e^{z_k}}{Z^2} = \hat y_k(1 - \hat y_k)\]</div><span class="why">(ii) same neuron</span></div>
+          <div class="step"><div>\[\frac{\partial\hat y_k}{\partial z_i} = \frac{-e^{z_k}e^{z_i}}{Z^2} = -\hat y_k\hat y_i\]</div><span class="why">(iii) different neuron</span></div>
+          <div class="step"><div>\(L = -\log\hat y_k\): \(i = k\): \(-\tfrac{1}{\hat y_k}\hat y_k(1 - \hat y_k) = \hat y_k - 1\); \(i \ne k\): \(-\tfrac1{\hat y_k}(-\hat y_k\hat y_i) = \hat y_i\)</div><span class="why">(iv) both are \(\hat y_i - y_i\)</span></div>
+          <div class="step"><div>\(\partial z_r^{[2]}/\partial a_c^{[1]} = w_{rc}\)</div><span class="why">(v) the \(K \times D_a\) matrix \(W^{[2]}\)</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch11.html#matrix-form">shapes</a>, <a class="xref" href="ch11.html#softmax-derivative">softmax derivative</a>, <a class="xref" href="ch11.html#ce-cancel">ŷ − y</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q25" data-title="ReLU then sigmoid: six derivatives">
+      <div class="meta"><span class="t">NAT</span><span>Backpropagation</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=31">Summary · Neural Nets p.31</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-Neural%20Networks%20%20anno.pdf#page=45">Combat · Neural Nets p.45</a></div>
+      <p>\(r_1 = \max(cx_1 + ex_2, 0)\), \(r_2 = \max(dx_1 + fx_2, 0)\); \(s_1 = 1/(1 + \exp(-ar_1))\), \(s_2 = 1/(1 + \exp(-br_2))\); \(y = s_1 + s_2\). Inputs \(x_1 = 1, x_2 = -1\); weights \(a = 1, b = 1, c = 4, d = 1, e = 2, f = 2\). Forward propagation gives \(r_1 = 2, r_2 = 0, s_1 = 0.9, s_2 = 0.5, y = 1.4\) (some values rounded). Using these values, compute \(\partial y/\partial a, \partial y/\partial b, \partial y/\partial c, \partial y/\partial d, \partial y/\partial e, \partial y/\partial f\). Hint: \(\sigma' = \sigma(1 - \sigma)\).</p>
+      <figure>
+<svg style="max-width:470px" viewBox="0 0 470 222" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="x1, x2 feed ReLU units r1, r2 through c, d, e, f; r1 and r2 feed sigmoid units s1, s2 through a and b; y = s1 + s2"><defs><marker id="q105" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="467" height="219" fill="#FFFBEF" stroke="#141414" stroke-width="3"/><line x1="63.0" y1="60.0" x2="152.0" y2="60.0" stroke="#141414" stroke-width="1.8" marker-end="url(#q105)"/><text x="108.0" y="50.0" font-size="12" text-anchor="middle" font-style="italic">c</text><line x1="58.5" y1="71.9" x2="156.5" y2="158.1" stroke="#141414" stroke-width="1.8" marker-end="url(#q105)"/><text x="90.0" y="92.0" font-size="12" text-anchor="middle" font-style="italic">d</text><line x1="58.5" y1="158.1" x2="156.5" y2="71.9" stroke="#141414" stroke-width="1.8" marker-end="url(#q105)"/><text x="90.0" y="142.0" font-size="12" text-anchor="middle" font-style="italic">e</text><line x1="63.0" y1="170.0" x2="152.0" y2="170.0" stroke="#141414" stroke-width="1.8" marker-end="url(#q105)"/><text x="108.0" y="182.0" font-size="12" text-anchor="middle" font-style="italic">f</text><line x1="188.0" y1="60.0" x2="282.0" y2="60.0" stroke="#141414" stroke-width="1.8" marker-end="url(#q105)"/><text x="235.0" y="52.0" font-size="12" text-anchor="middle" font-style="italic">a</text><line x1="188.0" y1="170.0" x2="282.0" y2="170.0" stroke="#141414" stroke-width="1.8" marker-end="url(#q105)"/><text x="235.0" y="162.0" font-size="12" text-anchor="middle" font-style="italic">b</text><line x1="316.4" y1="67.5" x2="403.6" y2="107.5" stroke="#141414" stroke-width="1.8" marker-end="url(#q105)"/><line x1="316.4" y1="162.5" x2="403.6" y2="122.5" stroke="#141414" stroke-width="1.8" marker-end="url(#q105)"/><circle cx="45.0" cy="60.0" r="18" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="45.0" y="64.2" font-size="12" text-anchor="middle">x₁</text><circle cx="45.0" cy="170.0" r="18" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="45.0" y="174.2" font-size="12" text-anchor="middle">x₂</text><circle cx="170.0" cy="60.0" r="18" fill="#FBE04B" stroke="#141414" stroke-width="2"/><text x="170.0" y="64.2" font-size="12" text-anchor="middle">r₁</text><circle cx="170.0" cy="170.0" r="18" fill="#FBE04B" stroke="#141414" stroke-width="2"/><text x="170.0" y="174.2" font-size="12" text-anchor="middle">r₂</text><circle cx="300.0" cy="60.0" r="18" fill="#C3F07A" stroke="#141414" stroke-width="2"/><text x="300.0" y="64.2" font-size="12" text-anchor="middle">s₁</text><circle cx="300.0" cy="170.0" r="18" fill="#C3F07A" stroke="#141414" stroke-width="2"/><text x="300.0" y="174.2" font-size="12" text-anchor="middle">s₂</text><circle cx="420.0" cy="115.0" r="18" fill="#86D3FA" stroke="#141414" stroke-width="2"/><text x="420.0" y="119.2" font-size="12" text-anchor="middle">y</text><text x="170.0" y="210.0" font-size="10" text-anchor="middle">ReLU</text><text x="300.0" y="210.0" font-size="10" text-anchor="middle">sigmoid</text><text x="420.0" y="150.0" font-size="10" text-anchor="middle">sum</text></svg>
+      </figure>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(0.18,\ 0,\ 0.09,\ 0,\ -0.09,\ 0\)</p>
+        <p>\(r_1\)'s input is \(4 - 2 = 2 > 0\) (active); \(r_2\)'s input is \(1 - 2 = -1 < 0\) (inactive, derivative 0).</p>
+        <div class="work">
+          <div class="step"><div>\(\partial y/\partial a = s_1(1 - s_1)\,r_1 = 0.9 \times 0.1 \times 2 = 0.18\)</div><span class="why">\(y \to s_1 \to a\)</span></div>
+          <div class="step"><div>\(\partial y/\partial b = s_2(1 - s_2)\,r_2 = 0.25 \times 0 = 0\)</div><span class="why">\(r_2 = 0\)</span></div>
+          <div class="step"><div>\(\partial y/\partial c = s_1(1 - s_1)\cdot a\cdot 1\cdot x_1 = 0.09\)</div><span class="why">through active \(r_1\)</span></div>
+          <div class="step"><div>\(\partial y/\partial d = s_2(1 - s_2)\cdot b\cdot 0\cdot x_1 = 0\)</div><span class="why">ReLU inactive</span></div>
+          <div class="step"><div>\(\partial y/\partial e = s_1(1 - s_1)\cdot a\cdot 1\cdot x_2 = -0.09\)</div><span class="why">\(x_2 = -1\)</span></div>
+          <div class="step"><div>\(\partial y/\partial f = 0\)</div><span class="why">ReLU inactive</span></div>
+        </div>
+        <p>With the exact \(s_1 = \sigma(2) \approx 0.8808\) the non-zero values are \(0.210, 0.105, -0.105\); the question asks for the supplied rounded values.</p>
+        <p>Uses: <a class="xref" href="ch11.html#bp-recipe">the recipe</a>, <a class="xref" href="ch11.html#ex-gate2025">inactive ReLU</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q26" data-title="∂ŷ/∂x1 for ŷ = b + z1·z2 (two paths)">
+      <div class="meta"><span class="t">MCQ</span><span>Multivariate chain rule</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=32">Summary · Neural Nets p.32</a></div>
+      <p>\(z_1(x_1, x_2) = x_1^2 + 4x_2\), \(z_2(x_1, x_2) = (x_1 + x_2)^2\), \(\hat y(z_1, z_2, b) = b + z_1z_2\). What is \(\partial\hat y/\partial x_1\)?</p>
+      <ol class="opts">
+        <li>\(4x_1\)</li>
+        <li>\(2(x_1 + x_2) + 2z_1x_2\)</li>
+        <li>\(2z_1x_1 + 2z_2(x_1 + 2x_2)\)</li>
+        <li>\(2z_2x_1 + 2z_1(x_1 + x_2)\)</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        \[\frac{\partial\hat y}{\partial x_1} = \underbrace{z_2}_{\partial\hat y/\partial z_1}\cdot\underbrace{2x_1}_{\partial z_1/\partial x_1} + \underbrace{z_1}_{\partial\hat y/\partial z_2}\cdot\underbrace{2(x_1 + x_2)}_{\partial z_2/\partial x_1}.\]
+        <ul>
+          <li>A ✗ drops both path factors.</li>
+          <li>B ✗ wrong factors on both paths.</li>
+          <li>C ✗ pairs \(z_1\) with the wrong path and differentiates \(z_2\) wrongly.</li>
+          <li>D ✓ both paths, added.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch11.html#path-sum">add the paths</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q27" data-title="Two ReLU units, sigmoid output: forward at x1 = 0.3, bias gradients">
+      <div class="meta"><span class="t">Work</span><span>Forward and backward</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=33">Summary · Neural Nets p.33</a></div>
+      <p>\(a_1 = w_{11}x_1 + b_{11}\), \(a_2 = w_{12}x_1 + b_{12}\), \(z_1 = \text{relu}(a_1)\), \(z_2 = \text{relu}(a_2)\), \(a_3 = w_{21}z_1 + w_{22}z_2 + b_{21}\), \(z_3 = \sigma(a_3)\), with \(w_{11} = 0.2,\ b_{11} = 0.04,\ w_{12} = -0.1,\ b_{12} = 0.01,\ w_{21} = w_{22} = 0.7,\ b_{21} = 0.08\) (as in the figure).</p>
+      <figure>
+<svg style="max-width:440px" viewBox="0 0 440 250" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="x1 and bias inputs feed two ReLU units z1, z2; both feed a sigmoid output z3"><defs><marker id="q106" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="437" height="247" fill="#FFFBEF" stroke="#141414" stroke-width="3"/><circle cx="45.0" cy="130.0" r="18" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="45.0" y="134.2" font-size="12" text-anchor="middle">x₁</text><circle cx="45.0" cy="30.0" r="13" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="45.0" y="33.9" font-size="11" text-anchor="middle">1</text><circle cx="45.0" cy="230.0" r="13" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="45.0" y="233.8" font-size="11" text-anchor="middle">1</text><circle cx="275.0" cy="20.0" r="13" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="275.0" y="23.9" font-size="11" text-anchor="middle">1</text><line x1="61.8" y1="123.5" x2="179.5" y2="77.9" stroke="#141414" stroke-width="1.8" marker-end="url(#q106)"/><line x1="61.8" y1="136.5" x2="179.5" y2="182.1" stroke="#141414" stroke-width="1.8" marker-end="url(#q106)"/><line x1="57.6" y1="33.2" x2="178.7" y2="64.5" stroke="#141414" stroke-width="1.8" marker-end="url(#q106)"/><line x1="57.6" y1="226.8" x2="178.7" y2="195.5" stroke="#141414" stroke-width="1.8" marker-end="url(#q106)"/><line x1="282.3" y1="30.7" x2="337.6" y2="111.8" stroke="#141414" stroke-width="1.8" marker-end="url(#q106)"/><text x="112.0" y="36.0" font-size="10" text-anchor="middle">b₁₁ = 0.04</text><text x="108.0" y="92.0" font-size="10" text-anchor="middle">w₁₁ = 0.2</text><text x="108.0" y="178.0" font-size="10" text-anchor="middle">w₁₂ = −0.1</text><text x="112.0" y="234.0" font-size="10" text-anchor="middle">b₁₂ = 0.01</text><circle cx="200.0" cy="70.0" r="22" fill="#FBE04B" stroke="#141414" stroke-width="2"/><text x="200.0" y="74.2" font-size="12" text-anchor="middle">z₁</text><circle cx="200.0" cy="190.0" r="22" fill="#FBE04B" stroke="#141414" stroke-width="2"/><text x="200.0" y="194.2" font-size="12" text-anchor="middle">z₂</text><text x="200.0" y="38.0" font-size="10" text-anchor="middle">ReLU</text><text x="200.0" y="230.0" font-size="10" text-anchor="middle">ReLU</text><line x1="220.4" y1="78.2" x2="329.6" y2="121.8" stroke="#141414" stroke-width="1.8" marker-end="url(#q106)"/><line x1="220.4" y1="181.8" x2="329.6" y2="138.2" stroke="#141414" stroke-width="1.8" marker-end="url(#q106)"/><text x="272.0" y="88.0" font-size="10" text-anchor="middle">w₂₁ = 0.7</text><text x="272.0" y="180.0" font-size="10" text-anchor="middle">w₂₂ = 0.7</text><circle cx="350.0" cy="130.0" r="22" fill="#C3F07A" stroke="#141414" stroke-width="2"/><text x="350.0" y="134.2" font-size="12" text-anchor="middle">z₃</text><text x="350.0" y="172.0" font-size="12" text-anchor="middle">σ</text><text x="335.0" y="70.0" font-size="10" text-anchor="start">b₂₁ = 0.08</text><line x1="372.0" y1="130.0" x2="420.0" y2="130.0" stroke="#141414" stroke-width="1.8" marker-end="url(#q106)"/></svg>
+      </figure>
+      <p>(i) For \(x_1 = 0.3\), compute \(z_3\) in terms of \(e\). (ii) Which class is predicted (\(\hat y = 1\) if \(z_3 > \tfrac12\))? (iii) Write \(\partial L/\partial b_{21}\) as a product of simple partial derivatives. (iv) The same for \(\partial L/\partial b_{12}\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (i) \(z_3 = 1/(1 + e^{-0.15}) \approx 0.537\); (ii) class 1; (iii), (iv) below</p>
+        <div class="work">
+          <div class="step"><div>\(a_1 = 0.2(0.3) + 0.04 = 0.10\), \(z_1 = 0.10\)</div><span class="why">active</span></div>
+          <div class="step"><div>\(a_2 = -0.1(0.3) + 0.01 = -0.02\), \(z_2 = 0\)</div><span class="why">inactive</span></div>
+          <div class="step"><div>\(a_3 = 0.7(0.10) + 0.7(0) + 0.08 = 0.15\), \(z_3 = \dfrac{1}{1 + e^{-0.15}} \approx 0.537\)</div><span class="why">\(> \tfrac12\): class 1</span></div>
+        </div>
+        \[\frac{\partial L}{\partial b_{21}} = \frac{\partial L}{\partial z_3}\cdot\frac{\partial z_3}{\partial a_3}\cdot\frac{\partial a_3}{\partial b_{21}},\qquad \frac{\partial L}{\partial b_{12}} = \frac{\partial L}{\partial z_3}\cdot\frac{\partial z_3}{\partial a_3}\cdot\frac{\partial a_3}{\partial z_2}\cdot\frac{\partial z_2}{\partial a_2}\cdot\frac{\partial a_2}{\partial b_{12}}.\]
+        <p>For this input \(\partial z_2/\partial a_2 = 0\) (since \(a_2 < 0\)), so \(\partial L/\partial b_{12} = 0\).</p>
+        <p>Uses: <a class="xref" href="ch11.html#bp-recipe">the recipe</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q28" data-title="One hidden sigmoid, three outputs: update w11 and w12">
+      <div class="meta"><span class="t">NAT</span><span>Three paths</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=34">Summary · Neural Nets p.34</a></div>
+      <p>\(x_1 = x_2 = 1\) feed a sigmoid unit with weights \(w_{11}^1 = w_{12}^1 = 1\) and bias \(-2\). It feeds three sigmoid units, each with weight 1 and bias \(-0.5\). Given \(\partial L/\partial f_1^2 = 0.8\), \(\partial L/\partial f_2^2 = 0.4\), \(\partial L/\partial f_3^2 = 0.2\) and \(\eta = 1\), find \(w_{11}^1, w_{12}^1\) after one update.</p>
+      <figure>
+<svg style="max-width:500px" viewBox="0 0 500 232" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="One hidden sigmoid neuron with weights 1,1 and bias -2 feeds three sigmoid outputs, each with weight 1 and bias -0.5"><defs><marker id="a19" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="497" height="229" fill="#FFFBEF" stroke="#141414" stroke-width="3"/><circle cx="40.0" cy="60.0" r="17" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="40.0" y="64.2" font-size="12" text-anchor="middle">x₁</text><circle cx="40.0" cy="160.0" r="17" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="40.0" y="164.2" font-size="12" text-anchor="middle">x₂</text><line x1="55.9" y1="66.1" x2="140.1" y2="98.5" stroke="#141414" stroke-width="1.8" marker-end="url(#a19)"/><line x1="55.9" y1="153.9" x2="140.1" y2="121.5" stroke="#141414" stroke-width="1.8" marker-end="url(#a19)"/><text x="96.0" y="72.0" font-size="10" text-anchor="middle">w′₁₁ = 1</text><text x="96.0" y="156.0" font-size="10" text-anchor="middle">w′₁₂ = 1</text><circle cx="170.0" cy="110.0" r="32" fill="#FBE04B" stroke="#141414" stroke-width="2"/><line x1="170.0" y1="78.0" x2="170.0" y2="142.0" stroke="#141414" stroke-width="1.5"/><text x="154.0" y="115.0" font-size="13" text-anchor="middle" font-style="italic">g′</text><text x="186.0" y="115.0" font-size="13" text-anchor="middle" font-style="italic">f′</text><text x="170.0" y="64.0" font-size="10" text-anchor="middle">b = −2</text><line x1="199.3" y1="97.2" x2="306.2" y2="50.4" stroke="#141414" stroke-width="1.8" marker-end="url(#a19)"/><circle cx="330.0" cy="40.0" r="26" fill="#C3F07A" stroke="#141414" stroke-width="2"/><line x1="330.0" y1="14.0" x2="330.0" y2="66.0" stroke="#141414" stroke-width="1.5"/><text x="317.0" y="45.0" font-size="11" text-anchor="middle" font-style="italic">g₁</text><text x="343.0" y="45.0" font-size="11" text-anchor="middle" font-style="italic">f₁</text><line x1="356.0" y1="40.0" x2="400.0" y2="40.0" stroke="#141414" stroke-width="1.8" marker-end="url(#a19)"/><text x="406.0" y="44.0" font-size="10" text-anchor="start">∂L/∂f₁ = 0.8</text><line x1="202.0" y1="110.0" x2="304.0" y2="110.0" stroke="#141414" stroke-width="1.8" marker-end="url(#a19)"/><circle cx="330.0" cy="110.0" r="26" fill="#C3F07A" stroke="#141414" stroke-width="2"/><line x1="330.0" y1="84.0" x2="330.0" y2="136.0" stroke="#141414" stroke-width="1.5"/><text x="317.0" y="115.0" font-size="11" text-anchor="middle" font-style="italic">g₂</text><text x="343.0" y="115.0" font-size="11" text-anchor="middle" font-style="italic">f₂</text><line x1="356.0" y1="110.0" x2="400.0" y2="110.0" stroke="#141414" stroke-width="1.8" marker-end="url(#a19)"/><text x="406.0" y="114.0" font-size="10" text-anchor="start">∂L/∂f₂ = 0.4</text><line x1="199.3" y1="122.8" x2="306.2" y2="169.6" stroke="#141414" stroke-width="1.8" marker-end="url(#a19)"/><circle cx="330.0" cy="180.0" r="26" fill="#C3F07A" stroke="#141414" stroke-width="2"/><line x1="330.0" y1="154.0" x2="330.0" y2="206.0" stroke="#141414" stroke-width="1.5"/><text x="317.0" y="185.0" font-size="11" text-anchor="middle" font-style="italic">g₃</text><text x="343.0" y="185.0" font-size="11" text-anchor="middle" font-style="italic">f₃</text><line x1="356.0" y1="180.0" x2="400.0" y2="180.0" stroke="#141414" stroke-width="1.8" marker-end="url(#a19)"/><text x="406.0" y="184.0" font-size="10" text-anchor="start">∂L/∂f₃ = 0.2</text><text x="258.0" y="66.0" font-size="10" text-anchor="middle">1</text><text x="258.0" y="104.0" font-size="10" text-anchor="middle">1</text><text x="258.0" y="160.0" font-size="10" text-anchor="middle">1</text><text x="330.0" y="222.0" font-size="10" text-anchor="middle">each output bias −0.5</text></svg>
+      </figure>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 0.9125 and 0.9125</p>
+        <p>Forward: hidden \(g = 1 + 1 - 2 = 0\), output 0.5; each output unit \(g = 0.5 - 0.5 = 0\), output 0.5. Every sigmoid derivative is \(0.25\).</p>
+        \[\frac{\partial L}{\partial w_{11}^1} = (0.8 + 0.4 + 0.2)\times 0.25\times 1\times 0.25\times x_1 = 1.4\times 0.0625 = 0.0875,\qquad w_{11}^1 = 1 - 0.0875 = 0.9125.\]
+        <p>\(w_{12}^1\) is the same since \(x_2 = 1\).</p>
+        <p>Uses: <a class="xref" href="ch11.html#ex-three-paths">three outgoing paths</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q29" data-title="Output r²/2 with MAE loss: update v1, v2, v3">
+      <div class="meta"><span class="t">NAT</span><span>Backpropagation</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=41">Summary · Neural Nets p.41</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=42">Summary · Neural Nets p.42</a></div>
+      <p>The last two layers are \(Z\) (3 nodes) and \(O\) (1 node), with weights \(v_1 = -0.4, v_2 = 0.6, v_3 = -0.2\). Inputs \(z_1 = 1.0, z_2 = -0.5, z_3 = 0.8\). The output is \(o_1 = r^2/2\) with \(r = v_1z_1 + v_2z_2 + v_3z_3\). Loss \(L = |y_{\text{actual}} - o_1|\) with \(y_{\text{actual}} = 0.7\). Learning rate 0.1, minibatch size 1. Find the weights after one gradient step.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(v_1 = -0.486,\ v_2 = 0.643,\ v_3 = -0.2688\)</p>
+        <div class="work">
+          <div class="step"><div>\(r = -0.4 - 0.3 - 0.16 = -0.86\)</div><span class="why">forward</span></div>
+          <div class="step"><div>\(o_1 = 0.7396/2 = 0.3698\), \(L = |0.7 - 0.3698| = 0.3302\)</div><span class="why"></span></div>
+          <div class="step"><div>\(\partial L/\partial o_1 = -1\)</div><span class="why">\(0.7 > o_1\), so \(L = 0.7 - o_1\)</span></div>
+          <div class="step"><div>\(\partial o_1/\partial r = r = -0.86\), \(\partial r/\partial v_i = z_i\)</div><span class="why">local factors</span></div>
+          <div class="step"><div>\(\partial L/\partial v_i = (-1)(-0.86)z_i = 0.86z_i\): \((0.86,\ -0.43,\ 0.688)\)</div><span class="why">keep both minus signs</span></div>
+          <div class="step"><div>\(v_i - 0.1\cdot\partial L/\partial v_i\): \(-0.486,\ 0.643,\ -0.2688\)</div><span class="why">update</span></div>
+        </div>
+        <p>Dropping the factor \(-1\) (or using \(r = +0.86\)) moves every weight the wrong way.</p>
+        <p>Uses: <a class="xref" href="ch11.html#bp-recipe">the recipe</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q30" data-title="Computation graph j = f + i²: ∂j/∂a at a=1, b=0, c=1">
+      <div class="meta"><span class="t">NAT</span><span>Several paths</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-Neural%20Networks%20%20anno.pdf#page=40">Combat · Neural Nets p.40</a></div>
+      <p>Inputs \(a, b, c\): \(d = ab\), \(e = s(d)\) (sigmoid), \(f = r(a)\) (ReLU), \(g = 3a\), \(h = 2e + f + g\), \(i = hc\), \(j = f + i^2\). With \(a = 1, b = 0, c = 1\), compute \(\partial j/\partial a\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 41</p>
+        <div class="work">
+          <div class="step"><div>\(d = 0,\ e = 0.5,\ f = 1,\ g = 3,\ h = 1 + 1 + 3 = 5,\ i = 5,\ j = 1 + 25 = 26\)</div><span class="why">forward</span></div>
+          <div class="step"><div>\(\partial j/\partial i = 2i = 10\), \(\partial j/\partial h = 2ic = 10\)</div><span class="why">backward from \(j\)</span></div>
+          <div class="step"><div>\(\partial j/\partial f = 1 + 2ic = 11\)</div><span class="why">\(f\) reaches \(j\) directly and through \(h\)</span></div>
+          <div class="step"><div>\(\partial j/\partial g = 10\), \(\partial j/\partial d = 4ic\,e(1 - e) = 5\)</div><span class="why">\(\partial h/\partial e = 2\), \(\partial e/\partial d = e(1 - e)\)</span></div>
+          <div class="step"><div>\(\partial j/\partial a = 5\cdot b + 11\cdot r'(1) + 10\cdot 3 = 0 + 11 + 30 = 41\)</div><span class="why">\(a\) feeds \(d\), \(f\), \(g\): three paths</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch11.html#path-sum">add the paths</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q31" data-title="Sigmoid/ReLU branches with BCE: ∂L/∂wA">
+      <div class="meta"><span class="t">NAT</span><span>Dead branch</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-Neural%20Networks%20%20anno.pdf#page=60">Combat · Neural Nets p.60</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-Neural%20Networks%20%20anno.pdf#page=61">Combat · Neural Nets p.61</a></div>
+      <p>No biases. \(z_1 = w_Ax_1 + w_Bx_2,\ a_1 = \sigma(z_1)\); \(z_2 = w_Ca_1,\ a_2 = \sigma(z_2)\); \(z_3 = w_Da_1,\ a_3 = \text{ReLU}(z_3)\); \(z_4 = w_Ea_2 + w_Fa_3,\ \hat y = \sigma(z_4)\); \(L = -(y\ln\hat y + (1 - y)\ln(1 - \hat y))\). Given \(x_1 = 1, x_2 = 0, y = 1\), \(w_A = \ln 3, w_B = 0, w_C = \tfrac43\ln 3, w_D = -1, w_E = \tfrac43\ln 3, w_F = 1\), find \(\partial L/\partial w_A\).</p>
+      <figure>
+<svg style="max-width:560px" viewBox="0 0 560 250" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Split-path network: x1, x2 feed (z1, a1) with sigmoid; a1 branches to (z2, a2) with sigmoid and to (z3, a3) with ReLU; both feed (z4, y-hat) with sigmoid"><defs><marker id="a18" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="557" height="247" fill="#FFFBEF" stroke="#141414" stroke-width="3"/><circle cx="40.0" cy="80.0" r="17" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="40.0" y="84.2" font-size="12" text-anchor="middle">x₁</text><circle cx="40.0" cy="170.0" r="17" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="40.0" y="174.2" font-size="12" text-anchor="middle">x₂</text><text x="40.0" y="50.0" font-size="10" text-anchor="middle">x₁ = 1</text><text x="40.0" y="203.0" font-size="10" text-anchor="middle">x₂ = 0</text><line x1="55.9" y1="86.0" x2="131.9" y2="114.5" stroke="#141414" stroke-width="1.8" marker-end="url(#a18)"/><line x1="55.9" y1="164.0" x2="131.9" y2="135.5" stroke="#141414" stroke-width="1.8" marker-end="url(#a18)"/><text x="92.0" y="92.0" font-size="11" text-anchor="middle">w<tspan baseline-shift="sub" font-size="9">A</tspan></text><text x="92.0" y="165.0" font-size="11" text-anchor="middle">w<tspan baseline-shift="sub" font-size="9">B</tspan></text><circle cx="160.0" cy="125.0" r="30" fill="#FBE04B" stroke="#141414" stroke-width="2"/><line x1="160.0" y1="95.0" x2="160.0" y2="155.0" stroke="#141414" stroke-width="1.5"/><text x="145.0" y="130.0" font-size="12" text-anchor="middle" font-style="italic">z₁</text><text x="175.0" y="130.0" font-size="12" text-anchor="middle" font-style="italic">a₁</text><text x="160.0" y="172.0" font-size="12" text-anchor="middle">σ</text><line x1="186.8" y1="111.6" x2="273.2" y2="68.4" stroke="#141414" stroke-width="1.8" marker-end="url(#a18)"/><line x1="186.8" y1="138.4" x2="273.2" y2="181.6" stroke="#141414" stroke-width="1.8" marker-end="url(#a18)"/><text x="220.0" y="76.0" font-size="11" text-anchor="middle">w<tspan baseline-shift="sub" font-size="9">C</tspan></text><text x="220.0" y="180.0" font-size="11" text-anchor="middle">w<tspan baseline-shift="sub" font-size="9">D</tspan></text><circle cx="300.0" cy="55.0" r="30" fill="#FBE04B" stroke="#141414" stroke-width="2"/><line x1="300.0" y1="25.0" x2="300.0" y2="85.0" stroke="#141414" stroke-width="1.5"/><text x="285.0" y="60.0" font-size="12" text-anchor="middle" font-style="italic">z₂</text><text x="315.0" y="60.0" font-size="12" text-anchor="middle" font-style="italic">a₂</text><text x="300.0" y="18.0" font-size="12" text-anchor="middle">σ</text><circle cx="300.0" cy="195.0" r="30" fill="#ddd" stroke="#141414" stroke-width="2"/><line x1="300.0" y1="165.0" x2="300.0" y2="225.0" stroke="#141414" stroke-width="1.5"/><text x="285.0" y="200.0" font-size="12" text-anchor="middle" font-style="italic">z₃</text><text x="315.0" y="200.0" font-size="12" text-anchor="middle" font-style="italic">a₃</text><text x="300.0" y="240.0" font-size="11" text-anchor="middle">ReLU</text><line x1="326.8" y1="68.4" x2="413.2" y2="111.6" stroke="#141414" stroke-width="1.8" marker-end="url(#a18)"/><line x1="326.8" y1="181.6" x2="413.2" y2="138.4" stroke="#141414" stroke-width="1.8" marker-end="url(#a18)"/><text x="382.0" y="76.0" font-size="11" text-anchor="middle">w<tspan baseline-shift="sub" font-size="9">E</tspan></text><text x="382.0" y="180.0" font-size="11" text-anchor="middle">w<tspan baseline-shift="sub" font-size="9">F</tspan></text><circle cx="440.0" cy="125.0" r="30" fill="#FBE04B" stroke="#141414" stroke-width="2"/><line x1="440.0" y1="95.0" x2="440.0" y2="155.0" stroke="#141414" stroke-width="1.5"/><text x="425.0" y="130.0" font-size="12" text-anchor="middle" font-style="italic">z₄</text><text x="455.0" y="130.0" font-size="12" text-anchor="middle" font-style="italic">ŷ</text><text x="440.0" y="172.0" font-size="12" text-anchor="middle">σ</text><line x1="470.0" y1="125.0" x2="520.0" y2="125.0" stroke="#141414" stroke-width="1.8" marker-end="url(#a18)"/><text x="526.0" y="129.0" font-size="13" text-anchor="start" font-style="italic">L</text></svg>
+      </figure>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(-(\ln 3)^2/64 \approx -0.0189\)</p>
+        <p>Forward: \(z_1 = \ln 3,\ a_1 = \tfrac34\); \(z_2 = \ln 3,\ a_2 = \tfrac34\); \(z_3 = -\tfrac34,\ a_3 = 0\); \(z_4 = \ln 3,\ \hat y = \tfrac34\). The ReLU branch is inactive, so only the sigmoid branch carries gradient:</p>
+        \[\frac{\partial L}{\partial w_A} = -\frac{1}{\hat y}\cdot\hat y(1 - \hat y)\cdot w_E\cdot a_2(1 - a_2)\cdot w_C\cdot a_1(1 - a_1)\cdot x_1 = -\tfrac14\cdot\tfrac43\ln 3\cdot\tfrac3{16}\cdot\tfrac43\ln 3\cdot\tfrac3{16} = -\frac{(\ln 3)^2}{64}.\]
+        <p>Uses: <a class="xref" href="ch11.html#ex-split-path">a dead branch</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q32" data-title="GATE 2025: ReLU network, ∂y/∂a and ∂y/∂f">
+      <div class="meta"><span class="t">MCQ</span><span>GATE DA 2025</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-Neural%20Networks%20%20anno.pdf#page=65">Combat · Neural Nets p.65</a></div>
+      <p>The network has inputs \(u, v\), weights \(a, b, c, d, e, f\) and output \(y = R\big(e\,R(au + bv) + f\,R(cu + dv)\big)\), no biases; \(R\) denotes the ReLU function \(R(x) = \max(0, x)\). Given \(u = 2, v = 3\), \(a = 1, b = 1, c = 1, d = -1, e = 4, f = -1\), which one is correct?</p>
+      <figure>
+<svg style="max-width:500px" viewBox="0 0 500 230" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Inputs u and v feed two ReLU units through weights a, b (upper) and c, d (lower); these feed an output ReLU through e and f"><defs><marker id="q104" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="497" height="227" fill="#FFFBEF" stroke="#141414" stroke-width="3"/><circle cx="45.0" cy="60.0" r="18" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="45.0" y="64.5" font-size="13" text-anchor="middle">u</text><circle cx="45.0" cy="180.0" r="18" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="45.0" y="184.6" font-size="13" text-anchor="middle">v</text><line x1="63.0" y1="60.0" x2="185.0" y2="60.0" stroke="#141414" stroke-width="1.8" marker-end="url(#q104)"/><line x1="59.7" y1="169.6" x2="190.5" y2="77.3" stroke="#141414" stroke-width="1.8" marker-end="url(#q104)"/><line x1="59.7" y1="70.4" x2="190.5" y2="162.7" stroke="#141414" stroke-width="1.8" marker-end="url(#q104)"/><line x1="63.0" y1="180.0" x2="185.0" y2="180.0" stroke="#141414" stroke-width="1.8" marker-end="url(#q104)"/><text x="130.0" y="52.0" font-size="12" text-anchor="middle" font-style="italic">a</text><text x="92.0" y="98.0" font-size="12" text-anchor="middle" font-style="italic">c</text><text x="92.0" y="150.0" font-size="12" text-anchor="middle" font-style="italic">b</text><text x="130.0" y="194.0" font-size="12" text-anchor="middle" font-style="italic">d</text><circle cx="215.0" cy="60.0" r="30" fill="#FBE04B" stroke="#141414" stroke-width="2"/><text x="215.0" y="64.9" font-size="14" text-anchor="middle">R</text><circle cx="215.0" cy="180.0" r="30" fill="#FBE04B" stroke="#141414" stroke-width="2"/><text x="215.0" y="184.9" font-size="14" text-anchor="middle">R</text><line x1="243.4" y1="69.7" x2="361.6" y2="110.3" stroke="#141414" stroke-width="1.8" marker-end="url(#q104)"/><line x1="243.4" y1="170.3" x2="361.6" y2="129.7" stroke="#141414" stroke-width="1.8" marker-end="url(#q104)"/><text x="312.0" y="80.0" font-size="12" text-anchor="middle" font-style="italic">e</text><text x="312.0" y="170.0" font-size="12" text-anchor="middle" font-style="italic">f</text><circle cx="390.0" cy="120.0" r="30" fill="#FBE04B" stroke="#141414" stroke-width="2"/><text x="390.0" y="124.9" font-size="14" text-anchor="middle">R</text><line x1="420.0" y1="120.0" x2="470.0" y2="120.0" stroke="#141414" stroke-width="1.8" marker-end="url(#q104)"/><text x="476.0" y="125.0" font-size="13" text-anchor="start" font-style="italic">y</text></svg>
+      </figure>
+      <ol class="opts">
+        <li>\(\partial y/\partial a = 8,\ \partial y/\partial f = 0\)</li>
+        <li>\(\partial y/\partial a = 1,\ \partial y/\partial f = 0\)</li>
+        <li>\(\partial y/\partial a = 1,\ \partial y/\partial f = -1\)</li>
+        <li>\(\partial y/\partial a = 2,\ \partial y/\partial f = -1\)</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <p>Forward: upper \(P_2 = 2 + 3 = 5\), \(R_2 = 5\); lower \(P_3 = 2 - 3 = -1\), \(R_3 = 0\); output \(P_1 = 4(5) + (-1)(0) = 20\), \(y = 20\).</p>
+        <p>\(\partial y/\partial a = 1\cdot e\cdot 1\cdot u = 4 \times 2 = 8\); \(\partial y/\partial f = 1\cdot R_3 = 0\).</p>
+        <ul><li>A ✓</li><li>B ✗ misses \(e\) and \(u\).</li><li>C ✗ both wrong; \(f\) multiplies \(R_3 = 0\).</li><li>D ✗ both wrong.</li></ul>
+        <p>Uses: <a class="xref" href="ch11.html#ex-gate2025">ReLU network example</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q33" data-title="p inputs, m hidden layers of k units, scalar output: weights">
+      <div class="meta"><span class="t">MCQ</span><span>Counting parameters</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=37">Summary · Neural Nets p.37</a></div>
+      <p>A fully connected feed-forward network does regression from a \(p\)-dimensional input to a scalar output. It has \(m\) hidden layers of \(k\) units each. Ignoring bias terms, how many trainable parameters does it have?</p>
+      <ol class="opts">
+        <li>\(pk + mk^2\)</li>
+        <li>\(pk + mk^2 + k\)</li>
+        <li>\(pk + (m - 1)k^2 + k\)</li>
+        <li>\(p^2 + (m - 1)pk + k\)</li>
+        <li>\(p^2 + (m - 1)pk + k^2\)</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>Input → first hidden: \(pk\). Between the \(m\) hidden layers there are \(m - 1\) gaps of \(k^2\). Last hidden → output: \(k\). Check with \(m = 3\): \(pk + 2k^2 + k\).</p>
+        <ul><li>A ✗ one \(k^2\) too many and no output edges.</li><li>B ✗ one \(k^2\) too many.</li><li>C ✓</li><li>D ✗ no \(p^2\) term exists.</li><li>E ✗ same.</li></ul>
+        <p>Uses: <a class="xref" href="ch11.html#params">counting parameters</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q34" data-title="Sparse 3-3-2-1 network: total parameters">
+      <div class="meta"><span class="t">NAT</span><span>Counting parameters</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-Neural%20Networks%20%20anno.pdf#page=23">Combat · Neural Nets p.23</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=23">Summary · Neural Nets p.23</a></div>
+      <p>How many trainable parameters (weights + biases, one bias per neuron) does this network have? Layers of 3, 3, 2, 1 neurons after the 3 inputs: \(x_1\) feeds all three first-layer neurons, \(x_2\) the top two, \(x_3\) the bottom two; after that, consecutive layers are fully connected.</p>
+      <figure>
+<svg style="max-width:460px" viewBox="0 0 460 230" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Network with 3 inputs, 3 then 2 hidden neurons and 1 output; x1 feeds all three first-layer neurons, x2 the top two, x3 the bottom two"><defs><marker id="q107" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="457" height="227" fill="#FFFBEF" stroke="#141414" stroke-width="3"/><line x1="56.0" y1="50.0" x2="143.0" y2="50.0" stroke="#141414" stroke-width="1.3" marker-end="url(#q107)"/><line x1="53.6" y1="58.5" x2="145.6" y2="116.0" stroke="#141414" stroke-width="1.3" marker-end="url(#q107)"/><line x1="50.0" y1="62.5" x2="149.4" y2="186.7" stroke="#141414" stroke-width="1.3" marker-end="url(#q107)"/><line x1="53.6" y1="116.5" x2="145.6" y2="59.0" stroke="#141414" stroke-width="1.3" marker-end="url(#q107)"/><line x1="56.0" y1="125.0" x2="143.0" y2="125.0" stroke="#141414" stroke-width="1.3" marker-end="url(#q107)"/><line x1="53.6" y1="191.5" x2="145.6" y2="134.0" stroke="#141414" stroke-width="1.3" marker-end="url(#q107)"/><line x1="56.0" y1="200.0" x2="143.0" y2="200.0" stroke="#141414" stroke-width="1.3" marker-end="url(#q107)"/><line x1="176.3" y1="54.8" x2="263.7" y2="80.2" stroke="#141414" stroke-width="1.3" marker-end="url(#q107)"/><line x1="172.3" y1="61.8" x2="267.7" y2="153.2" stroke="#141414" stroke-width="1.3" marker-end="url(#q107)"/><line x1="176.1" y1="119.6" x2="263.9" y2="90.4" stroke="#141414" stroke-width="1.3" marker-end="url(#q107)"/><line x1="176.1" y1="130.4" x2="263.9" y2="159.6" stroke="#141414" stroke-width="1.3" marker-end="url(#q107)"/><line x1="172.3" y1="188.2" x2="267.7" y2="96.8" stroke="#141414" stroke-width="1.3" marker-end="url(#q107)"/><line x1="176.3" y1="195.2" x2="263.7" y2="169.8" stroke="#141414" stroke-width="1.3" marker-end="url(#q107)"/><line x1="296.0" y1="90.8" x2="373.1" y2="118.8" stroke="#141414" stroke-width="1.3" marker-end="url(#q107)"/><line x1="296.0" y1="159.2" x2="373.1" y2="131.2" stroke="#141414" stroke-width="1.3" marker-end="url(#q107)"/><circle cx="40.0" cy="50.0" r="16" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="40.0" y="54.2" font-size="12" text-anchor="middle">x₁</text><circle cx="40.0" cy="125.0" r="16" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="40.0" y="129.2" font-size="12" text-anchor="middle">x₂</text><circle cx="40.0" cy="200.0" r="16" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="40.0" y="204.2" font-size="12" text-anchor="middle">x₃</text><circle cx="160.0" cy="50.0" r="17" fill="#FBE04B" stroke="#141414" stroke-width="2"/><circle cx="160.0" cy="125.0" r="17" fill="#FBE04B" stroke="#141414" stroke-width="2"/><circle cx="160.0" cy="200.0" r="17" fill="#FBE04B" stroke="#141414" stroke-width="2"/><circle cx="280.0" cy="85.0" r="17" fill="#86D3FA" stroke="#141414" stroke-width="2"/><circle cx="280.0" cy="165.0" r="17" fill="#86D3FA" stroke="#141414" stroke-width="2"/><circle cx="390.0" cy="125.0" r="18" fill="#C3F07A" stroke="#141414" stroke-width="2"/><line x1="408.0" y1="125.0" x2="440.0" y2="125.0" stroke="#141414" stroke-width="1.8" marker-end="url(#q107)"/></svg>
+      </figure>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 21</p>
+        <p>Weights = edges: \(7 + 6 + 2 = 15\) (count the 7 input edges actually drawn). Biases = neurons: \(3 + 2 + 1 = 6\). Total \(21\). (Fully connected it would be \(17 + 6 = 23\).)</p>
+        <p>Uses: <a class="xref" href="ch11.html#params">weights = edges, biases = neurons</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q35" data-title="10 inputs, hidden units use odd inputs only: parameters">
+      <div class="meta"><span class="t">NAT</span><span>Counting parameters</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-Neural%20Networks%20%20anno.pdf#page=24">Combat · Neural Nets p.24</a></div>
+      <p>A network has 10 inputs \(x_1, \ldots, x_{10}\), one hidden layer of two units \(h_1, h_2\) and one output \(y\). Each hidden unit is connected only to the inputs with odd indices; the output is connected to both hidden units. Every hidden and output unit has its own bias. Total trainable parameters?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 15</p>
+        <p>Odd inputs: \(x_1, x_3, x_5, x_7, x_9\), five each: \(5 + 5 = 10\) weights; output: 2 weights; biases: 3. Total \(10 + 2 + 3 = 15\).</p>
+        <p>Uses: <a class="xref" href="ch11.html#params">counting parameters</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q36" data-title="1200 samples, mini-batch 24: backward passes per epoch">
+      <div class="meta"><span class="t">MCQ</span><span>Batches and epochs</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-Neural%20Networks%20%20anno.pdf#page=56">Combat · Neural Nets p.56</a></div>
+      <p>Mini-batch gradient descent on 1,200 training samples with a fixed mini-batch size of 24; one backward pass per mini-batch. How many backward passes in one epoch?</p>
+      <ol class="opts"><li>1,200</li><li>600</li><li>50</li><li>24</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C (50)</p>
+        <p>One epoch passes over all samples once: \(1200/24 = 50\) mini-batches, so 50 backward passes.</p>
+        <ul><li>A ✗ counts samples.</li><li>B ✗ wrong divisor.</li><li>C ✓</li><li>D ✗ that is the batch size.</li></ul>
+        <p>Uses: <a class="xref" href="ch11.html#training-loop">iteration and epoch</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q37" data-title="Same initial weights everywhere: what is the same?">
+      <div class="meta"><span class="t">MSQ</span><span>Symmetry</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=43">Summary · Neural Nets p.43</a></div>
+      <p>A fully connected network has inputs \(x_1, \ldots, x_d\), hidden layers of 4, 4 and 2 neurons, and one output neuron. The weights are initialised to the same value across the entire network, all biases are equal, the learning rate is fixed, and all neurons in a layer have the same activation. Which statements are true? ("A particular layer" means a hidden layer.)</p>
+      <ol class="opts">
+        <li>All neurons will produce the same output.</li>
+        <li>The gradient of the loss with respect to the weights will be the same for each neuron.</li>
+        <li>Neurons in a particular layer will have the same output.</li>
+        <li>In a particular layer, the gradient of the loss with respect to the weights will be the same for all neurons.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 3 and 4</p>
+        <p>Neurons in one hidden layer receive identical inputs with identical weights and the same activation, so they compute the same output. They also send it on with identical outgoing weights towards the single output, so they get the same gradient, and stay identical after each update. Different layers receive different inputs.</p>
+        <ul><li>1 ✗ outputs differ between layers.</li><li>2 ✗ gradients differ between layers.</li><li>3 ✓</li><li>4 ✓</li></ul>
+        <p>Uses: <a class="xref" href="ch11.html#symmetry">symmetry problem</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q38" data-title="Vanishing gradients with sigmoid units: true statements">
+      <div class="meta"><span class="t">MSQ</span><span>Vanishing gradients</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=48">Summary · Neural Nets p.48</a></div>
+      <p>Which statements are true about the vanishing gradient problem for sigmoid units?</p>
+      <ol class="opts">
+        <li>Deeper neural networks tend to be more susceptible to vanishing gradients.</li>
+        <li>Using ReLU units instead of sigmoid units can reduce this problem.</li>
+        <li>If a unit has the vanishing gradient problem for one training point, it has the problem for every training point.</li>
+        <li>Networks with sigmoid units don't have this problem if they're trained with the cross-entropy loss function.</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A and B</p>
+        <ul>
+          <li>A ✓ more layers multiply more small factors.</li>
+          <li>B ✓ ReLU's derivative is 1 for positive inputs.</li>
+          <li>C ✗ saturation depends on the unit's input, which differs between points.</li>
+          <li>D ✗ the problem comes from backpropagating through saturated hidden activations, not from the loss.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch11.html#vanishing">vanishing gradients</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q39" data-title="Technique that addresses exploding gradients">
+      <div class="meta"><span class="t">MCQ</span><span>Exploding gradients</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=54">Summary · Neural Nets p.54</a></div>
+      <p>Which technique can be implemented to address the exploding gradient problem?</p>
+      <ol class="opts"><li>Use SGD optimisation.</li><li>Oversample the minority class.</li><li>Increase the batch size.</li><li>Impose gradient clipping.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <ul><li>A ✗ the optimiser does not bound the gradient.</li><li>B ✗ that addresses class imbalance.</li><li>C ✗ a larger batch reduces noise, not scale.</li><li>D ✓ clipping caps gradients above a threshold.</li></ul>
+        <p>Uses: <a class="xref" href="ch11.html#exploding">exploding gradients</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch11-q40" data-title="Test error 10× training error: biggest improvement">
+      <div class="meta"><span class="t">MCQ</span><span>Overfitting</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=49">Summary · Neural Nets p.49</a></div>
+      <p>A network for 2-D regression has 3 hidden layers of sigmoid units, trained for 1000 epochs with an \(L_2\) penalty on each hidden layer. 5-fold cross-validation chose 6, 4 and 3 neurons for the three hidden layers. The test error is 10 times the training error, and the validation error stopped improving long before epoch 1000. Which change is most likely to bring the biggest improvement?</p>
+      <ol class="opts">
+        <li>Doing 10-fold cross-validation</li>
+        <li>Implementing early stopping</li>
+        <li>Adding a fourth hidden layer</li>
+        <li>Using ReLU activations instead of sigmoid</li>
+        <li>Using an \(L_1\) penalty instead of \(L_2\)</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>Test error far above training error means overfitting, and a validation error that stopped improving long ago points at training for a fixed 1000 epochs.</p>
+        <ul>
+          <li>A ✗ more folds change how hyperparameters are estimated, not the overfitting.</li>
+          <li>B ✓ stops where the validation error starts rising.</li>
+          <li>C ✗ more capacity makes overfitting worse.</li>
+          <li>D ✗ ReLU helps vanishing gradients, not overfitting.</li>
+          <li>E ✗ a penalty is already present; changing its type is a marginal change.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch11.html#overfitting">reducing overfitting</a></p>
+      </details>
+    </div>
+
+    <!-- ======================= EXTRA ======================= -->
+    <h2 id="extra">Extra practice</h2>
+
+    <div class="q extra" id="ch11-q41" data-title="Which way should W point?">
+      <div class="meta"><span class="t">Work</span><span>Boundary geometry</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=3">Summary · Neural Nets p.3</a></div>
+      <p>We want the hyperplane \(\sum_{i=1}^{N+1} w_iX_i = 0\) (bias absorbed, \(X_{N+1} = 1\)) that separates a positive and a negative group of points. How is \(W\) related to the hyperplane, and should \(W\) point towards the positive or the negative class?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(W\) is perpendicular to the hyperplane and points towards the positive class.</p>
+        <p>\(W^TX = 0\) is the set of points orthogonal to \(W\), so \(W\) is normal to the boundary. The rule predicts positive when \(W^TX \ge 0\), i.e. when the angle between \(W\) and \(X\) is at most \(90^\circ\): the positive points must lie on the side \(W\) points to. Exact numbers cannot be read off an unscaled sketch; the direction is what matters.</p>
+        <p>Uses: <a class="xref" href="ch11.html#geometry">the weight vector</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q42" data-title="Two statements: convergence and XOR">
+      <div class="meta"><span class="t">MCQ</span><span>Perceptron facts</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=11">Summary · Neural Nets p.11</a></div>
+      <p>A. A perceptron is guaranteed to perfectly learn a given linearly separable function within a finite number of training steps. B. A single perceptron can compute the XOR function.</p>
+      <ol class="opts"><li>Both statements are true.</li><li>Both statements are false.</li><li>Statement A is true, Statement B is false.</li><li>Statement B is true, Statement A is false.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 3</p>
+        <p>A is the convergence theorem (separable data, finitely many mistakes). B is false: XOR is not linearly separable.</p>
+        <ul><li>1 ✗ B is false.</li><li>2 ✗ A is true.</li><li>3 ✓</li><li>4 ✗ reversed.</li></ul>
+        <p>Uses: <a class="xref" href="ch11.html#convergence">convergence</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q43" data-title="Perceptron rule in a transformed feature space">
+      <div class="meta"><span class="t">MCQ</span><span>Perceptron facts</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=13">Summary · Neural Nets p.13</a></div>
+      <p>True or false: data \((X, Y)\) has a non-linear decision boundary, but a function \(\mathcal{F}\) maps it to \((\mathcal{F}(X), Y)\), which is linearly separable. Is this modified perceptron update correct? If \(\operatorname{sign}(w\mathcal{F}(x^{(i)}) + b) \ne y^{(i)}\): \(w' = w + y^{(i)}\mathcal{F}(x^{(i)})\), \(b' = b + y^{(i)}\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: True</p>
+        <p>It is the ordinary perceptron rule applied to the transformed vectors \(\mathcal{F}(x)\); the bias update is unchanged. Since the transformed data is separable, it converges.</p>
+        <p>Uses: <a class="xref" href="ch11.html#perceptron-facts">perceptron facts</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q44" data-title="Are all seen examples weighted equally?">
+      <div class="meta"><span class="t">MCQ</span><span>Perceptron facts</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=13">Summary · Neural Nets p.13</a></div>
+      <p>True or false: all examples \((x, y)\) that the perceptron algorithm has seen are weighted equally.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: False</p>
+        <p>Only mistakes change the weights; a correctly classified example gives \(\Delta w = 0\).</p>
+        <p>Uses: <a class="xref" href="ch11.html#training-rule">only mistakes update</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q45" data-title="Add a far, correctly classified point and retrain: which boundaries change?">
+      <div class="meta"><span class="t">MSQ</span><span>Which points matter</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=41">Summary · Neural Nets p.41</a></div>
+      <p>A model is trained on a linearly separable training set. A new labelled point arrives that is correctly classified and far from the decision boundary (well outside the SVM's margin). It is added to the training set and the model retrained. In which cases is the boundary likely to change? (Take the perceptron to continue from its trained weights, the SVM to be hard-margin, and logistic regression to be regularised.)</p>
+      <ol class="opts"><li>Perceptron.</li><li>Logistic regression.</li><li>SVM.</li><li>Gaussian discriminant analysis.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B and D</p>
+        <ul>
+          <li>A ✗ a correctly classified point triggers no perceptron update.</li>
+          <li>B ✓ the logistic loss has a term for every point, so even a far, correct point typically shifts the fit slightly.</li>
+          <li>C ✗ a point beyond the margin is not a support vector; the maximum-margin boundary stays.</li>
+          <li>D ✓ GDA estimates the class means and covariance from all points, so they change and, typically, so does the boundary.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch11.html#perceptron-facts">only mistakes update</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q46" data-title="XOR (±1 coding): which feature transformation makes it separable">
+      <div class="meta"><span class="t">MCQ</span><span>Feature maps</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=50">Summary · Neural Nets p.50</a></div>
+      <p>XOR with labels: \((-1, -1) \to -1\), \((1, -1) \to 1\), \((-1, 1) \to 1\), \((1, 1) \to -1\). Which transformation makes it linearly separable?</p>
+      <ol class="opts"><li>Rotating \(x_1\) and \(x_2\) by a fixed angle.</li><li>Adding a third dimension \(z = x_1x_2\).</li><li>Adding a third dimension \(z = x_1^2 + x_2^2\).</li><li>None of the above.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>\(z = x_1x_2\) is \(1, -1, -1, 1\) for the four points: \(+1\) for every \(y = -1\) point, \(-1\) for every \(y = +1\) point. The plane \(z = 0\) separates them.</p>
+        <ul><li>A ✗ a rotation keeps the XOR pattern.</li><li>B ✓</li><li>C ✗ \(x_1^2 + x_2^2 = 2\) for all four points: no information.</li><li>D ✗ B works.</li></ul>
+        <p>Uses: <a class="xref" href="ch11.html#perceptron-facts">transformed features</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q47" data-title="Two V shapes: fewest ReLU units in one hidden layer">
+      <div class="meta"><span class="t">MCQ</span><span>ReLU boundaries</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=38">Summary · Neural Nets p.38</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=39">Summary · Neural Nets p.39</a></div>
+      <p>Dots lie on an inverted V: \((x, x + 1)\) for \(x = 0, 0.2, \ldots, 2.4\), the peak \((2.5, 3.5)\), then \((x, 6 - x)\) for \(x = 2.7, 2.9, \ldots, 4.9\). Crosses lie on a V below and to the right: \((x, 5 - x)\) for \(x = 3, 3.2, \ldots, 5.4\), the bottom \((5.5, -0.5)\), then \((x, x - 6)\) for \(x = 5.7, 5.9, \ldots, 7.9\). The network has one hidden layer of ReLU units and one linear output \(F = \sum_k v_k\,\text{ReLU}(\ell_k) + c\) (with a bias \(c\), no direct input-to-output connections); a point is a dot if \(F > 0\). What is the smallest number of hidden units that separates this training set?</p>
+      <figure>
+<svg style="max-width:480px" viewBox="0 0 480 260" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Dots on an inverted V rising from (0,1) to (2.5,3.5) and falling to (4.9,1.1); crosses on a V falling from (3,2) to (5.5,-0.5) and rising to (7.9,1.9)"><defs><marker id="q103" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="477" height="257" fill="#FFFBEF" stroke="#141414" stroke-width="3"/><line x1="24.4" y1="220.0" x2="471.6" y2="220.0" stroke="#141414" stroke-width="1.2"/><line x1="40.0" y1="256.0" x2="40.0" y2="40.0" stroke="#141414" stroke-width="1.2"/><line x1="40.0" y1="217.0" x2="40.0" y2="223.0" stroke="#141414" stroke-width="1"/><text x="40.0" y="235.0" font-size="9" text-anchor="middle">0</text><line x1="92.0" y1="217.0" x2="92.0" y2="223.0" stroke="#141414" stroke-width="1"/><text x="92.0" y="235.0" font-size="9" text-anchor="middle">1</text><line x1="144.0" y1="217.0" x2="144.0" y2="223.0" stroke="#141414" stroke-width="1"/><text x="144.0" y="235.0" font-size="9" text-anchor="middle">2</text><line x1="196.0" y1="217.0" x2="196.0" y2="223.0" stroke="#141414" stroke-width="1"/><text x="196.0" y="235.0" font-size="9" text-anchor="middle">3</text><line x1="248.0" y1="217.0" x2="248.0" y2="223.0" stroke="#141414" stroke-width="1"/><text x="248.0" y="235.0" font-size="9" text-anchor="middle">4</text><line x1="300.0" y1="217.0" x2="300.0" y2="223.0" stroke="#141414" stroke-width="1"/><text x="300.0" y="235.0" font-size="9" text-anchor="middle">5</text><line x1="352.0" y1="217.0" x2="352.0" y2="223.0" stroke="#141414" stroke-width="1"/><text x="352.0" y="235.0" font-size="9" text-anchor="middle">6</text><line x1="404.0" y1="217.0" x2="404.0" y2="223.0" stroke="#141414" stroke-width="1"/><text x="404.0" y="235.0" font-size="9" text-anchor="middle">7</text><line x1="456.0" y1="217.0" x2="456.0" y2="223.0" stroke="#141414" stroke-width="1"/><text x="456.0" y="235.0" font-size="9" text-anchor="middle">8</text><line x1="37.0" y1="175.0" x2="43.0" y2="175.0" stroke="#141414" stroke-width="1"/><text x="34.0" y="178.0" font-size="9" text-anchor="end">1</text><line x1="37.0" y1="130.0" x2="43.0" y2="130.0" stroke="#141414" stroke-width="1"/><text x="34.0" y="133.0" font-size="9" text-anchor="end">2</text><line x1="37.0" y1="85.0" x2="43.0" y2="85.0" stroke="#141414" stroke-width="1"/><text x="34.0" y="88.0" font-size="9" text-anchor="end">3</text><circle cx="40.0" cy="175.0" r="3.5" fill="#141414"/><circle cx="50.4" cy="166.0" r="3.5" fill="#141414"/><circle cx="60.8" cy="157.0" r="3.5" fill="#141414"/><circle cx="71.2" cy="148.0" r="3.5" fill="#141414"/><circle cx="81.6" cy="139.0" r="3.5" fill="#141414"/><circle cx="92.0" cy="130.0" r="3.5" fill="#141414"/><circle cx="102.4" cy="121.0" r="3.5" fill="#141414"/><circle cx="112.8" cy="112.0" r="3.5" fill="#141414"/><circle cx="123.2" cy="103.0" r="3.5" fill="#141414"/><circle cx="133.6" cy="94.0" r="3.5" fill="#141414"/><circle cx="144.0" cy="85.0" r="3.5" fill="#141414"/><circle cx="154.4" cy="76.0" r="3.5" fill="#141414"/><circle cx="164.8" cy="67.0" r="3.5" fill="#141414"/><circle cx="170.0" cy="62.5" r="3.5" fill="#141414"/><circle cx="180.4" cy="71.5" r="3.5" fill="#141414"/><circle cx="190.8" cy="80.5" r="3.5" fill="#141414"/><circle cx="201.2" cy="89.5" r="3.5" fill="#141414"/><circle cx="211.6" cy="98.5" r="3.5" fill="#141414"/><circle cx="222.0" cy="107.5" r="3.5" fill="#141414"/><circle cx="232.4" cy="116.5" r="3.5" fill="#141414"/><circle cx="242.8" cy="125.5" r="3.5" fill="#141414"/><circle cx="253.2" cy="134.5" r="3.5" fill="#141414"/><circle cx="263.6" cy="143.5" r="3.5" fill="#141414"/><circle cx="274.0" cy="152.5" r="3.5" fill="#141414"/><circle cx="284.4" cy="161.5" r="3.5" fill="#141414"/><circle cx="294.8" cy="170.5" r="3.5" fill="#141414"/><text x="196.0" y="134.0" font-size="12" text-anchor="middle" fill="#666">×</text><text x="206.4" y="143.0" font-size="12" text-anchor="middle" fill="#666">×</text><text x="216.8" y="152.0" font-size="12" text-anchor="middle" fill="#666">×</text><text x="227.2" y="161.0" font-size="12" text-anchor="middle" fill="#666">×</text><text x="237.6" y="170.0" font-size="12" text-anchor="middle" fill="#666">×</text><text x="248.0" y="179.0" font-size="12" text-anchor="middle" fill="#666">×</text><text x="258.4" y="188.0" font-size="12" text-anchor="middle" fill="#666">×</text><text x="268.8" y="197.0" font-size="12" text-anchor="middle" fill="#666">×</text><text x="279.2" y="206.0" font-size="12" text-anchor="middle" fill="#666">×</text><text x="289.6" y="215.0" font-size="12" text-anchor="middle" fill="#666">×</text><text x="300.0" y="224.0" font-size="12" text-anchor="middle" fill="#666">×</text><text x="310.4" y="233.0" font-size="12" text-anchor="middle" fill="#666">×</text><text x="320.8" y="242.0" font-size="12" text-anchor="middle" fill="#666">×</text><text x="326.0" y="246.5" font-size="12" text-anchor="middle" fill="#666">×</text><text x="336.4" y="237.5" font-size="12" text-anchor="middle" fill="#666">×</text><text x="346.8" y="228.5" font-size="12" text-anchor="middle" fill="#666">×</text><text x="357.2" y="219.5" font-size="12" text-anchor="middle" fill="#666">×</text><text x="367.6" y="210.5" font-size="12" text-anchor="middle" fill="#666">×</text><text x="378.0" y="201.5" font-size="12" text-anchor="middle" fill="#666">×</text><text x="388.4" y="192.5" font-size="12" text-anchor="middle" fill="#666">×</text><text x="398.8" y="183.5" font-size="12" text-anchor="middle" fill="#666">×</text><text x="409.2" y="174.5" font-size="12" text-anchor="middle" fill="#666">×</text><text x="419.6" y="165.5" font-size="12" text-anchor="middle" fill="#666">×</text><text x="430.0" y="156.5" font-size="12" text-anchor="middle" fill="#666">×</text><text x="440.4" y="147.5" font-size="12" text-anchor="middle" fill="#666">×</text><text x="450.8" y="138.5" font-size="12" text-anchor="middle" fill="#666">×</text></svg>
+      </figure>
+      <ol class="opts"><li>1</li><li>2</li><li>3</li><li>More than 3</li><li>It cannot be separated using only one hidden layer of any number of ReLU units</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C (3)</p>
+        <p>The boundary must zig-zag: up along the left arm, down between the two parallel arms, up again: \(y = x + 0.5\) (\(x \le 2.5\)), \(y = 5.5 - x\) (\(2.5 \le x \le 5.5\)), \(y = x - 5.5\) (\(x \ge 5.5\)). A one-hidden-layer ReLU network computes \(F = \sum_k v_k\,\text{ReLU}(\ell_k) + c\), a continuous piecewise-linear function; each unit adds a bend along its own kink line.</p>
+        <p>Three units that work: \(h_1 = \text{ReLU}(y - x + 10)\), \(h_2 = \text{ReLU}(x - 2.5)\), \(h_3 = \text{ReLU}(x - 5.5)\), \(F = h_1 + 2h_2 - 2h_3 - 10.5\).</p>
+        <table class="rel">
+          <tr><th>region</th><th>\(F\)</th><th>boundary \(F = 0\)</th></tr>
+          <tr><td>\(x \le 2.5\)</td><td>\(y - x - 0.5\)</td><td>\(y = x + 0.5\)</td></tr>
+          <tr><td>\(2.5 \le x \le 5.5\)</td><td>\(y + x - 5.5\)</td><td>\(y = 5.5 - x\)</td></tr>
+          <tr><td>\(x \ge 5.5\)</td><td>\(y - x + 5.5\)</td><td>\(y = x - 5.5\)</td></tr>
+        </table>
+        <p>Every dot gives \(F = +0.5\), every cross \(F = -0.5\). In this construction \(h_1\) is active on all the data and gives the boundary its tilt, and \(h_2\), \(h_3\) each add one bend. Two units are not enough: with two units one class region is convex (an intersection of half-planes), yet the convex hull of each class here contains a point of the other class (the cross \((3, 2)\) lies inside the triangle of dots \((0,1), (2.5,3.5), (4.9,1.1)\), and the dot \((4.9, 1.1)\) inside the triangle of crosses \((3,2), (5.5,-0.5), (7.9,1.9)\)).</p>
+        <ul><li>A ✗ one unit gives a single straight boundary.</li><li>B ✗ one class would be convex.</li><li>C ✓</li><li>D ✗ three suffice.</li><li>E ✗ an explicit network exists.</li></ul>
+        <p>Uses: <a class="xref" href="ch11.html#classifier">MLP as classifier</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q48" data-title="One sigmoid neuron, L = (y − ŷ)²: gradients and update">
+      <div class="meta"><span class="t">Work</span><span>Sigmoid gradient</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-Neural%20Networks%20%20anno.pdf#page=16">Combat · Neural Nets p.16</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=20">Summary · Neural Nets p.20</a></div>
+      <p>A sigmoid neuron with \(g = w_0 + \sum_{j=1}^d w_jx_j\), \(\hat y = \sigma(g)\), and single-example loss \(L = (y^{(i)} - \hat y)^2\). Find \(\partial L/\partial w_0\), \(\partial L/\partial w_1\), and the update.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\partial L/\partial w_0 = -2(y^{(i)} - \hat y)\hat y(1 - \hat y)\); \(\partial L/\partial w_1 = x_1\,\partial L/\partial w_0\); \(w_j \leftarrow w_j - \eta\,\partial L/\partial w_j\)</p>
+        <p>Chain \(L \to \hat y \to g \to w\): \(-2(y - \hat y)\), then \(\hat y(1 - \hat y)\), then \(1\) for \(w_0\) or \(x_j\) for \(w_j\). Compared with \(\tfrac12(\cdot)^2\), the gradient is twice as large.</p>
+        <p>Uses: <a class="xref" href="ch11.html#gd-neuron">gradient of a sigmoid neuron</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q49" data-title="Batch BCE, sigmoid layer: ∂J/∂W as a matrix product">
+      <div class="meta"><span class="t">Work</span><span>Batch gradient</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=22">Summary · Neural Nets p.22</a></div>
+      <p>Input \(X \in \mathbb{R}^{n\times m}\), \(z^{[1]} = W^{[1]}X + b^{[1]}\), \(\hat y = a^{[1]} = \sigma(z^{[1]}) \in \mathbb{R}^{1\times m}\), labels \(y \in \mathbb{R}^{1\times m}\), \(\mathcal{J} = -\sum_{i=1}^m\left[y^{(i)}\ln\hat y^{(i)} + (1 - y^{(i)})\ln(1 - \hat y^{(i)})\right]\). Write \(\partial\mathcal{J}/\partial W^{[1]}\) as a product of two terms.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \((\hat y - y)X^T\)</p>
+        <p>For each example, as with one sigmoid output and cross-entropy, \(\partial\mathcal{J}/\partial z^{(i)} = \hat y^{(i)} - y^{(i)}\), so \(\partial\mathcal{J}/\partial z = \hat y - y\) (\(1 \times m\)). Since \(z = WX + b\), summing over the examples gives \((\hat y - y)X^T\): \((1\times m)(m\times n) = 1\times n\), the shape of \(W^{[1]}\).</p>
+        <p>Uses: <a class="xref" href="ch11.html#ce-cancel">ŷ − y</a>, <a class="xref" href="ch11.html#matrix-form">shapes</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q50" data-title="Softmax layer after ReLU layer: ∂bj/∂ai">
+      <div class="meta"><span class="t">Work</span><span>Softmax Jacobian</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=42">Summary · Neural Nets p.42</a></div>
+      <p>Layer A (size \(m\), ReLU, outputs \(a_i\)) feeds layer B (size \(n\), softmax, outputs \(b_j\)) through \(W\): \(z_j = \sum_{i=1}^m w_{j,i}a_i\), \(b_j = \exp(z_j)/\sum_{k=1}^n\exp(z_k)\). Find \(\partial b_j/\partial a_i\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\dfrac{\partial b_j}{\partial a_i} = b_j\Big(w_{j,i} - \sum_{k=1}^n b_kw_{k,i}\Big)\)</p>
+        <p>\(a_i\) feeds every \(z_k\) (through \(w_{k,i}\)), and \(b_j\) depends on every \(z_k\) through the denominator. Sum over all paths \(a_i \to z_k \to b_j\):</p>
+        \[\frac{\partial b_j}{\partial a_i} = \sum_{k=1}^n \frac{\partial b_j}{\partial z_k}w_{k,i} = b_j(1 - b_j)w_{j,i} - \sum_{k\ne j} b_jb_kw_{k,i}.\]
+        <p>No ReLU factor appears: we differentiate with respect to the ReLU's output \(a_i\). Following only the direct path gives just the first term.</p>
+        <p>Uses: <a class="xref" href="ch11.html#softmax-derivative">softmax derivative</a>, <a class="xref" href="ch11.html#path-sum">add the paths</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q51" data-title="ReLU hidden layer, sigmoid output, logistic loss: full backprop">
+      <div class="meta"><span class="t">Work</span><span>Backprop in vector form</span><a class="src" href="../../TAAI%20Notes/10%20-%20Neural%20Networks/09%20-%20Feed%20Forward%20VI-VII.pdf#page=13">Neural Nets · Feed Fwd VI-VII p.13</a></div>
+      <p>\(d\) inputs, one hidden layer of \(k\) ReLU units, one sigmoid output; no biases. \(V \in \mathbb{R}^{k\times d}\), \(w \in \mathbb{R}^k\). Forward: \(h = r(Vx)\), \(z = s(w^Th)\), \(L = -y\ln z - (1 - y)\ln(1 - z)\), \(y \in \{0, 1\}\). (a) \(r'(\gamma)\), with a value at \(\gamma = 0\). (b) \(\partial L/\partial z\). (c) \(\partial L/\partial h_i\) in terms of \(\partial L/\partial z\). (d) Simplify (c). (e) \(\nabla_wL\). (f) \(\nabla_{V_i}L\), \(V_i^T\) the \(i\)-th row of \(V\). (g) Pseudocode for backprop and one SGD step with rate \(\epsilon\). (h) After batch training to a local minimum, the hidden vectors \(H_i\) are fed to logistic regression (no bias) with the labels \(y_i\), giving \(w_{\text{logreg}}\). How is it related to \(w\)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) \(r' = 1\) for \(\gamma > 0\), 0 for \(\gamma < 0\), choose 0 or 1 at 0; (b) \(-y/z + (1 - y)/(1 - z)\); (c) \(\frac{\partial L}{\partial z}z(1 - z)w_i\); (d) \((z - y)w_i\); (e) \((z - y)h\); (f) \((z - y)w_i\,r'(V_i^Tx)\,x\); (h) \(w\) is a minimiser of the same logistic objective</p>
+        <div class="work">
+          <div class="step"><div>(c) \(\dfrac{\partial L}{\partial h_i} = \dfrac{\partial L}{\partial z}\cdot s'(w^Th)\cdot w_i = \dfrac{\partial L}{\partial z}z(1 - z)w_i\)</div><span class="why">\(s' = z(1 - z)\)</span></div>
+          <div class="step"><div>(d) \(\left(\dfrac{-y}{z} + \dfrac{1 - y}{1 - z}\right)z(1 - z)w_i = (-y(1 - z) + (1 - y)z)w_i = (z - y)w_i\)</div><span class="why">no fraction left</span></div>
+          <div class="step"><div>(e) \(\nabla_wL = \dfrac{\partial L}{\partial z}z(1 - z)h = (z - y)h\)</div><span class="why">\(\partial(w^Th)/\partial w = h\)</span></div>
+          <div class="step"><div>(f) \(\nabla_{V_i}L = \dfrac{\partial L}{\partial h_i}r'(V_i^Tx)\,x = (z - y)w_i\,r'(V_i^Tx)\,x\)</div><span class="why">\(h_i = r(V_i^Tx)\)</span></div>
+        </div>
+        <p>(g) Compute \(\delta = z - y\); \(g_w = \delta h\); for each \(i\), \(g_{V_i} = \delta w_i r'(V_i^Tx)x\) (using the <em>old</em> \(w\)); then \(w \leftarrow w - \epsilon g_w\), \(V \leftarrow V - \epsilon g_V\). (h) At a minimum of the network's cost, \(w\) also minimises the logistic loss on the fixed features \(H_i\) (that problem is convex in \(w\)), so \(w\) is a logistic-regression solution: \(w = w_{\text{logreg}}\), up to non-uniqueness of the minimiser.</p>
+        <p>Uses: <a class="xref" href="ch11.html#ce-cancel">sigmoid with cross-entropy</a>, <a class="xref" href="ch11.html#bp-recipe">the recipe</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q52" data-title="Five-branch graph: gradients w.r.t. w1, w2, A, w3">
+      <div class="meta"><span class="t">Work</span><span>Matrix calculus</span><a class="src" href="../../TAAI%20Notes/10%20-%20Neural%20Networks/09%20-%20Feed%20Forward%20VI-VII.pdf#page=14">Neural Nets · Feed Fwd VI-VII p.14</a></div>
+      <p>Input \(x \in \mathbb{R}^d\). Branches: \(z_1 = w_1^Tx\), \(z_2 = \sigma(z_1)\), \(z_3 = z_2z_2\); \(z_4 = w_2^Tx\), \(z_5 = \log(z_4z_4)\), \(z_6 = w_4z_4\); \(z_7 = Ax\), \(z_8 = \operatorname{Tr}(z_7z_7^T)\); \(z_9 = x + w_3\), \(z_{10} = f(z_9)\), \(z_{11} = \|z_{10}\|_2^2\), \(z_{12} = \text{ReLU}(z_{11})\). Cost \(\Psi = z_3 + z_5 + z_6 + z_8 + z_{12}\). \(w_1, w_2, w_3 \in \mathbb{R}^d\), \(w_4 \in \mathbb{R}\), \(A \in \mathbb{R}^{d\times d}\); \(z_4 \ne 0\); natural log; \(f(y) = y - \tfrac1d\mathbf{1}\mathbf{1}^Ty\) (centering). Find (a) \(\nabla_{w_1}\Psi\), (b) \(\nabla_{w_2}\Psi\), (c) \(\nabla_A\Psi\), (d) \(\nabla_{w_3}\Psi\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) \(2z_2^2(1 - z_2)x\); (b) \((2/z_4 + w_4)x\); (c) \(2z_7x^T\); (d) \(2(I - \tfrac1d\mathbf{1}\mathbf{1}^T)z_{10} = 2z_{10}\)</p>
+        <div class="work">
+          <div class="step"><div>(a) \(\dfrac{\partial z_3}{\partial z_2} = 2z_2\), \(\dfrac{\partial z_2}{\partial z_1} = z_2(1 - z_2)\), \(\nabla_{w_1}z_1 = x\)</div><span class="why">product: \(2z_2^2(1 - z_2)x\)</span></div>
+          <div class="step"><div>(b) \(z_4\) reaches \(\Psi\) twice: \(\dfrac{\partial z_5}{\partial z_4} = \dfrac{2z_4}{z_4^2} = \dfrac2{z_4}\), \(\dfrac{\partial z_6}{\partial z_4} = w_4\)</div><span class="why">add the paths, times \(\nabla_{w_2}z_4 = x\)</span></div>
+          <div class="step"><div>(c) \(z_8 = \operatorname{Tr}(z_7z_7^T) = \|z_7\|^2\), so \(\nabla_{z_7}z_8 = 2z_7\); \(z_7 = Ax\)</div><span class="why">\(\nabla_A = 2z_7x^T\)</span></div>
+          <div class="step"><div>(d) \(z_{11} = \|z_{10}\|^2 \ge 0\); take ReLU\('\) = 1 (at 0 by convention); \(\nabla_{z_{10}} = 2z_{10}\); \(f\)'s Jacobian is \(I - \tfrac1d\mathbf{1}\mathbf{1}^T\) (symmetric); \(\partial z_9/\partial w_3 = I\)</div><span class="why">\(2(I - \tfrac1d\mathbf{1}\mathbf{1}^T)z_{10}\)</span></div>
+        </div>
+        <p>Since \(z_{10}\) is already centred, \((I - \tfrac1d\mathbf{1}\mathbf{1}^T)z_{10} = z_{10}\), so (d) equals \(2z_{10}\).</p>
+        <p>Uses: <a class="xref" href="ch11.html#path-sum">add the paths</a>, <a class="xref" href="ch11.html#matrix-form">Jacobian</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q53" data-title="Sigmoid autoencoder with loss ‖z − x‖⁴">
+      <div class="meta"><span class="t">Work</span><span>Backprop order</span><a class="src" href="../../TAAI%20Notes/10%20-%20Neural%20Networks/09%20-%20Feed%20Forward%20VI-VII.pdf#page=15">Neural Nets · Feed Fwd VI-VII p.15</a></div>
+      <p>An autoencoder: \(h = s(Vx + p)\), \(V \in \mathbb{R}^{m\times d}\), \(p \in \mathbb{R}^m\); \(z = s(Wh + q)\), \(W \in \mathbb{R}^{d\times m}\), \(q \in \mathbb{R}^d\); \(m < d\); \(s\) is the sigmoid; \(L(z, x) = \|z - x\|_2^4\). (a) Draw the directed graph of which gradients among \(\nabla_xL, \nabla_hL, \nabla_zL, \nabla_VL, \nabla_pL, \nabla_WL, \nabla_qL\) backpropagation computes and which feeds which. (b) \(\nabla_zL\). (c) \(\partial z_j/\partial h_i\). (d) \(\partial L/\partial x_k\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) \(\nabla_zL \to \nabla_hL, \nabla_WL, \nabla_qL\); \(\nabla_hL \to \nabla_VL, \nabla_pL\); \(\nabla_xL\) is not needed for training. (b) \(4\|z - x\|^2(z - x)\). (c) \(z_j(1 - z_j)W_{ji}\). (d) \(4\|x - z\|^2(x_k - z_k) + \sum_i \frac{\partial L}{\partial h_i}h_i(1 - h_i)V_{ik}\)</p>
+        <div class="work">
+          <div class="step"><div>(b) \(L = v^2\), \(v = \|z - x\|^2\): \(\nabla_zL = 2v\cdot 2(z - x)\)</div><span class="why">chain rule</span></div>
+          <div class="step"><div>(c) \(z_j = s(W_j\cdot h + q_j)\): \(\partial z_j/\partial h_i = z_j(1 - z_j)W_{ji}\)</div><span class="why">\(s' = s(1 - s)\)</span></div>
+          <div class="step"><div>(d) \(x\) reaches \(L\) directly (the target) and through \(h\): \(\partial L/\partial x_k = -4\|z - x\|^2(z_k - x_k) + \sum_i \frac{\partial L}{\partial h_i}h_i(1 - h_i)V_{ik}\)</div><span class="why">two routes, added</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch11.html#forward-backward">reuse gradients going backward</a>, <a class="xref" href="ch11.html#path-sum">add the paths</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q54" data-title="Hidden sigmoid with three downstream sigmoids: updated w1">
+      <div class="meta"><span class="t">NAT</span><span>Three paths</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-Neural%20Networks%20%20anno.pdf#page=63">Combat · Neural Nets p.63</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-Neural%20Networks%20%20anno.pdf#page=64">Combat · Neural Nets p.64</a></div>
+      <p>All neurons are sigmoid. Inputs \(x_1 = 1, x_2 = 2\). Hidden \(h\): weights \(w_1 = 0.2, w_2 = 0.4\), bias \(-1.0\). Second layer \(y_1, y_2, y_3\): weights from \(h\) \(v_1 = 2, v_2 = -2, v_3 = 6\), biases \(-1.0, 1.0, -3.0\). Given \(\partial L/\partial\sigma(z_{y1}) = 2\), \(\partial L/\partial\sigma(z_{y2}) = 4\), \(\partial L/\partial\sigma(z_{y3}) = 1\) and \(\eta = 0.1\), find \(w_1\) after one step (4 decimals).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 0.1875</p>
+        <div class="work">
+          <div class="step"><div>\(z_h = 0.2 + 0.8 - 1 = 0\), \(\sigma = 0.5\), \(\sigma' = 0.25\)</div><span class="why">hidden</span></div>
+          <div class="step"><div>\(z_{y1} = 1 - 1 = 0\), \(z_{y2} = -1 + 1 = 0\), \(z_{y3} = 3 - 3 = 0\); each \(\sigma' = 0.25\)</div><span class="why">outputs</span></div>
+          <div class="step"><div>\(\dfrac{\partial L}{\partial w_1} = \sum_k \dfrac{\partial L}{\partial\sigma_k}\cdot 0.25\cdot v_k\cdot 0.25\cdot x_1 = 0.0625(4 - 8 + 6) = 0.125\)</div><span class="why">three paths</span></div>
+          <div class="step"><div>\(w_1 = 0.2 - 0.1(0.125) = 0.1875\)</div><span class="why">update</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch11.html#ex-three-paths">three outgoing paths</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q55" data-title="Arithmetic DAG: ∂j/∂ every variable (symbolic)">
+      <div class="meta"><span class="t">Work</span><span>Reverse mode</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=52">Summary · Neural Nets p.52</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=53">Summary · Neural Nets p.53</a></div>
+      <p>\(d = ab\), \(e = S(d)\) (sigmoid), \(f = r(a)\) (ReLU), \(g = 3a\), \(h = 2e + f + g\), \(i = ch\), \(j = f + i^2\). Given \(\partial j/\partial i = 2i\) and \(\partial j/\partial h = 2ic\), write \(\partial j/\partial z\) for \(z = g, f, e, d, c, b, a\), in terms of the values \(a, \ldots, i\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(2ic\); \(1 + 2ic\); \(4ic\); \(4ic\,e(1 - e)\); \(2ih\); \(4aic\,e(1 - e)\); \(4bic\,e(1 - e) + (1 + 2ic)r'(a) + 6ic\)</p>
+        <div class="work">
+          <div class="step"><div>\(j_g = j_h\cdot 1 = 2ic\)</div><span class="why"></span></div>
+          <div class="step"><div>\(j_f = 1 + j_h\cdot 1 = 1 + 2ic\)</div><span class="why">direct path plus path through \(h\)</span></div>
+          <div class="step"><div>\(j_e = j_h\cdot 2 = 4ic\), \(j_d = j_e\,e(1 - e)\)</div><span class="why">\(S' = S(1 - S)\)</span></div>
+          <div class="step"><div>\(j_c = j_i\cdot h = 2ih\), \(j_b = j_d\cdot a\)</div><span class="why"></span></div>
+          <div class="step"><div>\(j_a = j_d\cdot b + j_f\cdot r'(a) + j_g\cdot 3\)</div><span class="why">\(a\) feeds \(d, f, g\)</span></div>
+        </div>
+        <p>\(r'(a) = 1\) for \(a > 0\), 0 for \(a < 0\) (a convention at 0). With \(a = 1, b = 0, c = 1\) this gives 41.</p>
+        <p>Uses: <a class="xref" href="ch11.html#path-sum">add the paths</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q56" data-title="Two ReLU units, linear output, MSE: ∂L/∂w11">
+      <div class="meta"><span class="t">NAT</span><span>Dead ReLU</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-Neural%20Networks%20%20anno.pdf#page=57">Combat · Neural Nets p.57</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-Neural%20Networks%20%20anno.pdf#page=58">Combat · Neural Nets p.58</a></div>
+      <p>\(x = (2, 5)\). Hidden ReLU units: \(z_1 = w_{11}x_1 + w_{12}x_2\), \(z_2 = w_{21}x_1 + w_{22}x_2\), with \(W_1 = \begin{bmatrix} -1.0 & 0.3 \\ 0.5 & 0.2 \end{bmatrix}\). Linear output \(y_{\text{pred}} = 0.8h_1 - 0.5h_2\). \(L = \tfrac12(y_{\text{target}} - y_{\text{pred}})^2\), \(y_{\text{target}} = 10\). No biases. Compute \(\partial L/\partial w_{11}\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 0</p>
+        <p>\(z_1 = -2 + 1.5 = -0.5\), so \(h_1 = 0\) and \(\partial h_1/\partial z_1 = 0\). (\(z_2 = 1 + 1 = 2\), \(h_2 = 2\), \(y_{\text{pred}} = -1\), \(L = 60.5\).) Every path from \(w_{11}\) passes through the inactive unit, so \(\partial L/\partial w_{11} = (y_{\text{pred}} - y_{\text{target}})\cdot 0.8\cdot 0\cdot x_1 = 0\).</p>
+        <p>Uses: <a class="xref" href="ch11.html#bp-recipe">watch the zeros</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q57" data-title="Fully connected 3-4-4-1: total parameters">
+      <div class="meta"><span class="t">NAT</span><span>Counting parameters</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-Neural%20Networks%20%20anno.pdf#page=22">Combat · Neural Nets p.22</a></div>
+      <p>A fully connected network has 3 inputs, two hidden layers of 4 neurons and 1 output. How many parameters (weights + biases) in total?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 41</p>
+        <p>Weights \(3\cdot 4 + 4\cdot 4 + 4\cdot 1 = 32\); biases \(4 + 4 + 1 = 9\) (the inputs have none). Total \(41\).</p>
+        <p>Uses: <a class="xref" href="ch11.html#params">counting parameters</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q58" data-title="10 inputs, 5 hidden, 10 outputs: parameters">
+      <div class="meta"><span class="t">MCQ</span><span>Counting parameters</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=49">Summary · Neural Nets p.49</a></div>
+      <p>A 3-layer network takes 10 inputs, has 5 hidden units and produces 10 outputs. It is fully connected, with one bias per hidden and output unit. How many parameters?</p>
+      <ol class="opts"><li>115</li><li>500</li><li>25</li><li>100</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A (115)</p>
+        <p>Weights \(10\cdot 5 + 5\cdot 10 = 100\), biases \(5 + 10 = 15\), total 115.</p>
+        <ul><li>A ✓</li><li>B ✗ multiplies all widths.</li><li>C ✗ too few.</li><li>D ✗ weights only.</li></ul>
+        <p>Uses: <a class="xref" href="ch11.html#params">counting parameters</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q59" data-title="100-layer net, gradients stall early: which fixes help">
+      <div class="meta"><span class="t">MSQ</span><span>Vanishing gradients</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=54">Summary · Neural Nets p.54</a></div>
+      <p>A 100-layer feed-forward network for binary classification has a sigmoid in the final layer and a mix of tanh and ReLU elsewhere. Weights in some layers stop updating after the first epoch although the network has not converged; their gradients are (almost) zero very early. The loss is still within a reasonable order of magnitude. Which fixes act directly on the cause, the near-zero factors in the backward chain?</p>
+      <ol class="opts"><li>Increase the size of your training set.</li><li>Switch the ReLU activations with leaky ReLUs everywhere.</li><li>Add batch normalisation before every activation.</li><li>Increase the learning rate.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 2 and 3</p>
+        <ul>
+          <li>1 ✗ more data does not change the activation derivatives that make the chain vanish.</li>
+          <li>2 ✓ ReLUs with negative input have zero gradient and can die; leaky ReLU keeps a slope.</li>
+          <li>3 ✓ keeps tanh/sigmoid inputs out of the flat tails.</li>
+          <li>4 ✗ a larger step only rescales the update; it cannot make a zero gradient non-zero, and it does not repair the chain.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch11.html#vanishing">vanishing gradients</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q60" data-title="Methods that mitigate exploding gradients">
+      <div class="meta"><span class="t">MSQ</span><span>Exploding gradients</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=54">Summary · Neural Nets p.54</a></div>
+      <p>Select the methods that mitigate exploding gradients by directly controlling the size of the activations or of the gradients.</p>
+      <ol class="opts"><li>Using ReLU activation instead of sigmoid.</li><li>Adding batch normalisation layers.</li><li>Applying gradient clipping.</li><li>Using residual connections.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 2 and 3</p>
+        <ul>
+          <li>1 ✗ ReLU addresses vanishing gradients; large weights still multiply up.</li>
+          <li>2 ✓ keeps activations and gradients in a controlled range.</li>
+          <li>3 ✓ caps the gradient directly.</li>
+          <li>4 ✗ residual connections add a shortcut path so gradients flow (mainly a vanishing-gradient fix); they put no direct limit on the size.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch11.html#exploding">exploding gradients</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q61" data-title="Effective ways to reduce overfitting">
+      <div class="meta"><span class="t">MSQ</span><span>Overfitting</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=51">Summary · Neural Nets p.51</a></div>
+      <p>Which are effective ways to reduce overfitting in neural networks?</p>
+      <ol class="opts"><li>Augmenting the training data with similar synthetic examples.</li><li>Increasing the number of layers.</li><li>Weight decay (\(L_2\) regularisation).</li><li>Dropout.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C, D</p>
+        <ul><li>A ✓ more (effective) training data.</li><li>B ✗ more layers, more complexity.</li><li>C ✓</li><li>D ✓</li></ul>
+        <p>Uses: <a class="xref" href="ch11.html#overfitting">reducing overfitting</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q62" data-title="High training error: what to try">
+      <div class="meta"><span class="t">MCQ</span><span>Underfitting</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=53">Summary · Neural Nets p.53</a></div>
+      <p>A dog-species classifier has a high training-set error. The labels are clean and training has converged. Which are promising things to try?</p>
+      <ol class="opts"><li>Use a bigger neural network.</li><li>Get more training data.</li><li>Increase the regularisation parameter \(\lambda\).</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <p>With clean labels and a converged training run, high training error is underfitting (high bias).</p>
+        <ul><li>A ✓ more capacity reduces bias.</li><li>B ✗ more data reduces variance; the model cannot fit the data it already has.</li><li>C ✗ stronger regularisation restricts the model further.</li></ul>
+        <p>Uses: <a class="xref" href="ch11.html#overfitting">reading the symptoms</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch11-q63" data-title="Logistic model: where is P(y=1|x) = 1/2, 3/4, 1/4">
+      <div class="meta"><span class="t">Work</span><span>Sigmoid neuron</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/10%20-%20Neural%20Networks.pdf#page=37">Summary · Neural Nets p.37</a></div>
+      <p>A logistic regression model has \(\Pr(y = 1 \mid x) = \dfrac{1}{1 + \exp(-w\cdot x - b)}\), \(y \in \{-1, 1\}\). Find the set of points where this probability is (a) \(1/2\), (b) \(3/4\), (c) \(1/4\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) \(w\cdot x + b = 0\); (b) \(w\cdot x + b = \ln 3\); (c) \(w\cdot x + b = -\ln 3\)</p>
+        <div class="work">
+          <div class="step"><div>\(\tfrac{1}{1 + e^{-a}} = \tfrac12 \Rightarrow e^{-a} = 1 \Rightarrow a = 0\)</div><span class="why">\(a = w\cdot x + b\)</span></div>
+          <div class="step"><div>\(\tfrac{1}{1 + e^{-a}} = \tfrac34 \Rightarrow e^{-a} = \tfrac13 \Rightarrow a = \ln 3\)</div><span class="why"></span></div>
+          <div class="step"><div>\(\tfrac{1}{1 + e^{-a}} = \tfrac14 \Rightarrow e^{-a} = 3 \Rightarrow a = -\ln 3\)</div><span class="why"></span></div>
+        </div>
+        <p>Each set is a hyperplane parallel to the decision boundary \(w\cdot x + b = 0\).</p>
+        <p>Uses: <a class="xref" href="ch11.html#sigmoid-neuron">sigmoid neuron</a></p>
+      </details>
+    </div>
+
+    <div class="pager">
+      <a href="ch11.html"><small>← Chapter</small>Neural networks</a>
+      <a href="ch12.html"><small>Next chapter →</small>Dimensionality reduction: PCA &amp; LDA</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script defer src="../assets/site.js?v=1"></script>
+</body>
+</html>

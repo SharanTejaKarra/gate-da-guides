@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clustering · Practice · Machine Learning</title>
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/style.css?v=1">
+<script src="../assets/chapters.js?v=1"></script>
+<script defer src="../assets/katex/katex.min.js"></script>
+<script defer src="../assets/katex/contrib/auto-render.min.js"></script>
+</head>
+<body data-ch="ch10" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>Machine Learning</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <a href="ch10.html">10 · Clustering</a> / <span>Practice</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch10.html">← Chapter</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 10 · Practice</span>
+    <h1>Clustering: <span class="hl">practice.</span></h1>
+    <p class="lede">Core tests every idea of the chapter: linkage definitions, building single, complete and average linkage trees, reading and cutting dendrograms, k-means iterations, the segment rule, the mean, median and weighted-mean centres, local minima and the elbow. Both GATE DA questions are in Core. Extra repeats the methods on more data. Unless a question says otherwise, distances are Euclidean and k-means assigns each point to its nearest centre.</p>
+
+    <!-- ======================= CORE ======================= -->
+    <h2 id="core">Core</h2>
+
+    <div class="q" id="ch10-q01" data-title="GATE 2025: which DIS is single, which is complete linkage">
+      <div class="meta"><span class="t">MSQ</span><span>GATE DA 2025</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=54">Combat · kNN &amp; Clust. p.54</a></div>
+      <p>Let \(C_1\) and \(C_2\) be two sets of objects. Let \(D(x, y)\) be a measure of dissimilarity between two objects \(x\) and \(y\). Consider the following definitions of dissimilarity between \(C_1\) and \(C_2\):</p>
+      \[\text{DIS-1}(C_1, C_2) = \max_{x\in C_1,\; y\in C_2} D(x, y) \qquad \text{DIS-2}(C_1, C_2) = \min_{x\in C_1,\; y\in C_2} D(x, y)\]
+      <p>Which of the following statements is/are correct?</p>
+      <ol class="opts">
+        <li>Single linkage clustering uses DIS-1</li>
+        <li>Single linkage clustering uses DIS-2</li>
+        <li>Complete linkage clustering uses DIS-2</li>
+        <li>Complete linkage clustering uses DIS-1</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B and D</p>
+        <p>\(C_1, C_2\) are two groups; \(D(x, y)\) is the distance between one object from each. Single linkage measures two groups by their <strong>closest</strong> pair, the minimum over \(x \in C_1, y \in C_2\): that is DIS-2. Complete linkage uses the <strong>farthest</strong> pair, the maximum: DIS-1.</p>
+        <ul>
+          <li>(A) ✗ DIS-1 is the maximum; single linkage uses the minimum.</li>
+          <li>(B) ✓ single = minimum = DIS-2.</li>
+          <li>(C) ✗ complete linkage uses the maximum, not the minimum.</li>
+          <li>(D) ✓ complete = maximum = DIS-1.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch10.html#linkage-def">linkage definitions</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q02" data-title="A–E: single and complete linkage trees with heights">
+      <div class="meta"><span class="t">Work</span><span>Single · complete linkage</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/02%20-%20Class%202.pdf#page=5">Clustering · Class 2 p.5</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=29">Combat · kNN &amp; Clust. p.29</a></div>
+      <p>Points \(A = (1,1)\), \(B = (2,2)\), \(C = (4,3)\), \(D = (5,5)\), \(E = (8,7)\). Using squared Euclidean distance, build the distance matrix and run agglomerative clustering with (a) single linkage and (b) complete linkage. Give the merges and their heights. If there is a tie, say which pair you merge.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) AB 2, +C 5, +D 5, +E 13; (b) AB 2, CD 5, AB+CD 32, +E 85</p>
+        <p>\(D_0\) (lower triangle): AB 2; AC 13, BC 5; AD 32, BD 18, CD 5; AE 85, BE 61, CE 32, DE 13. The minimum is 2, so A and B merge under both criteria.</p>
+        <div class="work">
+          <div class="step"><div>(a) AB–C \(= \min(13, 5) = 5\), AB–D \(= 18\), AB–E \(= 61\)</div><span class="why">single: fill with the minimum</span></div>
+          <div class="step"><div>tie at 5 (AB–C and C–D): merge AB with C</div><span class="why">either choice gives heights 5, 5, 13</span></div>
+          <div class="step"><div>ABC–D \(= \min(18, 5) = 5\); ABC–E \(= \min(61, 32) = 32\); D–E 13 → D joins at 5</div><span class="why">from the previous table</span></div>
+          <div class="step"><div>ABCD–E \(= \min(32, 13) = 13\)</div><span class="why">E joins at 13</span></div>
+          <div class="step"><div>(b) AB–C \(= \max(13, 5) = 13\), AB–D \(= 32\), AB–E \(= 85\); minimum is C–D = 5</div><span class="why">complete: fill with the maximum, merge the minimum</span></div>
+          <div class="step"><div>CD–AB \(= \max(13, 32) = 32\); CD–E \(= \max(32, 13) = 32\)</div><span class="why">tie at 32</span></div>
+          <div class="step"><div>merge AB with CD at 32; then ABCD–E \(= \max(85, 32) = 85\)</div><span class="why">(merging CD with E first is also allowed; then AB joins at 85)</span></div>
+        </div>
+        <figure><svg style="max-width:640px" viewBox="0 0 640 270" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="A to E: single linkage merges at 2, 5, 5, 13; complete linkage at 2, 5, 32, 85">
+<rect x="1.5" y="1.5" width="637" height="267" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="69.0" y1="230.0" x2="69.0" y2="36.0" stroke="#141414" stroke-width="1.5"/><line x1="64.0" y1="230.0" x2="69.0" y2="230.0" stroke="#141414" stroke-width="1.5"/><text x="61.0" y="234.0" font-size="10" text-anchor="end" fill="#141414">0</text><line x1="64.0" y1="166.7" x2="69.0" y2="166.7" stroke="#141414" stroke-width="1.5"/><text x="61.0" y="170.7" font-size="10" text-anchor="end" fill="#141414">5</text><line x1="64.0" y1="103.3" x2="69.0" y2="103.3" stroke="#141414" stroke-width="1.5"/><text x="61.0" y="107.3" font-size="10" text-anchor="end" fill="#141414">10</text><line x1="64.0" y1="40.0" x2="69.0" y2="40.0" stroke="#141414" stroke-width="1.5"/><text x="61.0" y="44.0" font-size="10" text-anchor="end" fill="#141414">15</text><text x="41" y="135.0" font-size="11" text-anchor="middle" fill="#6b6457" transform="rotate(-90 41 135.0)">squared distance</text><line x1="229.0" y1="230.0" x2="229.0" y2="204.7" stroke="#141414" stroke-width="2.5"/><line x1="273.0" y1="230.0" x2="273.0" y2="204.7" stroke="#141414" stroke-width="2.5"/><line x1="229.0" y1="204.7" x2="273.0" y2="204.7" stroke="#141414" stroke-width="2.5"/><text x="277.0" y="200.7" font-size="10" text-anchor="start" fill="#c2185b" font-weight="700">2</text><line x1="251.0" y1="204.7" x2="251.0" y2="166.7" stroke="#141414" stroke-width="2.5"/><line x1="185.0" y1="230.0" x2="185.0" y2="166.7" stroke="#141414" stroke-width="2.5"/><line x1="251.0" y1="166.7" x2="185.0" y2="166.7" stroke="#141414" stroke-width="2.5"/><text x="255.0" y="162.7" font-size="10" text-anchor="start" fill="#c2185b" font-weight="700">5</text><line x1="218.0" y1="166.7" x2="218.0" y2="166.7" stroke="#141414" stroke-width="2.5"/><line x1="141.0" y1="230.0" x2="141.0" y2="166.7" stroke="#141414" stroke-width="2.5"/><line x1="218.0" y1="166.7" x2="141.0" y2="166.7" stroke="#141414" stroke-width="2.5"/><text x="222.0" y="162.7" font-size="10" text-anchor="start" fill="#c2185b" font-weight="700">5</text><line x1="179.5" y1="166.7" x2="179.5" y2="65.3" stroke="#141414" stroke-width="2.5"/><line x1="97.0" y1="230.0" x2="97.0" y2="65.3" stroke="#141414" stroke-width="2.5"/><line x1="179.5" y1="65.3" x2="97.0" y2="65.3" stroke="#141414" stroke-width="2.5"/><text x="183.5" y="61.3" font-size="10" text-anchor="start" fill="#c2185b" font-weight="700">13</text><text x="97.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">E</text><text x="141.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">D</text><text x="185.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">C</text><text x="229.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">A</text><text x="273.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">B</text><text x="185.0" y="24.0" font-size="13" text-anchor="middle" fill="#141414" font-weight="700">single linkage</text><line x1="389.0" y1="230.0" x2="389.0" y2="36.0" stroke="#141414" stroke-width="1.5"/><line x1="384.0" y1="230.0" x2="389.0" y2="230.0" stroke="#141414" stroke-width="1.5"/><text x="381.0" y="234.0" font-size="10" text-anchor="end" fill="#141414">0</text><line x1="384.0" y1="188.7" x2="389.0" y2="188.7" stroke="#141414" stroke-width="1.5"/><text x="381.0" y="192.7" font-size="10" text-anchor="end" fill="#141414">20</text><line x1="384.0" y1="147.4" x2="389.0" y2="147.4" stroke="#141414" stroke-width="1.5"/><text x="381.0" y="151.4" font-size="10" text-anchor="end" fill="#141414">40</text><line x1="384.0" y1="106.1" x2="389.0" y2="106.1" stroke="#141414" stroke-width="1.5"/><text x="381.0" y="110.1" font-size="10" text-anchor="end" fill="#141414">60</text><line x1="384.0" y1="64.8" x2="389.0" y2="64.8" stroke="#141414" stroke-width="1.5"/><text x="381.0" y="68.8" font-size="10" text-anchor="end" fill="#141414">80</text><text x="361" y="135.0" font-size="11" text-anchor="middle" fill="#6b6457" transform="rotate(-90 361 135.0)">squared distance</text><line x1="461.0" y1="230.0" x2="461.0" y2="225.9" stroke="#141414" stroke-width="2.5"/><line x1="505.0" y1="230.0" x2="505.0" y2="225.9" stroke="#141414" stroke-width="2.5"/><line x1="461.0" y1="225.9" x2="505.0" y2="225.9" stroke="#141414" stroke-width="2.5"/><text x="509.0" y="221.9" font-size="10" text-anchor="start" fill="#c2185b" font-weight="700">2</text><line x1="549.0" y1="230.0" x2="549.0" y2="219.7" stroke="#141414" stroke-width="2.5"/><line x1="593.0" y1="230.0" x2="593.0" y2="219.7" stroke="#141414" stroke-width="2.5"/><line x1="549.0" y1="219.7" x2="593.0" y2="219.7" stroke="#141414" stroke-width="2.5"/><text x="597.0" y="215.7" font-size="10" text-anchor="start" fill="#c2185b" font-weight="700">5</text><line x1="483.0" y1="225.9" x2="483.0" y2="163.9" stroke="#141414" stroke-width="2.5"/><line x1="571.0" y1="219.7" x2="571.0" y2="163.9" stroke="#141414" stroke-width="2.5"/><line x1="483.0" y1="163.9" x2="571.0" y2="163.9" stroke="#141414" stroke-width="2.5"/><text x="575.0" y="159.9" font-size="10" text-anchor="start" fill="#c2185b" font-weight="700">32</text><line x1="527.0" y1="163.9" x2="527.0" y2="54.5" stroke="#141414" stroke-width="2.5"/><line x1="417.0" y1="230.0" x2="417.0" y2="54.5" stroke="#141414" stroke-width="2.5"/><line x1="527.0" y1="54.5" x2="417.0" y2="54.5" stroke="#141414" stroke-width="2.5"/><text x="531.0" y="50.5" font-size="10" text-anchor="start" fill="#c2185b" font-weight="700">85</text><text x="417.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">E</text><text x="461.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">A</text><text x="505.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">B</text><text x="549.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">C</text><text x="593.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">D</text><text x="505.0" y="24.0" font-size="13" text-anchor="middle" fill="#141414" font-weight="700">complete linkage</text>
+</svg></figure>
+        <p>Uses: <a class="xref" href="ch10.html#ex-abcde">A–E example</a>, <a class="xref" href="ch10.html#two-jobs">the two jobs</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q03" data-title="{2,4,7,8,12,14}: single and complete distance, next merge">
+      <div class="meta"><span class="t">MCQ</span><span>Linkage distances</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/03%20-%20Class%203.pdf#page=1">Clustering · Class 3 p.1</a> <a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/03%20-%20Class%203.pdf#page=2">Clustering · Class 3 p.2</a></div>
+      <p>Consider a dataset of six one-dimensional points {2, 4, 7, 8, 12, 14}. After three iterations of hierarchical agglomerative clustering using Euclidean distance, the dataset is partitioned into three clusters: \(C_1 = \{2, 4\}\), \(C_2 = \{7, 8\}\), \(C_3 = \{12, 14\}\).</p>
+      <p>(1) What is the distance between \(C_1\) and \(C_2\) using single linkage? (2) Using complete linkage? Options for both: </p>
+      <ol class="opts"><li>2</li><li>3</li><li>4</li><li>5</li><li>6</li></ol>
+      <p>(3) Which clusters are merged in the next iteration using single linkage? (A) \(C_1\) and \(C_2\); (B) \(C_2\) and \(C_3\); (C) \(C_1\) and \(C_3\); (D) \(C_1\), \(C_2\) and \(C_3\); (E) no merging occurs because the algorithm terminates.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (1) B, 3; (2) E, 6; (3) A</p>
+        <div class="work">
+          <div class="step"><div>cross pairs of \(C_1, C_2\): \(7-2 = 5\), \(8-2 = 6\), \(7-4 = 3\), \(8-4 = 4\)</div><span class="why">one point from each cluster</span></div>
+          <div class="step"><div>single: \(\min = 7 - 4 = 3\)</div><span class="why">the closest points</span></div>
+          <div class="step"><div>complete: \(\max = 8 - 2 = 6\)</div><span class="why">the far-away points</span></div>
+          <div class="step"><div>single: \(d(C_1, C_2) = 3\), \(d(C_2, C_3) = 12 - 8 = 4\), \(d(C_1, C_3) = 12 - 4 = 8\)</div><span class="why">merge the smallest: \(C_1\) and \(C_2\)</span></div>
+        </div>
+        <ul>
+          <li>(1) A ✗ no cross pair is 2 apart; B ✓ minimum; C, D ✗ other cross pairs, not the minimum; E ✗ that is the maximum.</li>
+          <li>(2) A ✗; B ✗ the minimum; C, D ✗ intermediate pairs; E ✓ maximum.</li>
+          <li>(3) A ✓ 3 is smallest; B ✗ 4; C ✗ 8; D ✗ only two clusters merge per step; E ✗ three clusters remain, so merging continues.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch10.html#linkage-def">linkage definitions</a>, <a class="xref" href="ch10.html#two-jobs">always merge the minimum</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q04" data-title="A={0,2,6}, B={3,9}, C={11}: next merge, single vs complete">
+      <div class="meta"><span class="t">MCQ</span><span>Single vs complete</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/03%20-%20Class%203.pdf#page=7">Clustering · Class 3 p.7</a> <a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/03%20-%20Class%203.pdf#page=8">Clustering · Class 3 p.8</a></div>
+      <p>Three clusters contain six one-dimensional points: \(A = \{0, 2, 6\}\), \(B = \{3, 9\}\), \(C = \{11\}\). Using Euclidean distance, which two clusters will hierarchical agglomerative clustering merge at the next iteration with (1) single linkage, (2) complete linkage? Options for both: (i) merge A and B; (ii) merge A and C; (iii) merge B and C.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (1) (i) merge A and B; (2) (iii) merge B and C</p>
+        <div style="overflow-x:auto;max-width:100%;padding:0 6px 4px 0"><table class="rel">
+          <tr><th>pair</th><th>single (closest)</th><th>complete (farthest)</th></tr>
+          <tr><td>A, B</td><td class="ok">\(|2-3| = 1\)</td><td>\(|0-9| = 9\)</td></tr>
+          <tr><td>B, C</td><td>\(|9-11| = 2\)</td><td class="ok">\(|3-11| = 8\)</td></tr>
+          <tr><td>A, C</td><td>\(|6-11| = 5\)</td><td>\(|0-11| = 11\)</td></tr>
+        </table></div>
+        <p>Fill each value with the criterion, then merge the <strong>smallest</strong>: single → A, B at 1 (B, C at 2 is not the smallest); complete → B, C at 8.</p>
+        <ul>
+          <li>(1) (i) ✓ 1; (ii) ✗ 5; (iii) ✗ 2.</li>
+          <li>(2) (i) ✗ 9; (ii) ✗ 11; (iii) ✓ 8.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch10.html#two-jobs">the two jobs</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q05" data-title="Complete linkage on a 5×5 matrix: final merge distance">
+      <div class="meta"><span class="t">NAT</span><span>Complete linkage</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=53">Combat · kNN &amp; Clust. p.53</a></div>
+      <p>Given the following distance matrix for five data points {1, 2, 3, 4, 5}, hierarchical agglomerative clustering is applied using complete linkage, repeatedly merging the two closest clusters until a single cluster remains. Determine the distance at which the final merge occurs.</p>
+      <div style="overflow-x:auto;max-width:100%;padding:0 6px 4px 0"><table class="rel">
+        <tr><th></th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr>
+        <tr><th>1</th><td>0</td><td></td><td></td><td></td><td></td></tr>
+        <tr><th>2</th><td>9</td><td>0</td><td></td><td></td><td></td></tr>
+        <tr><th>3</th><td>3</td><td>7</td><td>0</td><td></td><td></td></tr>
+        <tr><th>4</th><td>6</td><td>5</td><td>9</td><td>0</td><td></td></tr>
+        <tr><th>5</th><td>11</td><td>10</td><td>2</td><td>8</td><td>0</td></tr>
+      </table></div>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 11</p>
+        <div class="work">
+          <div class="step"><div>minimum 2: merge (3, 5)</div><span class="why">1–2 = 9, 1–4 = 6, 2–4 = 5 stay as they are</span></div>
+          <div class="step"><div>(3,5)–1 \(= \max(3, 11) = 11\); (3,5)–2 \(= \max(7, 10) = 10\); (3,5)–4 \(= \max(9, 8) = 9\)</div><span class="why">complete: take the maximum</span></div>
+          <div class="step"><div>minimum 5: merge (2, 4)</div><span class="why"></span></div>
+          <div class="step"><div>(2,4)–1 \(= \max(9, 6) = 9\); (2,4)–(3,5) \(= \max(10, 9) = 10\); 1–(3,5) = 11</div><span class="why">from the previous table</span></div>
+          <div class="step"><div>minimum 9: 1 joins (2, 4)</div><span class="why"></span></div>
+          <div class="step"><div>(1,2,4)–(3,5) \(= \max(11, 10) = 11\)</div><span class="why">final merge</span></div>
+        </div>
+        <p>Merges at 2, 5, 9, 11. (With complete linkage the last height is always the largest pairwise distance in the data, here 11.)</p>
+        <p>Uses: <a class="xref" href="ch10.html#hac-steps">agglomerative algorithm</a>, <a class="xref" href="ch10.html#abcde-complete">complete linkage tables</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q06" data-title="Average linkage on 1, 2, 4, 5, 7.25: two clusters">
+      <div class="meta"><span class="t">MCQ</span><span>Average linkage</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=55">Combat · kNN &amp; Clust. p.55</a></div>
+      <p>Consider the one-dimensional points below. We perform agglomerative hierarchical clustering with average linkage (Euclidean distance) and want exactly two clusters. What are the two clusters?</p>
+      <figure><svg style="max-width:460px" viewBox="0 0 460 90" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Points 1, 2, 4, 5, 7.25 on a number line">
+<rect x="1.5" y="1.5" width="457" height="87" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="30.0" y1="50.0" x2="430.0" y2="50.0" stroke="#141414" stroke-width="2"/><circle cx="80.0" cy="50.0" r="6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><text x="80.0" y="75.0" font-size="12" text-anchor="middle" fill="#141414">1</text><circle cx="130.0" cy="50.0" r="6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><text x="130.0" y="75.0" font-size="12" text-anchor="middle" fill="#141414">2</text><circle cx="230.0" cy="50.0" r="6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><text x="230.0" y="75.0" font-size="12" text-anchor="middle" fill="#141414">4</text><circle cx="280.0" cy="50.0" r="6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><text x="280.0" y="75.0" font-size="12" text-anchor="middle" fill="#141414">5</text><circle cx="392.5" cy="50.0" r="6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><text x="392.5" y="75.0" font-size="12" text-anchor="middle" fill="#141414">7.25</text>
+</svg></figure>
+      <ol class="opts">
+        <li>\(\{1\}, \{2, 4, 5, 7.25\}\)</li>
+        <li>\(\{1, 2\}, \{4, 5, 7.25\}\)</li>
+        <li>\(\{1, 2, 4\}, \{5, 7.25\}\)</li>
+        <li>\(\{1, 2, 4, 5\}, \{7.25\}\)</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <div class="work">
+          <div class="step"><div>(1, 2) at 1 and (4, 5) at 1</div><span class="why">two tied minima; either order, both merges happen</span></div>
+          <div class="step"><div>(1,2)–(4,5) \(= \frac{3 + 4 + 2 + 3}{4} = 3\)</div><span class="why">average over all four cross pairs</span></div>
+          <div class="step"><div>(4,5)–7.25 \(= \frac{3.25 + 2.25}{2} = 2.75\)</div><span class="why"></span></div>
+          <div class="step"><div>(1,2)–7.25 \(= \frac{6.25 + 5.25}{2} = 5.75\)</div><span class="why"></span></div>
+          <div class="step"><div>minimum 2.75: 7.25 joins (4, 5)</div><span class="why">three merges done: two clusters left</span></div>
+        </div>
+        <ul>
+          <li>(A) ✗ 1 and 2 merge first and are never split.</li>
+          <li>(B) ✓ \(\{1, 2\}\), \(\{4, 5, 7.25\}\).</li>
+          <li>(C) ✗ would split (4, 5), which merged at the start.</li>
+          <li>(D) ✗ needs (1,2)–(4,5) = 3 to be merged before 2.75.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch10.html#linkage-def">average linkage</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q07" data-title="6×6 distance matrix: single-link hierarchy">
+      <div class="meta"><span class="t">Work</span><span>Single linkage</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/03%20-%20Class%203.pdf#page=11">Clustering · Class 3 p.11</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/09%20-%20Clustering.pdf#page=22">Summary · Clustering p.22</a></div>
+      <p>The pairwise distances between 6 points are given below. Give the hierarchy of clusters (with merge heights) created by the single-link clustering algorithm.</p>
+      <div style="overflow-x:auto;max-width:100%;padding:0 6px 4px 0"><table class="rel">
+        <tr><th></th><th>P1</th><th>P2</th><th>P3</th><th>P4</th><th>P5</th><th>P6</th></tr>
+        <tr><th>P1</th><td>0</td><td>3</td><td>8</td><td>9</td><td>5</td><td>4</td></tr>
+        <tr><th>P2</th><td>3</td><td>0</td><td>9</td><td>8</td><td>10</td><td>9</td></tr>
+        <tr><th>P3</th><td>8</td><td>9</td><td>0</td><td>1</td><td>6</td><td>7</td></tr>
+        <tr><th>P4</th><td>9</td><td>8</td><td>1</td><td>0</td><td>7</td><td>8</td></tr>
+        <tr><th>P5</th><td>5</td><td>10</td><td>6</td><td>7</td><td>0</td><td>2</td></tr>
+        <tr><th>P6</th><td>4</td><td>9</td><td>7</td><td>8</td><td>2</td><td>0</td></tr>
+      </table></div>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\big((P_3, P_4),\,((P_1, P_2), (P_5, P_6))\big)\), heights 1, 2, 3, 4, 6</p>
+        <div class="work">
+          <div class="step"><div>P3, P4 at 1; P5, P6 at 2; P1, P2 at 3</div><span class="why">the three smallest entries, each between two single points</span></div>
+          <div class="step"><div>(P1,P2)–(P5,P6) \(= \min(5, 4, 10, 9) = 4\); (P1,P2)–(P3,P4) \(= \min(8, 9, 9, 8) = 8\); (P3,P4)–(P5,P6) \(= \min(6, 7, 7, 8) = 6\)</div><span class="why">single: closest cross pair</span></div>
+          <div class="step"><div>merge (P1,P2) with (P5,P6) at 4</div><span class="why">smallest</span></div>
+          <div class="step"><div>(P3,P4) joins at \(\min(8, 6) = 6\)</div><span class="why">final merge</span></div>
+        </div>
+        <figure><svg style="max-width:380px" viewBox="0 0 380 240" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Single-link dendrogram of P1 to P6">
+<rect x="1.5" y="1.5" width="377" height="237" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="44.0" y1="200.0" x2="44.0" y2="16.0" stroke="#141414" stroke-width="1.5"/><line x1="39.0" y1="200.0" x2="44.0" y2="200.0" stroke="#141414" stroke-width="1.5"/><text x="36.0" y="204.0" font-size="10" text-anchor="end" fill="#141414">0</text><line x1="39.0" y1="172.7" x2="44.0" y2="172.7" stroke="#141414" stroke-width="1.5"/><text x="36.0" y="176.7" font-size="10" text-anchor="end" fill="#141414">1</text><line x1="39.0" y1="145.5" x2="44.0" y2="145.5" stroke="#141414" stroke-width="1.5"/><text x="36.0" y="149.5" font-size="10" text-anchor="end" fill="#141414">2</text><line x1="39.0" y1="118.2" x2="44.0" y2="118.2" stroke="#141414" stroke-width="1.5"/><text x="36.0" y="122.2" font-size="10" text-anchor="end" fill="#141414">3</text><line x1="39.0" y1="90.9" x2="44.0" y2="90.9" stroke="#141414" stroke-width="1.5"/><text x="36.0" y="94.9" font-size="10" text-anchor="end" fill="#141414">4</text><line x1="39.0" y1="36.4" x2="44.0" y2="36.4" stroke="#141414" stroke-width="1.5"/><text x="36.0" y="40.4" font-size="10" text-anchor="end" fill="#141414">6</text><text x="16" y="110.0" font-size="11" text-anchor="middle" fill="#6b6457" transform="rotate(-90 16 110.0)">height</text><line x1="71.7" y1="200.0" x2="71.7" y2="172.7" stroke="#141414" stroke-width="2.5"/><line x1="115.0" y1="200.0" x2="115.0" y2="172.7" stroke="#141414" stroke-width="2.5"/><line x1="71.7" y1="172.7" x2="115.0" y2="172.7" stroke="#141414" stroke-width="2.5"/><line x1="158.3" y1="200.0" x2="158.3" y2="118.2" stroke="#141414" stroke-width="2.5"/><line x1="201.7" y1="200.0" x2="201.7" y2="118.2" stroke="#141414" stroke-width="2.5"/><line x1="158.3" y1="118.2" x2="201.7" y2="118.2" stroke="#141414" stroke-width="2.5"/><line x1="245.0" y1="200.0" x2="245.0" y2="145.5" stroke="#141414" stroke-width="2.5"/><line x1="288.3" y1="200.0" x2="288.3" y2="145.5" stroke="#141414" stroke-width="2.5"/><line x1="245.0" y1="145.5" x2="288.3" y2="145.5" stroke="#141414" stroke-width="2.5"/><line x1="180.0" y1="118.2" x2="180.0" y2="90.9" stroke="#141414" stroke-width="2.5"/><line x1="266.7" y1="145.5" x2="266.7" y2="90.9" stroke="#141414" stroke-width="2.5"/><line x1="180.0" y1="90.9" x2="266.7" y2="90.9" stroke="#141414" stroke-width="2.5"/><line x1="93.3" y1="172.7" x2="93.3" y2="36.4" stroke="#141414" stroke-width="2.5"/><line x1="223.3" y1="90.9" x2="223.3" y2="36.4" stroke="#141414" stroke-width="2.5"/><line x1="93.3" y1="36.4" x2="223.3" y2="36.4" stroke="#141414" stroke-width="2.5"/><text x="71.7" y="216.0" font-size="12" text-anchor="middle" fill="#141414">P3</text><text x="115.0" y="216.0" font-size="12" text-anchor="middle" fill="#141414">P4</text><text x="158.3" y="216.0" font-size="12" text-anchor="middle" fill="#141414">P1</text><text x="201.7" y="216.0" font-size="12" text-anchor="middle" fill="#141414">P2</text><text x="245.0" y="216.0" font-size="12" text-anchor="middle" fill="#141414">P5</text><text x="288.3" y="216.0" font-size="12" text-anchor="middle" fill="#141414">P6</text>
+</svg></figure>
+        <p>Uses: <a class="xref" href="ch10.html#hac-steps">agglomerative algorithm</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q08" data-title="How many pairwise dissimilarities for n points?">
+      <div class="meta"><span class="t">NAT</span><span>Distance matrix</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/02%20-%20Class%202.pdf#page=18">Clustering · Class 2 p.18</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=48">Combat · kNN &amp; Clust. p.48</a></div>
+      <p>Hierarchical clustering of \(n\) observations starts by computing the distance matrix. How many distinct pairwise dissimilarities (entries for distinct pairs) are there, in terms of \(n\)? Give the number for \(n = 5\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\frac{n(n-1)}{2}\); 10 for \(n = 5\)</p>
+        <div class="work">
+          <div class="step"><div>\(n \times n = n^2\) entries</div><span class="why">every point against every point</span></div>
+          <div class="step"><div>\(n^2 - n\)</div><span class="why">remove the \(n\) zeros on the diagonal</span></div>
+          <div class="step"><div>\(\frac{n^2 - n}{2} = \frac{n(n-1)}{2} = {}^nC_2\)</div><span class="why">symmetric: \(d(A, B) = d(B, A)\)</span></div>
+          <div class="step"><div>\(\frac{5 \cdot 4}{2} = 10\)</div><span class="why"></span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch10.html#hac-algorithm">counting dissimilarities</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q09" data-title="Does HAC need k before building the dendrogram?">
+      <div class="meta"><span class="t">MCQ</span><span>Hierarchical vs k-means</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/03%20-%20Class%203.pdf#page=8">Clustering · Class 3 p.8</a></div>
+      <p>True or False: hierarchical agglomerative clustering (HAC) requires the user to specify the number of clusters \(k\) when building the dendrogram for a dataset.</p>
+      <ol class="opts"><li>True</li><li>False</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, False</p>
+        <p>HAC starts from \(n\) single-point clusters and merges until one cluster is left, for single or complete linkage alike. The whole dendrogram is built first; the number of clusters is chosen afterwards by where we cut it. (A) ✗; (B) ✓. It is k-means that needs K in advance.</p>
+        <p>Uses: <a class="xref" href="ch10.html#hac-algorithm">no K needed</a>, <a class="xref" href="ch10.html#kmeans">k-means fixes K</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q10" data-title="Cut a dendrogram into 3 clusters (BA…TO)">
+      <div class="meta"><span class="t">MCQ</span><span>Dendrogram cut</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/03%20-%20Class%203.pdf#page=4">Clustering · Class 3 p.4</a></div>
+      <p>Consider the dendrogram below. Using it to create 3 clusters, what would the clusters be?</p>
+      <figure><svg style="max-width:380px" viewBox="0 0 380 240" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Dendrogram of BA, NA, RM, FI, MI, TO">
+<rect x="1.5" y="1.5" width="377" height="237" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="44.0" y1="200.0" x2="44.0" y2="16.0" stroke="#141414" stroke-width="1.5"/><text x="34" y="110.0" font-size="11" text-anchor="middle" fill="#6b6457" transform="rotate(-90 34 110.0)">height</text><line x1="115.0" y1="200.0" x2="115.0" y2="133.3" stroke="#141414" stroke-width="2.5"/><line x1="158.3" y1="200.0" x2="158.3" y2="133.3" stroke="#141414" stroke-width="2.5"/><line x1="115.0" y1="133.3" x2="158.3" y2="133.3" stroke="#141414" stroke-width="2.5"/><line x1="71.7" y1="200.0" x2="71.7" y2="100.0" stroke="#141414" stroke-width="2.5"/><line x1="136.7" y1="133.3" x2="136.7" y2="100.0" stroke="#141414" stroke-width="2.5"/><line x1="71.7" y1="100.0" x2="136.7" y2="100.0" stroke="#141414" stroke-width="2.5"/><line x1="104.2" y1="100.0" x2="104.2" y2="66.7" stroke="#141414" stroke-width="2.5"/><line x1="201.7" y1="200.0" x2="201.7" y2="66.7" stroke="#141414" stroke-width="2.5"/><line x1="104.2" y1="66.7" x2="201.7" y2="66.7" stroke="#141414" stroke-width="2.5"/><line x1="245.0" y1="200.0" x2="245.0" y2="166.7" stroke="#141414" stroke-width="2.5"/><line x1="288.3" y1="200.0" x2="288.3" y2="166.7" stroke="#141414" stroke-width="2.5"/><line x1="245.0" y1="166.7" x2="288.3" y2="166.7" stroke="#141414" stroke-width="2.5"/><line x1="152.9" y1="66.7" x2="152.9" y2="33.3" stroke="#141414" stroke-width="2.5"/><line x1="266.7" y1="166.7" x2="266.7" y2="33.3" stroke="#141414" stroke-width="2.5"/><line x1="152.9" y1="33.3" x2="266.7" y2="33.3" stroke="#141414" stroke-width="2.5"/><text x="71.7" y="216.0" font-size="12" text-anchor="middle" fill="#141414">BA</text><text x="115.0" y="216.0" font-size="12" text-anchor="middle" fill="#141414">NA</text><text x="158.3" y="216.0" font-size="12" text-anchor="middle" fill="#141414">RM</text><text x="201.7" y="216.0" font-size="12" text-anchor="middle" fill="#141414">FI</text><text x="245.0" y="216.0" font-size="12" text-anchor="middle" fill="#141414">MI</text><text x="288.3" y="216.0" font-size="12" text-anchor="middle" fill="#141414">TO</text>
+</svg></figure>
+      <ol class="opts">
+        <li>{BA, NA}, {RM, FI}, {MI, TO}</li>
+        <li>{NA, RM}, {BA, FI}, {MI, TO}</li>
+        <li>{BA, NA, RM, FI}, {MI}, {TO}</li>
+        <li>{BA, NA, RM}, {FI}, {MI, TO}</li>
+        <li>None of these</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <p>Make a horizontal cut that crosses exactly three vertical lines: just below the merge where FI joins, above the merge where BA joins (NA, RM). The groups below the cut are {BA, NA, RM}, {FI}, {MI, TO}.</p>
+        <figure><svg style="max-width:380px" viewBox="0 0 380 240" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Dendrogram of BA, NA, RM, FI, MI, TO">
+<rect x="1.5" y="1.5" width="377" height="237" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="44.0" y1="200.0" x2="44.0" y2="16.0" stroke="#141414" stroke-width="1.5"/><text x="34" y="110.0" font-size="11" text-anchor="middle" fill="#6b6457" transform="rotate(-90 34 110.0)">height</text><line x1="115.0" y1="200.0" x2="115.0" y2="133.3" stroke="#141414" stroke-width="2.5"/><line x1="158.3" y1="200.0" x2="158.3" y2="133.3" stroke="#141414" stroke-width="2.5"/><line x1="115.0" y1="133.3" x2="158.3" y2="133.3" stroke="#141414" stroke-width="2.5"/><line x1="71.7" y1="200.0" x2="71.7" y2="100.0" stroke="#141414" stroke-width="2.5"/><line x1="136.7" y1="133.3" x2="136.7" y2="100.0" stroke="#141414" stroke-width="2.5"/><line x1="71.7" y1="100.0" x2="136.7" y2="100.0" stroke="#141414" stroke-width="2.5"/><line x1="104.2" y1="100.0" x2="104.2" y2="66.7" stroke="#141414" stroke-width="2.5"/><line x1="201.7" y1="200.0" x2="201.7" y2="66.7" stroke="#141414" stroke-width="2.5"/><line x1="104.2" y1="66.7" x2="201.7" y2="66.7" stroke="#141414" stroke-width="2.5"/><line x1="245.0" y1="200.0" x2="245.0" y2="166.7" stroke="#141414" stroke-width="2.5"/><line x1="288.3" y1="200.0" x2="288.3" y2="166.7" stroke="#141414" stroke-width="2.5"/><line x1="245.0" y1="166.7" x2="288.3" y2="166.7" stroke="#141414" stroke-width="2.5"/><line x1="152.9" y1="66.7" x2="152.9" y2="33.3" stroke="#141414" stroke-width="2.5"/><line x1="266.7" y1="166.7" x2="266.7" y2="33.3" stroke="#141414" stroke-width="2.5"/><line x1="152.9" y1="33.3" x2="266.7" y2="33.3" stroke="#141414" stroke-width="2.5"/><text x="71.7" y="216.0" font-size="12" text-anchor="middle" fill="#141414">BA</text><text x="115.0" y="216.0" font-size="12" text-anchor="middle" fill="#141414">NA</text><text x="158.3" y="216.0" font-size="12" text-anchor="middle" fill="#141414">RM</text><text x="201.7" y="216.0" font-size="12" text-anchor="middle" fill="#141414">FI</text><text x="245.0" y="216.0" font-size="12" text-anchor="middle" fill="#141414">MI</text><text x="288.3" y="216.0" font-size="12" text-anchor="middle" fill="#141414">TO</text><line x1="46.0" y1="83.3" x2="312.0" y2="83.3" stroke="#c2185b" stroke-width="2" stroke-dasharray="7 4"/><text x="316.0" y="87.3" font-size="10" text-anchor="start" fill="#c2185b">3 clusters</text>
+</svg></figure>
+        <ul>
+          <li>(A) ✗ NA merges with RM first; {BA, NA} and {RM, FI} are not branches of the tree.</li>
+          <li>(B) ✗ BA and FI never form a pair on their own.</li>
+          <li>(C) ✗ MI and TO merge first of all, so they cannot be separate while FI is already in.</li>
+          <li>(D) ✓ the three branches under the cut.</li>
+          <li>(E) ✗ D works.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch10.html#dendro-rules">horizontal cut</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q11" data-title="Which observations are most similar to 9?">
+      <div class="meta"><span class="t">MCQ</span><span>Reading a dendrogram</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/03%20-%20Class%203.pdf#page=9">Clustering · Class 3 p.9</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/09%20-%20Clustering.pdf#page=20">Summary · Clustering p.20</a></div>
+      <p>Given the dendrogram below, determine which observations are most similar to observation 9, judging by the dendrogram alone (the height at which observations fuse).</p>
+      <figure><svg style="max-width:420px" viewBox="0 0 420 250" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Dendrogram of nine observations">
+<rect x="1.5" y="1.5" width="417" height="247" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="44.0" y1="210.0" x2="44.0" y2="16.0" stroke="#141414" stroke-width="1.5"/><text x="34" y="115.0" font-size="11" text-anchor="middle" fill="#6b6457" transform="rotate(-90 34 115.0)">height</text><line x1="133.3" y1="210.0" x2="133.3" y2="188.7" stroke="#141414" stroke-width="2.5"/><line x1="166.7" y1="210.0" x2="166.7" y2="188.7" stroke="#141414" stroke-width="2.5"/><line x1="133.3" y1="188.7" x2="166.7" y2="188.7" stroke="#141414" stroke-width="2.5"/><line x1="150.0" y1="188.7" x2="150.0" y2="156.5" stroke="#141414" stroke-width="2.5"/><line x1="100.0" y1="210.0" x2="100.0" y2="156.5" stroke="#141414" stroke-width="2.5"/><line x1="150.0" y1="156.5" x2="100.0" y2="156.5" stroke="#141414" stroke-width="2.5"/><line x1="125.0" y1="156.5" x2="125.0" y2="140.9" stroke="#141414" stroke-width="2.5"/><line x1="66.7" y1="210.0" x2="66.7" y2="140.9" stroke="#141414" stroke-width="2.5"/><line x1="125.0" y1="140.9" x2="66.7" y2="140.9" stroke="#141414" stroke-width="2.5"/><line x1="300.0" y1="210.0" x2="300.0" y2="192.7" stroke="#141414" stroke-width="2.5"/><line x1="333.3" y1="210.0" x2="333.3" y2="192.7" stroke="#141414" stroke-width="2.5"/><line x1="300.0" y1="192.7" x2="333.3" y2="192.7" stroke="#141414" stroke-width="2.5"/><line x1="316.7" y1="192.7" x2="316.7" y2="168.0" stroke="#141414" stroke-width="2.5"/><line x1="266.7" y1="210.0" x2="266.7" y2="168.0" stroke="#141414" stroke-width="2.5"/><line x1="316.7" y1="168.0" x2="266.7" y2="168.0" stroke="#141414" stroke-width="2.5"/><line x1="233.3" y1="210.0" x2="233.3" y2="120.8" stroke="#141414" stroke-width="2.5"/><line x1="291.7" y1="168.0" x2="291.7" y2="120.8" stroke="#141414" stroke-width="2.5"/><line x1="233.3" y1="120.8" x2="291.7" y2="120.8" stroke="#141414" stroke-width="2.5"/><line x1="262.5" y1="120.8" x2="262.5" y2="111.0" stroke="#141414" stroke-width="2.5"/><line x1="200.0" y1="210.0" x2="200.0" y2="111.0" stroke="#141414" stroke-width="2.5"/><line x1="262.5" y1="111.0" x2="200.0" y2="111.0" stroke="#141414" stroke-width="2.5"/><line x1="95.8" y1="140.9" x2="95.8" y2="31.5" stroke="#141414" stroke-width="2.5"/><line x1="231.2" y1="111.0" x2="231.2" y2="31.5" stroke="#141414" stroke-width="2.5"/><line x1="95.8" y1="31.5" x2="231.2" y2="31.5" stroke="#141414" stroke-width="2.5"/><text x="66.7" y="226.0" font-size="12" text-anchor="middle" fill="#141414">3</text><text x="100.0" y="226.0" font-size="12" text-anchor="middle" fill="#141414">4</text><text x="133.3" y="226.0" font-size="12" text-anchor="middle" fill="#141414">1</text><text x="166.7" y="226.0" font-size="12" text-anchor="middle" fill="#141414">6</text><text x="200.0" y="226.0" font-size="12" text-anchor="middle" fill="#141414">9</text><text x="233.3" y="226.0" font-size="12" text-anchor="middle" fill="#141414">2</text><text x="266.7" y="226.0" font-size="12" text-anchor="middle" fill="#141414">8</text><text x="300.0" y="226.0" font-size="12" text-anchor="middle" fill="#141414">5</text><text x="333.3" y="226.0" font-size="12" text-anchor="middle" fill="#141414">7</text>
+</svg></figure>
+      <ol class="opts" type="a">
+        <li>Observation 2</li>
+        <li>Observation 2 and Observation 3</li>
+        <li>Observation 3 and Observation 4</li>
+        <li>None of the above</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (d) None of the above</p>
+        <p>9 fuses with the group {2, 8, 5, 7} as a whole: all four first meet 9 at the same height, so the dendrogram does not single out any of them. Its horizontal closeness to 2 means nothing: flip that merge and 9 is drawn at the far right.</p>
+        <ul>
+          <li>(a) ✗ 2 is not singled out; 8, 5, 7 join 9 at the same height.</li>
+          <li>(b) ✗ 3 is in the other branch and meets 9 only at the very top.</li>
+          <li>(c) ✗ 3 and 4 both meet 9 only at the top.</li>
+          <li>(d) ✓ the correct set {2, 8, 5, 7} is not offered.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch10.html#trap-horizontal">horizontal proximity</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q12" data-title="Which nested grouping matches the dendrogram (D,E,B,A,C)?">
+      <div class="meta"><span class="t">MCQ</span><span>Dendrogram to groups</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/03%20-%20Class%203.pdf#page=10">Clustering · Class 3 p.10</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=52">Combat · kNN &amp; Clust. p.52</a></div>
+      <p>Based on the dendrogram below, which cluster configuration corresponds to the hierarchical clustering? Each option lists the innermost pair, the group of three around it, and the separate pair; all five points are in one outer group.</p>
+      <figure><svg style="max-width:340px" viewBox="0 0 340 230" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Dendrogram with leaves D, E, B, A, C">
+<rect x="1.5" y="1.5" width="337" height="227" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="44.0" y1="190.0" x2="44.0" y2="16.0" stroke="#141414" stroke-width="1.5"/><text x="34" y="105.0" font-size="11" text-anchor="middle" fill="#6b6457" transform="rotate(-90 34 105.0)">height</text><line x1="72.0" y1="190.0" x2="72.0" y2="112.7" stroke="#141414" stroke-width="2.5"/><line x1="116.0" y1="190.0" x2="116.0" y2="112.7" stroke="#141414" stroke-width="2.5"/><line x1="72.0" y1="112.7" x2="116.0" y2="112.7" stroke="#141414" stroke-width="2.5"/><line x1="204.0" y1="190.0" x2="204.0" y2="151.4" stroke="#141414" stroke-width="2.5"/><line x1="248.0" y1="190.0" x2="248.0" y2="151.4" stroke="#141414" stroke-width="2.5"/><line x1="204.0" y1="151.4" x2="248.0" y2="151.4" stroke="#141414" stroke-width="2.5"/><line x1="160.0" y1="190.0" x2="160.0" y2="74.1" stroke="#141414" stroke-width="2.5"/><line x1="226.0" y1="151.4" x2="226.0" y2="74.1" stroke="#141414" stroke-width="2.5"/><line x1="160.0" y1="74.1" x2="226.0" y2="74.1" stroke="#141414" stroke-width="2.5"/><line x1="94.0" y1="112.7" x2="94.0" y2="35.5" stroke="#141414" stroke-width="2.5"/><line x1="193.0" y1="74.1" x2="193.0" y2="35.5" stroke="#141414" stroke-width="2.5"/><line x1="94.0" y1="35.5" x2="193.0" y2="35.5" stroke="#141414" stroke-width="2.5"/><text x="72.0" y="206.0" font-size="12" text-anchor="middle" fill="#141414">D</text><text x="116.0" y="206.0" font-size="12" text-anchor="middle" fill="#141414">E</text><text x="160.0" y="206.0" font-size="12" text-anchor="middle" fill="#141414">B</text><text x="204.0" y="206.0" font-size="12" text-anchor="middle" fill="#141414">A</text><text x="248.0" y="206.0" font-size="12" text-anchor="middle" fill="#141414">C</text>
+</svg></figure>
+      <ol class="opts">
+        <li>innermost {A, E}, inside {A, E, B}; separate pair {D, C}</li>
+        <li>innermost {A, B}, inside {A, B, C}; separate pair {D, E}</li>
+        <li>innermost {A, C}, inside {A, C, B}; separate pair {D, E}</li>
+        <li>innermost {D, C}, inside {D, C, B}; separate pair {A, E}</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>Read from the bottom: A and C join first; D and E form their own pair; B then joins (A, C); finally {D, E} and {A, B, C} merge. Only option C has {A, C} inside {A, B, C} with {D, E} separate.</p>
+        <ul>
+          <li>(A) ✗ A is never paired with E.</li>
+          <li>(B) ✗ the first merge is A with C, not A with B.</li>
+          <li>(C) ✓ both pairs and the third point are right.</li>
+          <li>(D) ✗ wrong pairs.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch10.html#dendro-rules">reading a dendrogram</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q13" data-title="How many ways to draw a 9-leaf dendrogram?">
+      <div class="meta"><span class="t">NAT</span><span>Reordering</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/01%20-%20Class%201.pdf#page=15">Clustering · Class 1 p.15</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=51">Combat · kNN &amp; Clust. p.51</a></div>
+      <p>A binary dendrogram of 9 labelled observations is drawn. In how many different leaf orders can it be drawn without changing the hierarchy?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 256</p>
+        <div class="work">
+          <div class="step"><div>\(n - 1 = 8\) merge points</div><span class="why">each merge reduces the number of groups by one, from 9 to 1</span></div>
+          <div class="step"><div>2 ways at each merge</div><span class="why">write 5 then 7, or 7 then 5</span></div>
+          <div class="step"><div>\(2^{n-1} = 2^8 = 256\)</div><span class="why">the swaps are independent</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch10.html#dendro-rules">reordering</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q14" data-title="Distinct distances: is complete linkage (max-agglomerative) always the same?">
+      <div class="meta"><span class="t">MCQ</span><span>Determinism</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/03%20-%20Class%203.pdf#page=5">Clustering · Class 3 p.5</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/09%20-%20Clustering.pdf#page=19">Summary · Clustering p.19</a></div>
+      <p>If no two pairs of points have the same distance, will the cluster labels computed by max-agglomerative clustering always be the same for a given dataset (the same clusters for the same cut, up to renaming them)?</p>
+      <ol class="opts"><li>True</li><li>False</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, True (the same clustering, up to renaming the clusters)</p>
+        <p>Max-agglomerative clustering is complete linkage. Every group-to-group value it uses is one original pairwise distance, from a different pair each time, so with all distances distinct there is never a tie. There is no random start either, so the order of merges, and hence the tree and every cut of it, is fixed. Only the names given to the clusters are arbitrary. (A) ✓; (B) ✗. The same holds for single linkage.</p>
+        <p>Uses: <a class="xref" href="ch10.html#local-minima">hierarchical vs k-means determinism</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q15" data-title="Eight points, K = 3: one complete iteration">
+      <div class="meta"><span class="t">MSQ</span><span>One k-means iteration</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=60">Combat · kNN &amp; Clust. p.60</a></div>
+      <p>A dataset has eight 2-D points \(A_1(2,10)\), \(A_2(2,5)\), \(A_3(8,4)\), \(A_4(5,8)\), \(A_5(7,5)\), \(A_6(6,4)\), \(A_7(1,2)\), \(A_8(4,9)\). K-means with \(k = 3\) is applied with squared Euclidean distance; the initial centres are \(A_1\), \(A_4\), \(A_7\) (clusters 1, 2, 3). After one complete iteration (one assignment step followed by one update step), which statements are correct?</p>
+      <ol class="opts">
+        <li>Point \(A_8\) is assigned to the second cluster.</li>
+        <li>The updated centroid of the first cluster is \((2, 10)\).</li>
+        <li>The updated centroid of the second cluster is \((6, 6)\).</li>
+        <li>The third cluster contains exactly two points: \(\{A_2, A_7\}\).</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, C, D</p>
+        <div style="overflow-x:auto;max-width:100%;padding:0 6px 4px 0"><table class="rel">
+          <tr><th>point</th><th>A1</th><th>A2</th><th>A3</th><th>A4</th><th>A5</th><th>A6</th><th>A7</th><th>A8</th></tr>
+          <tr><th>to (2,10)</th><td class="hi">0</td><td>25</td><td>72</td><td>13</td><td>50</td><td>52</td><td>65</td><td>5</td></tr>
+          <tr><th>to (5,8)</th><td>13</td><td>18</td><td class="hi">25</td><td class="hi">0</td><td class="hi">13</td><td class="hi">17</td><td>52</td><td class="hi">2</td></tr>
+          <tr><th>to (1,2)</th><td>65</td><td class="hi">10</td><td>53</td><td>52</td><td>45</td><td>29</td><td class="hi">0</td><td>58</td></tr>
+        </table></div>
+        <ul>
+          <li>(A) ✓ \(A_8\): 5, 2, 58, nearest is cluster 2.</li>
+          <li>(B) ✓ cluster 1 has only \(A_1\), so its mean is \((2, 10)\).</li>
+          <li>(C) ✓ cluster 2 = \(\{A_3, A_4, A_5, A_6, A_8\}\): \(\left(\frac{30}{5}, \frac{30}{5}\right) = (6, 6)\).</li>
+          <li>(D) ✓ \(A_2\) (10 is its smallest) and \(A_7\) (0); its centre becomes \((1.5, 3.5)\).</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch10.html#kmeans-algo">one iteration</a>, <a class="xref" href="ch10.html#ex-eight">eight-point example</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q16" data-title="Eight points, K = 3: run to convergence">
+      <div class="meta"><span class="t">Work</span><span>K-means to convergence</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/01%20-%20Class%201.pdf#page=26">Clustering · Class 1 p.26</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/09%20-%20Clustering.pdf#page=8">Summary · Clustering p.8</a></div>
+      <p>Points \(P_1 = (2,10)\), \(P_2 = (2,5)\), \(P_3 = (8,4)\), \(P_4 = (5,8)\), \(P_5 = (7,5)\), \(P_6 = (6,4)\), \(P_7 = (1,2)\), \(P_8 = (4,9)\). Initial centroids \((2,10)\), \((5,8)\), \((1,2)\). Run k-means (squared Euclidean distance, mean update) until it converges. Give the final clusters and centroids.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\{P_1, P_4, P_8\}\), \(\{P_3, P_5, P_6\}\), \(\{P_2, P_7\}\); centroids \(\left(\frac{11}{3}, 9\right) \approx (3.67, 9)\), \(\left(7, \frac{13}{3}\right) \approx (7, 4.33)\), \((1.5, 3.5)\)</p>
+        <div class="work">
+          <div class="step"><div>iteration 1: \(\{P_1\}\), \(\{P_3, P_4, P_5, P_6, P_8\}\), \(\{P_2, P_7\}\) → centres \((2, 10)\), \((6, 6)\), \((1.5, 3.5)\)</div><span class="why">as in q15</span></div>
+          <div class="step"><div>iteration 2: \(P_8\) is 5 from \((2,10)\) and 13 from \((6,6)\): moves to cluster 1 → \(\{P_1, P_8\}\), \(\{P_3, P_4, P_5, P_6\}\), \(\{P_2, P_7\}\) → centres \((3, 9.5)\), \((6.5, 5.25)\), \((1.5, 3.5)\)</div><span class="why">assign, then mean</span></div>
+          <div class="step"><div>iteration 3: \(P_4\) is 6.25 from \((3, 9.5)\) and 9.81 from \((6.5, 5.25)\): moves to cluster 1 → \(\{P_1, P_4, P_8\}\), \(\{P_3, P_5, P_6\}\), \(\{P_2, P_7\}\) → centres \(\left(\frac{11}{3}, 9\right)\), \(\left(7, \frac{13}{3}\right)\), \((1.5, 3.5)\)</div><span class="why">every other point stays</span></div>
+          <div class="step"><div>iteration 4: with these centres no point changes cluster</div><span class="why">e.g. \(P_4\): 2.78 vs 17.44; converged</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch10.html#ex-eight">eight-point example</a>, <a class="xref" href="ch10.html#convergence">convergence</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q17" data-title="Run k-means by hand: draw centres and boundaries">
+      <div class="meta"><span class="t">Work</span><span>Lloyd iterations</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/02%20-%20Class%202.pdf#page=35">Clustering · Class 2 p.35</a></div>
+      <p>Run k-means (K = 2, Euclidean distance) manually on the dataset below. Circles are data points; the crosses are the initial cluster centres. Both axes have the same scale, so measure distances as drawn. Draw the cluster centres and the decision boundaries that define each cluster. Use as many pictures as you need until convergence.</p>
+      <figure><svg style="max-width:229px" viewBox="0 0 229 290" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Data points and two initial centres close together at the bottom right">
+<rect x="1.5" y="1.5" width="226" height="287" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<rect x="20" y="35" width="189.54773869346735" height="230" fill="#fff" stroke="#141414" stroke-width="1.5"/><circle cx="42.7" cy="71.8" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="59.8" cy="60.3" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="78.8" cy="53.4" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="65.5" cy="83.3" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="78.8" cy="81.0" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="129.9" cy="51.1" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="129.9" cy="71.8" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="152.7" cy="41.9" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="159.3" cy="247.8" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="175.4" cy="237.2" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="193.4" cy="251.2" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><g stroke="#c2185b" stroke-width="3.5" stroke-linecap="round"><line x1="147.6" y1="220.4" x2="159.6" y2="232.4"/><line x1="147.6" y1="232.4" x2="159.6" y2="220.4"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="153.6" cy="226.4" r="9"/></g><g stroke="#1565c0" stroke-width="3.5" stroke-linecap="round"><line x1="178.0" y1="225.7" x2="190.0" y2="237.7"/><line x1="178.0" y1="237.7" x2="190.0" y2="225.7"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="184.0" cy="231.7" r="9"/></g>
+</svg></figure>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: converged with one centre in the middle of the top 8 points and one in the middle of the bottom 3</p>
+        <div class="work">
+          <div class="step"><div>(1) assign: the boundary is the perpendicular bisector of the two crosses, almost vertical</div><span class="why">the left cross gets all 8 top points and the bottom-left point; the right cross gets the other 2</span></div>
+          <div class="step"><div>(2) update: the left centre moves up to the mean of its 9 points, between the two groups; the right centre moves to the mean of its 2</div><span class="why">mean of the assigned points</span></div>
+          <div class="step"><div>re-assign: the new bisector is diagonal; all 3 bottom points now belong to the right centre</div><span class="why">nearest centre</span></div>
+          <div class="step"><div>(3) update: centres at the middle of the top group and of the bottom group; re-assigning changes nothing</div><span class="why">converged</span></div>
+        </div>
+        <figure><svg style="max-width:663px" viewBox="0 0 663 300" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Lloyd iterations: assign with the bisector, update the centres, until nothing changes">
+<rect x="1.5" y="1.5" width="660" height="297" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<rect x="20.0" y="35" width="189.54773869346735" height="230" fill="#fff" stroke="#141414" stroke-width="1.5"/><line x1="162.5" y1="265.0" x2="202.6" y2="35.0" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/><line x1="202.6" y1="35.0" x2="162.5" y2="265.0" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/><circle cx="42.7" cy="71.8" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="59.8" cy="60.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="78.8" cy="53.4" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="65.5" cy="83.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="78.8" cy="81.0" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="129.9" cy="51.1" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="129.9" cy="71.8" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="152.7" cy="41.9" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="159.3" cy="247.8" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="175.4" cy="237.2" r="3.6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><circle cx="193.4" cy="251.2" r="3.6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><g stroke="#c2185b" stroke-width="3.5" stroke-linecap="round"><line x1="147.6" y1="220.4" x2="159.6" y2="232.4"/><line x1="147.6" y1="232.4" x2="159.6" y2="220.4"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="153.6" cy="226.4" r="9"/></g><g stroke="#1565c0" stroke-width="3.5" stroke-linecap="round"><line x1="178.0" y1="225.7" x2="190.0" y2="237.7"/><line x1="178.0" y1="237.7" x2="190.0" y2="225.7"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="184.0" cy="231.7" r="9"/></g><text x="114.8" y="27.0" font-size="12" text-anchor="middle" fill="#141414" font-weight="700">(1) assign</text><rect x="234.54773869346735" y="35" width="189.54773869346735" height="230" fill="#fff" stroke="#141414" stroke-width="1.5"/><line x1="234.5" y1="229.3" x2="424.1" y2="128.6" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/><line x1="424.1" y1="128.6" x2="234.5" y2="229.3" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/><circle cx="257.3" cy="71.8" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="274.4" cy="60.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="293.3" cy="53.4" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="280.0" cy="83.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="293.3" cy="81.0" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="344.5" cy="51.1" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="344.5" cy="71.8" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="367.2" cy="41.9" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="373.9" cy="247.8" r="3.6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><circle cx="390.0" cy="237.2" r="3.6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><circle cx="408.0" cy="251.2" r="3.6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><g stroke="#c2185b" stroke-width="3.5" stroke-linecap="round"><line x1="308.3" y1="78.7" x2="320.3" y2="90.7"/><line x1="308.3" y1="90.7" x2="320.3" y2="78.7"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="314.3" cy="84.7" r="9"/></g><g stroke="#1565c0" stroke-width="3.5" stroke-linecap="round"><line x1="393.0" y1="238.2" x2="405.0" y2="250.2"/><line x1="393.0" y1="250.2" x2="405.0" y2="238.2"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="399.0" cy="244.2" r="9"/></g><text x="329.3" y="27.0" font-size="12" text-anchor="middle" fill="#141414" font-weight="700">(2) update, re-assign</text><rect x="449.0954773869347" y="35" width="189.54773869346735" height="230" fill="#fff" stroke="#141414" stroke-width="1.5"/><line x1="449.1" y1="207.7" x2="638.6" y2="120.0" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/><line x1="638.6" y1="120.0" x2="449.1" y2="207.7" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/><circle cx="471.8" cy="71.8" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="488.9" cy="60.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="507.9" cy="53.4" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="494.6" cy="83.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="507.9" cy="81.0" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="559.0" cy="51.1" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="559.0" cy="71.8" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="581.8" cy="41.9" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="588.4" cy="247.8" r="3.6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><circle cx="604.5" cy="237.2" r="3.6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><circle cx="622.5" cy="251.2" r="3.6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><g stroke="#c2185b" stroke-width="3.5" stroke-linecap="round"><line x1="515.4" y1="58.3" x2="527.4" y2="70.3"/><line x1="515.4" y1="70.3" x2="527.4" y2="58.3"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="521.4" cy="64.3" r="9"/></g><g stroke="#1565c0" stroke-width="3.5" stroke-linecap="round"><line x1="599.2" y1="239.4" x2="611.2" y2="251.4"/><line x1="599.2" y1="251.4" x2="611.2" y2="239.4"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="605.2" cy="245.4" r="9"/></g><text x="543.9" y="27.0" font-size="12" text-anchor="middle" fill="#141414" font-weight="700">(3) update: converged</text>
+</svg></figure>
+        <p>Uses: <a class="xref" href="ch10.html#kmeans">assign and update</a>, <a class="xref" href="ch10.html#boundaries">boundaries</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q18" data-title="Lloyd's algorithm: where are the centres after one iteration?">
+      <div class="meta"><span class="t">MCQ</span><span>One Lloyd iteration</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=63">Combat · kNN &amp; Clust. p.63</a></div>
+      <p>Consider the standard Lloyd's algorithm for k-means applied to a small dataset. The first panel shows the current state: black dots are the data and × are the present cluster centres. Which panel best represents the positions of the cluster centres after the next single iteration? (One iteration: 1) assign each point to its nearest centre; 2) move each centre to the mean of the points assigned to it.)</p>
+      <figure><svg style="max-width:760px" viewBox="0 0 760 200" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Current centres and four candidate positions after one Lloyd iteration">
+<rect x="1.5" y="1.5" width="757" height="197" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<rect x="30" y="35" width="125" height="125.0" fill="#fff" stroke="#141414" stroke-width="1.5"/><line x1="50.8" y1="35.0" x2="50.8" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="71.7" y1="35.0" x2="71.7" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="92.5" y1="35.0" x2="92.5" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="113.3" y1="35.0" x2="113.3" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="134.2" y1="35.0" x2="134.2" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="30.0" y1="135.0" x2="155.0" y2="135.0" stroke="#ddd" stroke-width="1"/><line x1="30.0" y1="110.0" x2="155.0" y2="110.0" stroke="#ddd" stroke-width="1"/><line x1="30.0" y1="85.0" x2="155.0" y2="85.0" stroke="#ddd" stroke-width="1"/><line x1="30.0" y1="60.0" x2="155.0" y2="60.0" stroke="#ddd" stroke-width="1"/><circle cx="35.2" cy="47.5" r="2.6" fill="#141414"/><circle cx="40.4" cy="97.5" r="2.6" fill="#141414"/><circle cx="50.8" cy="85.0" r="2.6" fill="#141414"/><circle cx="71.7" cy="35.0" r="2.6" fill="#141414"/><circle cx="82.1" cy="72.5" r="2.6" fill="#141414"/><circle cx="66.5" cy="110.0" r="2.6" fill="#141414"/><circle cx="102.9" cy="122.5" r="2.6" fill="#141414"/><circle cx="107.1" cy="122.5" r="2.6" fill="#141414"/><circle cx="105.0" cy="128.8" r="2.6" fill="#141414"/><circle cx="113.3" cy="116.2" r="2.6" fill="#141414"/><circle cx="118.5" cy="110.0" r="2.6" fill="#141414"/><circle cx="121.7" cy="120.0" r="2.6" fill="#141414"/><circle cx="129.0" cy="120.0" r="2.6" fill="#141414"/><circle cx="126.9" cy="127.5" r="2.6" fill="#141414"/><circle cx="119.6" cy="137.5" r="2.6" fill="#141414"/><circle cx="111.2" cy="135.0" r="2.6" fill="#141414"/><circle cx="110.2" cy="135.0" r="2.6" fill="#141414"/><circle cx="102.9" cy="137.5" r="2.6" fill="#141414"/><circle cx="109.2" cy="145.0" r="2.6" fill="#141414"/><circle cx="123.8" cy="147.5" r="2.6" fill="#141414"/><circle cx="130.0" cy="145.0" r="2.6" fill="#141414"/><circle cx="134.2" cy="135.0" r="2.6" fill="#141414"/><g stroke="#c2185b" stroke-width="3" stroke-linecap="round"><line x1="100.5" y1="110.5" x2="109.5" y2="119.5"/><line x1="100.5" y1="119.5" x2="109.5" y2="110.5"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="105.0" cy="115.0" r="7.5"/></g><g stroke="#c2185b" stroke-width="3" stroke-linecap="round"><line x1="125.5" y1="133.0" x2="134.5" y2="142.0"/><line x1="125.5" y1="142.0" x2="134.5" y2="133.0"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="130.0" cy="137.5" r="7.5"/></g><line x1="30.0" y1="160.0" x2="30.0" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="30.0" y="177.0" font-size="8" text-anchor="middle" fill="#141414">0</text><line x1="71.7" y1="160.0" x2="71.7" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="71.7" y="177.0" font-size="8" text-anchor="middle" fill="#141414">2</text><line x1="113.3" y1="160.0" x2="113.3" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="113.3" y="177.0" font-size="8" text-anchor="middle" fill="#141414">4</text><line x1="155.0" y1="160.0" x2="155.0" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="155.0" y="177.0" font-size="8" text-anchor="middle" fill="#141414">6</text><line x1="25.0" y1="160.0" x2="30.0" y2="160.0" stroke="#141414" stroke-width="1.5"/><text x="22.0" y="164.0" font-size="8" text-anchor="end" fill="#141414">0</text><line x1="25.0" y1="35.0" x2="30.0" y2="35.0" stroke="#141414" stroke-width="1.5"/><text x="22.0" y="39.0" font-size="8" text-anchor="end" fill="#141414">5</text><text x="92.5" y="27.0" font-size="12" text-anchor="middle" fill="#141414" font-weight="700">current</text><rect x="178" y="35" width="125" height="125.0" fill="#fff" stroke="#141414" stroke-width="1.5"/><line x1="198.8" y1="35.0" x2="198.8" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="219.7" y1="35.0" x2="219.7" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="240.5" y1="35.0" x2="240.5" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="261.3" y1="35.0" x2="261.3" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="282.2" y1="35.0" x2="282.2" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="178.0" y1="135.0" x2="303.0" y2="135.0" stroke="#ddd" stroke-width="1"/><line x1="178.0" y1="110.0" x2="303.0" y2="110.0" stroke="#ddd" stroke-width="1"/><line x1="178.0" y1="85.0" x2="303.0" y2="85.0" stroke="#ddd" stroke-width="1"/><line x1="178.0" y1="60.0" x2="303.0" y2="60.0" stroke="#ddd" stroke-width="1"/><circle cx="183.2" cy="47.5" r="2.6" fill="#141414"/><circle cx="188.4" cy="97.5" r="2.6" fill="#141414"/><circle cx="198.8" cy="85.0" r="2.6" fill="#141414"/><circle cx="219.7" cy="35.0" r="2.6" fill="#141414"/><circle cx="230.1" cy="72.5" r="2.6" fill="#141414"/><circle cx="214.5" cy="110.0" r="2.6" fill="#141414"/><circle cx="250.9" cy="122.5" r="2.6" fill="#141414"/><circle cx="255.1" cy="122.5" r="2.6" fill="#141414"/><circle cx="253.0" cy="128.8" r="2.6" fill="#141414"/><circle cx="261.3" cy="116.2" r="2.6" fill="#141414"/><circle cx="266.5" cy="110.0" r="2.6" fill="#141414"/><circle cx="269.7" cy="120.0" r="2.6" fill="#141414"/><circle cx="277.0" cy="120.0" r="2.6" fill="#141414"/><circle cx="274.9" cy="127.5" r="2.6" fill="#141414"/><circle cx="267.6" cy="137.5" r="2.6" fill="#141414"/><circle cx="259.2" cy="135.0" r="2.6" fill="#141414"/><circle cx="258.2" cy="135.0" r="2.6" fill="#141414"/><circle cx="250.9" cy="137.5" r="2.6" fill="#141414"/><circle cx="257.2" cy="145.0" r="2.6" fill="#141414"/><circle cx="271.8" cy="147.5" r="2.6" fill="#141414"/><circle cx="278.0" cy="145.0" r="2.6" fill="#141414"/><circle cx="282.2" cy="135.0" r="2.6" fill="#141414"/><g stroke="#c2185b" stroke-width="3" stroke-linecap="round"><line x1="200.6" y1="65.5" x2="209.6" y2="74.5"/><line x1="200.6" y1="74.5" x2="209.6" y2="65.5"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="205.1" cy="70.0" r="7.5"/></g><g stroke="#c2185b" stroke-width="3" stroke-linecap="round"><line x1="261.0" y1="125.5" x2="270.0" y2="134.5"/><line x1="261.0" y1="134.5" x2="270.0" y2="125.5"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="265.5" cy="130.0" r="7.5"/></g><line x1="178.0" y1="160.0" x2="178.0" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="178.0" y="177.0" font-size="8" text-anchor="middle" fill="#141414">0</text><line x1="219.7" y1="160.0" x2="219.7" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="219.7" y="177.0" font-size="8" text-anchor="middle" fill="#141414">2</text><line x1="261.3" y1="160.0" x2="261.3" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="261.3" y="177.0" font-size="8" text-anchor="middle" fill="#141414">4</text><line x1="303.0" y1="160.0" x2="303.0" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="303.0" y="177.0" font-size="8" text-anchor="middle" fill="#141414">6</text><line x1="173.0" y1="160.0" x2="178.0" y2="160.0" stroke="#141414" stroke-width="1.5"/><text x="170.0" y="164.0" font-size="8" text-anchor="end" fill="#141414">0</text><line x1="173.0" y1="35.0" x2="178.0" y2="35.0" stroke="#141414" stroke-width="1.5"/><text x="170.0" y="39.0" font-size="8" text-anchor="end" fill="#141414">5</text><text x="240.5" y="27.0" font-size="12" text-anchor="middle" fill="#141414" font-weight="700">(A)</text><rect x="326" y="35" width="125" height="125.0" fill="#fff" stroke="#141414" stroke-width="1.5"/><line x1="346.8" y1="35.0" x2="346.8" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="367.7" y1="35.0" x2="367.7" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="388.5" y1="35.0" x2="388.5" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="409.3" y1="35.0" x2="409.3" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="430.2" y1="35.0" x2="430.2" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="326.0" y1="135.0" x2="451.0" y2="135.0" stroke="#ddd" stroke-width="1"/><line x1="326.0" y1="110.0" x2="451.0" y2="110.0" stroke="#ddd" stroke-width="1"/><line x1="326.0" y1="85.0" x2="451.0" y2="85.0" stroke="#ddd" stroke-width="1"/><line x1="326.0" y1="60.0" x2="451.0" y2="60.0" stroke="#ddd" stroke-width="1"/><circle cx="331.2" cy="47.5" r="2.6" fill="#141414"/><circle cx="336.4" cy="97.5" r="2.6" fill="#141414"/><circle cx="346.8" cy="85.0" r="2.6" fill="#141414"/><circle cx="367.7" cy="35.0" r="2.6" fill="#141414"/><circle cx="378.1" cy="72.5" r="2.6" fill="#141414"/><circle cx="362.5" cy="110.0" r="2.6" fill="#141414"/><circle cx="398.9" cy="122.5" r="2.6" fill="#141414"/><circle cx="403.1" cy="122.5" r="2.6" fill="#141414"/><circle cx="401.0" cy="128.8" r="2.6" fill="#141414"/><circle cx="409.3" cy="116.2" r="2.6" fill="#141414"/><circle cx="414.5" cy="110.0" r="2.6" fill="#141414"/><circle cx="417.7" cy="120.0" r="2.6" fill="#141414"/><circle cx="425.0" cy="120.0" r="2.6" fill="#141414"/><circle cx="422.9" cy="127.5" r="2.6" fill="#141414"/><circle cx="415.6" cy="137.5" r="2.6" fill="#141414"/><circle cx="407.2" cy="135.0" r="2.6" fill="#141414"/><circle cx="406.2" cy="135.0" r="2.6" fill="#141414"/><circle cx="398.9" cy="137.5" r="2.6" fill="#141414"/><circle cx="405.2" cy="145.0" r="2.6" fill="#141414"/><circle cx="419.8" cy="147.5" r="2.6" fill="#141414"/><circle cx="426.0" cy="145.0" r="2.6" fill="#141414"/><circle cx="430.2" cy="135.0" r="2.6" fill="#141414"/><g stroke="#c2185b" stroke-width="3" stroke-linecap="round"><line x1="371.5" y1="90.5" x2="380.5" y2="99.5"/><line x1="371.5" y1="99.5" x2="380.5" y2="90.5"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="376.0" cy="95.0" r="7.5"/></g><g stroke="#c2185b" stroke-width="3" stroke-linecap="round"><line x1="416.3" y1="130.5" x2="425.3" y2="139.5"/><line x1="416.3" y1="139.5" x2="425.3" y2="130.5"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="420.8" cy="135.0" r="7.5"/></g><line x1="326.0" y1="160.0" x2="326.0" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="326.0" y="177.0" font-size="8" text-anchor="middle" fill="#141414">0</text><line x1="367.7" y1="160.0" x2="367.7" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="367.7" y="177.0" font-size="8" text-anchor="middle" fill="#141414">2</text><line x1="409.3" y1="160.0" x2="409.3" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="409.3" y="177.0" font-size="8" text-anchor="middle" fill="#141414">4</text><line x1="451.0" y1="160.0" x2="451.0" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="451.0" y="177.0" font-size="8" text-anchor="middle" fill="#141414">6</text><line x1="321.0" y1="160.0" x2="326.0" y2="160.0" stroke="#141414" stroke-width="1.5"/><text x="318.0" y="164.0" font-size="8" text-anchor="end" fill="#141414">0</text><line x1="321.0" y1="35.0" x2="326.0" y2="35.0" stroke="#141414" stroke-width="1.5"/><text x="318.0" y="39.0" font-size="8" text-anchor="end" fill="#141414">5</text><text x="388.5" y="27.0" font-size="12" text-anchor="middle" fill="#141414" font-weight="700">(B)</text><rect x="474" y="35" width="125" height="125.0" fill="#fff" stroke="#141414" stroke-width="1.5"/><line x1="494.8" y1="35.0" x2="494.8" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="515.7" y1="35.0" x2="515.7" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="536.5" y1="35.0" x2="536.5" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="557.3" y1="35.0" x2="557.3" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="578.2" y1="35.0" x2="578.2" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="474.0" y1="135.0" x2="599.0" y2="135.0" stroke="#ddd" stroke-width="1"/><line x1="474.0" y1="110.0" x2="599.0" y2="110.0" stroke="#ddd" stroke-width="1"/><line x1="474.0" y1="85.0" x2="599.0" y2="85.0" stroke="#ddd" stroke-width="1"/><line x1="474.0" y1="60.0" x2="599.0" y2="60.0" stroke="#ddd" stroke-width="1"/><circle cx="479.2" cy="47.5" r="2.6" fill="#141414"/><circle cx="484.4" cy="97.5" r="2.6" fill="#141414"/><circle cx="494.8" cy="85.0" r="2.6" fill="#141414"/><circle cx="515.7" cy="35.0" r="2.6" fill="#141414"/><circle cx="526.1" cy="72.5" r="2.6" fill="#141414"/><circle cx="510.5" cy="110.0" r="2.6" fill="#141414"/><circle cx="546.9" cy="122.5" r="2.6" fill="#141414"/><circle cx="551.1" cy="122.5" r="2.6" fill="#141414"/><circle cx="549.0" cy="128.8" r="2.6" fill="#141414"/><circle cx="557.3" cy="116.2" r="2.6" fill="#141414"/><circle cx="562.5" cy="110.0" r="2.6" fill="#141414"/><circle cx="565.7" cy="120.0" r="2.6" fill="#141414"/><circle cx="573.0" cy="120.0" r="2.6" fill="#141414"/><circle cx="570.9" cy="127.5" r="2.6" fill="#141414"/><circle cx="563.6" cy="137.5" r="2.6" fill="#141414"/><circle cx="555.2" cy="135.0" r="2.6" fill="#141414"/><circle cx="554.2" cy="135.0" r="2.6" fill="#141414"/><circle cx="546.9" cy="137.5" r="2.6" fill="#141414"/><circle cx="553.2" cy="145.0" r="2.6" fill="#141414"/><circle cx="567.8" cy="147.5" r="2.6" fill="#141414"/><circle cx="574.0" cy="145.0" r="2.6" fill="#141414"/><circle cx="578.2" cy="135.0" r="2.6" fill="#141414"/><g stroke="#c2185b" stroke-width="3" stroke-linecap="round"><line x1="544.5" y1="108.0" x2="553.5" y2="117.0"/><line x1="544.5" y1="117.0" x2="553.5" y2="108.0"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="549.0" cy="112.5" r="7.5"/></g><g stroke="#c2185b" stroke-width="3" stroke-linecap="round"><line x1="567.4" y1="135.5" x2="576.4" y2="144.5"/><line x1="567.4" y1="144.5" x2="576.4" y2="135.5"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="571.9" cy="140.0" r="7.5"/></g><line x1="474.0" y1="160.0" x2="474.0" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="474.0" y="177.0" font-size="8" text-anchor="middle" fill="#141414">0</text><line x1="515.7" y1="160.0" x2="515.7" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="515.7" y="177.0" font-size="8" text-anchor="middle" fill="#141414">2</text><line x1="557.3" y1="160.0" x2="557.3" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="557.3" y="177.0" font-size="8" text-anchor="middle" fill="#141414">4</text><line x1="599.0" y1="160.0" x2="599.0" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="599.0" y="177.0" font-size="8" text-anchor="middle" fill="#141414">6</text><line x1="469.0" y1="160.0" x2="474.0" y2="160.0" stroke="#141414" stroke-width="1.5"/><text x="466.0" y="164.0" font-size="8" text-anchor="end" fill="#141414">0</text><line x1="469.0" y1="35.0" x2="474.0" y2="35.0" stroke="#141414" stroke-width="1.5"/><text x="466.0" y="39.0" font-size="8" text-anchor="end" fill="#141414">5</text><text x="536.5" y="27.0" font-size="12" text-anchor="middle" fill="#141414" font-weight="700">(C)</text><rect x="622" y="35" width="125" height="125.0" fill="#fff" stroke="#141414" stroke-width="1.5"/><line x1="642.8" y1="35.0" x2="642.8" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="663.7" y1="35.0" x2="663.7" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="684.5" y1="35.0" x2="684.5" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="705.3" y1="35.0" x2="705.3" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="726.2" y1="35.0" x2="726.2" y2="160.0" stroke="#ddd" stroke-width="1"/><line x1="622.0" y1="135.0" x2="747.0" y2="135.0" stroke="#ddd" stroke-width="1"/><line x1="622.0" y1="110.0" x2="747.0" y2="110.0" stroke="#ddd" stroke-width="1"/><line x1="622.0" y1="85.0" x2="747.0" y2="85.0" stroke="#ddd" stroke-width="1"/><line x1="622.0" y1="60.0" x2="747.0" y2="60.0" stroke="#ddd" stroke-width="1"/><circle cx="627.2" cy="47.5" r="2.6" fill="#141414"/><circle cx="632.4" cy="97.5" r="2.6" fill="#141414"/><circle cx="642.8" cy="85.0" r="2.6" fill="#141414"/><circle cx="663.7" cy="35.0" r="2.6" fill="#141414"/><circle cx="674.1" cy="72.5" r="2.6" fill="#141414"/><circle cx="658.5" cy="110.0" r="2.6" fill="#141414"/><circle cx="694.9" cy="122.5" r="2.6" fill="#141414"/><circle cx="699.1" cy="122.5" r="2.6" fill="#141414"/><circle cx="697.0" cy="128.8" r="2.6" fill="#141414"/><circle cx="705.3" cy="116.2" r="2.6" fill="#141414"/><circle cx="710.5" cy="110.0" r="2.6" fill="#141414"/><circle cx="713.7" cy="120.0" r="2.6" fill="#141414"/><circle cx="721.0" cy="120.0" r="2.6" fill="#141414"/><circle cx="718.9" cy="127.5" r="2.6" fill="#141414"/><circle cx="711.6" cy="137.5" r="2.6" fill="#141414"/><circle cx="703.2" cy="135.0" r="2.6" fill="#141414"/><circle cx="702.2" cy="135.0" r="2.6" fill="#141414"/><circle cx="694.9" cy="137.5" r="2.6" fill="#141414"/><circle cx="701.2" cy="145.0" r="2.6" fill="#141414"/><circle cx="715.8" cy="147.5" r="2.6" fill="#141414"/><circle cx="722.0" cy="145.0" r="2.6" fill="#141414"/><circle cx="726.2" cy="135.0" r="2.6" fill="#141414"/><g stroke="#c2185b" stroke-width="3" stroke-linecap="round"><line x1="705.0" y1="103.0" x2="714.0" y2="112.0"/><line x1="705.0" y1="112.0" x2="714.0" y2="103.0"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="709.5" cy="107.5" r="7.5"/></g><g stroke="#c2185b" stroke-width="3" stroke-linecap="round"><line x1="711.2" y1="140.5" x2="720.2" y2="149.5"/><line x1="711.2" y1="149.5" x2="720.2" y2="140.5"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="715.8" cy="145.0" r="7.5"/></g><line x1="622.0" y1="160.0" x2="622.0" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="622.0" y="177.0" font-size="8" text-anchor="middle" fill="#141414">0</text><line x1="663.7" y1="160.0" x2="663.7" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="663.7" y="177.0" font-size="8" text-anchor="middle" fill="#141414">2</text><line x1="705.3" y1="160.0" x2="705.3" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="705.3" y="177.0" font-size="8" text-anchor="middle" fill="#141414">4</text><line x1="747.0" y1="160.0" x2="747.0" y2="165.0" stroke="#141414" stroke-width="1.5"/><text x="747.0" y="177.0" font-size="8" text-anchor="middle" fill="#141414">6</text><line x1="617.0" y1="160.0" x2="622.0" y2="160.0" stroke="#141414" stroke-width="1.5"/><text x="614.0" y="164.0" font-size="8" text-anchor="end" fill="#141414">0</text><line x1="617.0" y1="35.0" x2="622.0" y2="35.0" stroke="#141414" stroke-width="1.5"/><text x="614.0" y="39.0" font-size="8" text-anchor="end" fill="#141414">5</text><text x="684.5" y="27.0" font-size="12" text-anchor="middle" fill="#141414" font-weight="700">(D)</text>
+</svg></figure>
+      <ol class="opts"><li>panel (A)</li><li>panel (B)</li><li>panel (C)</li><li>panel (D)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>The left centre, about (3.6, 1.8), is the nearer centre for all six sparse upper-left points and also for part of the dense lower-right cloud (14 points in all). Its new mean lies <em>between</em> the two collections, about (2.7, 2.2). The right centre keeps only nearby lower-right points (8), so it moves to their middle, about (4.5, 1.0). (Positions are read from the figure, so they are approximate.)</p>
+        <ul>
+          <li>(A) ✗ the left centre would sit in the upper-left group only if it owned those six points alone; one iteration does not get there.</li>
+          <li>(B) ✓ left centre between the groups, right centre in the middle of its points.</li>
+          <li>(C) ✗ the centres barely move, but the left centre's far upper-left points pull it a long way.</li>
+          <li>(D) ✗ it moves the left centre right, away from the six upper-left points. Those points belong to the left centre's cluster and pull its mean to the left, to about (2.7, 2.2).</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch10.html#kmeans-algo">assignment and update</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q19" data-title="GATE 2024: (1,1) and (−1,1) in cluster 3 — which point must be?">
+      <div class="meta"><span class="t">MCQ</span><span>GATE DA 2024</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=64">Combat · kNN &amp; Clust. p.64</a></div>
+      <p>A Euclidean-distance-based k-means clustering algorithm was run on a dataset of 100 points with \(k = 3\). If the points \(\begin{bmatrix} 1 \\ 1 \end{bmatrix}\) and \(\begin{bmatrix} -1 \\ 1 \end{bmatrix}\) are both part of cluster 3, which ONE of the following points is necessarily also part of cluster 3?</p>
+      <ol class="opts" type="a">
+        <li>\(\begin{bmatrix} 0 \\ 0 \end{bmatrix}\)</li>
+        <li>\(\begin{bmatrix} 0 \\ 2 \end{bmatrix}\)</li>
+        <li>\(\begin{bmatrix} 2 \\ 0 \end{bmatrix}\)</li>
+        <li>\(\begin{bmatrix} 0 \\ 1 \end{bmatrix}\)</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (d) \((0, 1)\)</p>
+        <p>Each cluster is the set of points nearer to its centroid than to the others, a region bounded by perpendicular bisectors, so it is convex. If two points are in cluster 3, every point on the segment joining them is too. The segment from \((1, 1)\) to \((-1, 1)\) lies on \(y = 1\); its midpoint is \((0, 1)\). ("Part of cluster 3" here means it would be assigned to cluster 3, whether or not it is one of the 100 points; a point exactly on a boundary goes to one side by a fixed rule.)</p>
+        <ul>
+          <li>(a) ✗ below the segment: not guaranteed.</li>
+          <li>(b) ✗ above the segment: not guaranteed.</li>
+          <li>(c) ✗ off the segment.</li>
+          <li>(d) ✓ the midpoint of the two cluster members.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch10.html#convexity">the segment rule</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q20" data-title="Minimise the L1 distance: the centre update rule">
+      <div class="meta"><span class="t">MCQ</span><span>L1 → median</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/02%20-%20Class%202.pdf#page=40">Clustering · Class 2 p.40</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=69">Combat · kNN &amp; Clust. p.69</a></div>
+      <p>Consider a single cluster with one-dimensional data points \(\{x_j\}_{j\in N_i}\), where \(N_i\) is the set of indices of the points in the cluster. The goal is to find the new cluster centre \(\mu_i^{(t+1)}\) that minimises the sum of absolute differences (L1) between the points and the centre, \(\sum_{j\in N_i} |x_j - \mu_i|\). What is the update rule?</p>
+      <ol class="opts">
+        <li>\(\mu_i^{(t+1)} = \frac{1}{|N_i^{(t)}|}\sum_{j\in N_i^{(t)}} x_j\)</li>
+        <li>\(\mu_i^{(t+1)} = \frac{1}{|N_i^{(t)}|}\sum_{j\in N_i^{(t)}} |x_j|\)</li>
+        <li>\(\mu_i^{(t+1)} = \operatorname{Median}_{j\in N_i^{(t)}}\{x_j\}\)</li>
+        <li>\(\mu_i^{(t+1)} = \sqrt{\frac{1}{|N_i^{(t)}|}\sum_{j\in N_i^{(t)}} x_j^2}\)</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>\(|x_j - \mu|\) is not differentiable at the data points, so look at the slope between them: \(\frac{d}{d\mu}|x_j - \mu| = -1\) for \(\mu \lt x_j\) and \(+1\) for \(\mu \gt x_j\). The slope of the sum is (points to the left) − (points to the right); it changes sign at the middle point, so the minimum is at the median (for an even count, anywhere between the two middle points).</p>
+        <ul>
+          <li>(A) ✗ the mean minimises the <em>squared</em> differences. For 2, 4, 5, 6, 10 the mean 5.4 gives \(\sum|x - 5.4| = 10.4\), more than 10 at the median 5.</li>
+          <li>(B) ✗ the mean of \(|x_j|\) is not a minimiser in general.</li>
+          <li>(C) ✓ the median balances the points on both sides.</li>
+          <li>(D) ✗ the root mean square is not a minimiser in general (about 6.02 for the same data, giving 11.05).</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch10.html#l1-median">L1 objective</a>, <a class="xref" href="ch10.html#median-rule">median rule</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q21" data-title="1, 3, 4, 7, 9, 10: absolute and squared centres">
+      <div class="meta"><span class="t">MSQ</span><span>Median vs mean</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/02%20-%20Class%202.pdf#page=45">Clustering · Class 2 p.45</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=73">Combat · kNN &amp; Clust. p.73</a></div>
+      <p>During an iteration of k-means, a cluster has six one-dimensional points: \(x_1 = 1, x_2 = 3, x_3 = 4, x_4 = 7, x_5 = 9, x_6 = 10\). To choose its centre you minimise (1) the sum of absolute differences \(\sum_{i=1}^{6} |x_i - c|\) and (2) the sum of squared differences \(\sum_{i=1}^{6} (x_i - c)^2\). What will the cluster centres be after minimising these, respectively? (Values rounded to two decimals.)</p>
+      <ol class="opts"><li>(5.67, 5.67)</li><li>(5.5, 5.5)</li><li>(4, 5.67)</li><li>None of the above</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A and C</p>
+        <div class="work">
+          <div class="step"><div>(1) six points, even: any \(c \in [4, 7]\)</div><span class="why">the two middle points are 4 and 7; the sum is 18 everywhere there</span></div>
+          <div class="step"><div>(2) \(c = \frac{1 + 3 + 4 + 7 + 9 + 10}{6} = \frac{34}{6} \approx 5.67\)</div><span class="why">squared differences → mean</span></div>
+        </div>
+        <ul>
+          <li>(A) ✓ 5.67 lies in [4, 7], and the second value is the mean.</li>
+          <li>(B) ✗ 5.5 is in [4, 7], but the squared-difference minimiser is 5.67, not 5.5.</li>
+          <li>(C) ✓ 4 is an endpoint of [4, 7], allowed; second value is the mean.</li>
+          <li>(D) ✗ A and C work.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch10.html#median-rule">median interval</a>, <a class="xref" href="ch10.html#why-mean">mean</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q22" data-title="Weighted k-means: new centre μ₂">
+      <div class="meta"><span class="t">NAT</span><span>Weighted mean</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=74">Combat · kNN &amp; Clust. p.74</a></div>
+      <p>A modified k-means is given \(n\) sample points \(X_1, \dots, X_n\) and \(n\) positive weights \(w_1, \dots, w_n\). It looks for labels \(y_j \in \{1, \dots, k\}\) and centres that minimise \(\sum_{i=1}^{k}\sum_{y_j = i} w_j \lVert X_j - \mu_i\rVert^2\); the weight \(w_j\) says how important it is for the centre of \(X_j\)'s cluster to be close to \(X_j\) (\(k \le n\)). Run on one-dimensional data, at some iteration the labels are fixed and cluster 2 consists of \(X_1 = 1\), \(X_4 = 3\), \(X_7 = 8\) with weights \(w_1 = 2\), \(w_4 = 1\), \(w_7 = 3\). Keeping the labels fixed, what new centre \(\mu_2\) minimises cluster 2's contribution to the cost? (Two decimals.)</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\mu_2 = \frac{29}{6} \approx 4.83\)</p>
+        <div class="work">
+          <div class="step"><div>\[J = 2(1 - \mu_2)^2 + 1(3 - \mu_2)^2 + 3(8 - \mu_2)^2\]</div><span class="why">cluster 2's part of the cost</span></div>
+          <div class="step"><div>\[\frac{dJ}{d\mu_2} = -2\left[2(1 - \mu_2) + 1(3 - \mu_2) + 3(8 - \mu_2)\right] = 0\]</div><span class="why">same \(\mu_2\) in every term</span></div>
+          <div class="step"><div>\[\mu_2 = \frac{2\cdot 1 + 1\cdot 3 + 3\cdot 8}{2 + 1 + 3} = \frac{29}{6}\]</div><span class="why">weighted mean: divide by the sum of the weights</span></div>
+        </div>
+        <p>Two traps. Dividing the weighted sum 29 by the number of points gives \(\frac{29}{3} \approx 9.67\), which is not even inside the data. Ignoring the weights altogether gives the plain mean \(\frac{1 + 3 + 8}{3} = 4\).</p>
+        <p>Uses: <a class="xref" href="ch10.html#weighted">weighted k-means</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q23" data-title="Distinct distances: are k-means labels always the same?">
+      <div class="meta"><span class="t">MCQ</span><span>Initialisation</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/03%20-%20Class%203.pdf#page=5">Clustering · Class 3 p.5</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/09%20-%20Clustering.pdf#page=18">Summary · Clustering p.18</a></div>
+      <p>Assume that no two pairs of points have the same distance. Will the cluster labels computed by k-means always be the same for a given dataset?</p>
+      <ol class="opts"><li>True</li><li>False</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, False</p>
+        <p>The result depends on the random initial centroids. Different starts can converge to different local minima of \(J\), giving genuinely different clusterings, not just renamed ones. Distinct distances do not fix the start. (A) ✗; (B) ✓.</p>
+        <p>Uses: <a class="xref" href="ch10.html#local-minima">local minima</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch10-q24" data-title="Elbow method: J = 120, 80, 30, 28, 26">
+      <div class="meta"><span class="t">Work</span><span>Choosing K</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/02%20-%20Class%202.pdf#page=63">Clustering · Class 2 p.63</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/09%20-%20Clustering.pdf#page=16">Summary · Clustering p.16</a></div>
+      <p>K-means is run for \(K = 1, 2, 3, 4, 5\) and the inertia is \(J = 120, 80, 30, 28, 26\). Which K does the elbow method choose, and why not simply the K with the smallest \(J\)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: K = 3</p>
+        <div class="work">
+          <div class="step"><div>drops: \(120 - 80 = 40\), \(80 - 30 = 50\), \(30 - 28 = 2\), \(28 - 26 = 2\)</div><span class="why">sudden drops, then tiny ones</span></div>
+          <div class="step"><div>elbow at K = 3</div><span class="why">after 3 the cost barely improves</span></div>
+        </div>
+        <p>The best achievable inertia keeps falling as K grows (with one centre per point it is 0), so picking the smallest \(J\) just picks the largest K you allow, which is not a meaningful grouping. The elbow balances K against inertia.</p>
+        <p>Uses: <a class="xref" href="ch10.html#elbow">elbow method</a></p>
+      </details>
+    </div>
+
+    <!-- ======================= EXTRA ======================= -->
+    <h2 id="extra">Extra practice</h2>
+
+    <div class="q extra" id="ch10-q25" data-title="Points 1–5: single and complete linkage trees">
+      <div class="meta"><span class="t">Work</span><span>Single · complete linkage</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/01%20-%20Class%201.pdf#page=5">Clustering · Class 1 p.5</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/09%20-%20Clustering.pdf#page=4">Summary · Clustering p.4</a></div>
+      <p>Points \(1 = (4,4)\), \(2 = (8,4)\), \(3 = (15,8)\), \(4 = (24,4)\), \(5 = (24,12)\). Build the squared Euclidean dissimilarity matrix and merge the groups with single linkage and with complete linkage. Give the final hierarchy and the merge heights for each.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: single \(\big(((1,2),3),(4,5)\big)\) at 16, 64, 65, 97; complete \(\big((1,2),(3,(4,5))\big)\) at 16, 64, 97, 464</p>
+        <p>Matrix (lower triangle): 1–2 16; 1–3 137, 2–3 65; 1–4 400, 2–4 256, 3–4 97; 1–5 464, 2–5 320, 3–5 97, 4–5 64.</p>
+        <div class="work">
+          <div class="step"><div>both: (1, 2) at 16, then (4, 5) at 64</div><span class="why">the two smallest entries; (1,2)–3 is 65 (single) or 137 (complete), still above 64</span></div>
+          <div class="step"><div>single: (1,2)–3 \(= \min(137, 65) = 65\), 3–(4,5) \(= 97\), (1,2)–(4,5) \(= 256\) → 3 joins (1, 2) at 65; final \(\min(256, 97) = 97\)</div><span class="why">minimum fills the table</span></div>
+          <div class="step"><div>complete: (1,2)–3 \(= 137\), 3–(4,5) \(= \max(97, 97) = 97\), (1,2)–(4,5) \(= 464\) → 3 joins (4, 5) at 97; final \(\max(137, 464) = 464\)</div><span class="why">maximum fills the table</span></div>
+        </div>
+        <figure><svg style="max-width:640px" viewBox="0 0 640 270" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Five-point example: single linkage merges at 16, 64, 65, 97; complete linkage at 16, 64, 97, 464">
+<rect x="1.5" y="1.5" width="637" height="267" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="69.0" y1="230.0" x2="69.0" y2="36.0" stroke="#141414" stroke-width="1.5"/><line x1="64.0" y1="230.0" x2="69.0" y2="230.0" stroke="#141414" stroke-width="1.5"/><text x="61.0" y="234.0" font-size="10" text-anchor="end" fill="#141414">0</text><line x1="64.0" y1="193.8" x2="69.0" y2="193.8" stroke="#141414" stroke-width="1.5"/><text x="61.0" y="197.8" font-size="10" text-anchor="end" fill="#141414">20</text><line x1="64.0" y1="157.6" x2="69.0" y2="157.6" stroke="#141414" stroke-width="1.5"/><text x="61.0" y="161.6" font-size="10" text-anchor="end" fill="#141414">40</text><line x1="64.0" y1="121.4" x2="69.0" y2="121.4" stroke="#141414" stroke-width="1.5"/><text x="61.0" y="125.4" font-size="10" text-anchor="end" fill="#141414">60</text><line x1="64.0" y1="85.2" x2="69.0" y2="85.2" stroke="#141414" stroke-width="1.5"/><text x="61.0" y="89.2" font-size="10" text-anchor="end" fill="#141414">80</text><line x1="64.0" y1="49.0" x2="69.0" y2="49.0" stroke="#141414" stroke-width="1.5"/><text x="61.0" y="53.0" font-size="10" text-anchor="end" fill="#141414">100</text><text x="41" y="135.0" font-size="11" text-anchor="middle" fill="#6b6457" transform="rotate(-90 41 135.0)">squared distance</text><line x1="97.0" y1="230.0" x2="97.0" y2="201.0" stroke="#141414" stroke-width="2.5"/><line x1="141.0" y1="230.0" x2="141.0" y2="201.0" stroke="#141414" stroke-width="2.5"/><line x1="97.0" y1="201.0" x2="141.0" y2="201.0" stroke="#141414" stroke-width="2.5"/><text x="145.0" y="197.0" font-size="10" text-anchor="start" fill="#c2185b" font-weight="700">16</text><line x1="119.0" y1="201.0" x2="119.0" y2="112.4" stroke="#141414" stroke-width="2.5"/><line x1="185.0" y1="230.0" x2="185.0" y2="112.4" stroke="#141414" stroke-width="2.5"/><line x1="119.0" y1="112.4" x2="185.0" y2="112.4" stroke="#141414" stroke-width="2.5"/><text x="189.0" y="108.4" font-size="10" text-anchor="start" fill="#c2185b" font-weight="700">65</text><line x1="229.0" y1="230.0" x2="229.0" y2="114.2" stroke="#141414" stroke-width="2.5"/><line x1="273.0" y1="230.0" x2="273.0" y2="114.2" stroke="#141414" stroke-width="2.5"/><line x1="229.0" y1="114.2" x2="273.0" y2="114.2" stroke="#141414" stroke-width="2.5"/><text x="277.0" y="110.2" font-size="10" text-anchor="start" fill="#c2185b" font-weight="700">64</text><line x1="152.0" y1="112.4" x2="152.0" y2="54.5" stroke="#141414" stroke-width="2.5"/><line x1="251.0" y1="114.2" x2="251.0" y2="54.5" stroke="#141414" stroke-width="2.5"/><line x1="152.0" y1="54.5" x2="251.0" y2="54.5" stroke="#141414" stroke-width="2.5"/><text x="255.0" y="50.5" font-size="10" text-anchor="start" fill="#c2185b" font-weight="700">97</text><text x="97.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">1</text><text x="141.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">2</text><text x="185.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">3</text><text x="229.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">4</text><text x="273.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">5</text><text x="185.0" y="24.0" font-size="13" text-anchor="middle" fill="#141414" font-weight="700">single linkage</text><line x1="389.0" y1="230.0" x2="389.0" y2="36.0" stroke="#141414" stroke-width="1.5"/><line x1="384.0" y1="230.0" x2="389.0" y2="230.0" stroke="#141414" stroke-width="1.5"/><text x="381.0" y="234.0" font-size="10" text-anchor="end" fill="#141414">0</text><line x1="384.0" y1="192.7" x2="389.0" y2="192.7" stroke="#141414" stroke-width="1.5"/><text x="381.0" y="196.7" font-size="10" text-anchor="end" fill="#141414">100</text><line x1="384.0" y1="155.5" x2="389.0" y2="155.5" stroke="#141414" stroke-width="1.5"/><text x="381.0" y="159.5" font-size="10" text-anchor="end" fill="#141414">200</text><line x1="384.0" y1="118.2" x2="389.0" y2="118.2" stroke="#141414" stroke-width="1.5"/><text x="381.0" y="122.2" font-size="10" text-anchor="end" fill="#141414">300</text><line x1="384.0" y1="81.0" x2="389.0" y2="81.0" stroke="#141414" stroke-width="1.5"/><text x="381.0" y="85.0" font-size="10" text-anchor="end" fill="#141414">400</text><line x1="384.0" y1="43.7" x2="389.0" y2="43.7" stroke="#141414" stroke-width="1.5"/><text x="381.0" y="47.7" font-size="10" text-anchor="end" fill="#141414">500</text><text x="361" y="135.0" font-size="11" text-anchor="middle" fill="#6b6457" transform="rotate(-90 361 135.0)">squared distance</text><line x1="417.0" y1="230.0" x2="417.0" y2="224.0" stroke="#141414" stroke-width="2.5"/><line x1="461.0" y1="230.0" x2="461.0" y2="224.0" stroke="#141414" stroke-width="2.5"/><line x1="417.0" y1="224.0" x2="461.0" y2="224.0" stroke="#141414" stroke-width="2.5"/><text x="465.0" y="220.0" font-size="10" text-anchor="start" fill="#c2185b" font-weight="700">16</text><line x1="549.0" y1="230.0" x2="549.0" y2="206.2" stroke="#141414" stroke-width="2.5"/><line x1="593.0" y1="230.0" x2="593.0" y2="206.2" stroke="#141414" stroke-width="2.5"/><line x1="549.0" y1="206.2" x2="593.0" y2="206.2" stroke="#141414" stroke-width="2.5"/><text x="597.0" y="202.2" font-size="10" text-anchor="start" fill="#c2185b" font-weight="700">64</text><line x1="505.0" y1="230.0" x2="505.0" y2="193.9" stroke="#141414" stroke-width="2.5"/><line x1="571.0" y1="206.2" x2="571.0" y2="193.9" stroke="#141414" stroke-width="2.5"/><line x1="505.0" y1="193.9" x2="571.0" y2="193.9" stroke="#141414" stroke-width="2.5"/><text x="575.0" y="189.9" font-size="10" text-anchor="start" fill="#c2185b" font-weight="700">97</text><line x1="439.0" y1="224.0" x2="439.0" y2="57.1" stroke="#141414" stroke-width="2.5"/><line x1="538.0" y1="193.9" x2="538.0" y2="57.1" stroke="#141414" stroke-width="2.5"/><line x1="439.0" y1="57.1" x2="538.0" y2="57.1" stroke="#141414" stroke-width="2.5"/><text x="542.0" y="53.1" font-size="10" text-anchor="start" fill="#c2185b" font-weight="700">464</text><text x="417.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">1</text><text x="461.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">2</text><text x="505.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">3</text><text x="549.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">4</text><text x="593.0" y="246.0" font-size="13" text-anchor="middle" fill="#141414">5</text><text x="505.0" y="24.0" font-size="13" text-anchor="middle" fill="#141414" font-weight="700">complete linkage</text>
+</svg></figure>
+        <p>Uses: <a class="xref" href="ch10.html#ex-five">five-point example</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch10-q26" data-title="Nine-leaf dendrogram: cuts at 0.5, 1.64, 2.5">
+      <div class="meta"><span class="t">Work</span><span>Dendrogram cuts</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/01%20-%20Class%201.pdf#page=15">Clustering · Class 1 p.15</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=50">Combat · kNN &amp; Clust. p.50</a></div>
+      <p>In the complete-linkage dendrogram below (merge heights: (5, 7) at 0.3, (1, 6) at about 0.37, 8 joins (5, 7) at about 0.73, 4 joins (1, 6) at about 0.93, 3 joins at 1.2, 2 joins (5, 7, 8) at about 1.55, 9 joins at about 1.72, root at about 3.1), how many groups, and which, do you get by cutting at heights 0.5, 1.64 and 2.5?</p>
+      <figure><svg style="max-width:420px" viewBox="0 0 420 250" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Dendrogram of nine observations">
+<rect x="1.5" y="1.5" width="417" height="247" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="44.0" y1="210.0" x2="44.0" y2="16.0" stroke="#141414" stroke-width="1.5"/><text x="34" y="115.0" font-size="11" text-anchor="middle" fill="#6b6457" transform="rotate(-90 34 115.0)">height</text><line x1="133.3" y1="210.0" x2="133.3" y2="188.7" stroke="#141414" stroke-width="2.5"/><line x1="166.7" y1="210.0" x2="166.7" y2="188.7" stroke="#141414" stroke-width="2.5"/><line x1="133.3" y1="188.7" x2="166.7" y2="188.7" stroke="#141414" stroke-width="2.5"/><line x1="150.0" y1="188.7" x2="150.0" y2="156.5" stroke="#141414" stroke-width="2.5"/><line x1="100.0" y1="210.0" x2="100.0" y2="156.5" stroke="#141414" stroke-width="2.5"/><line x1="150.0" y1="156.5" x2="100.0" y2="156.5" stroke="#141414" stroke-width="2.5"/><line x1="125.0" y1="156.5" x2="125.0" y2="140.9" stroke="#141414" stroke-width="2.5"/><line x1="66.7" y1="210.0" x2="66.7" y2="140.9" stroke="#141414" stroke-width="2.5"/><line x1="125.0" y1="140.9" x2="66.7" y2="140.9" stroke="#141414" stroke-width="2.5"/><line x1="300.0" y1="210.0" x2="300.0" y2="192.7" stroke="#141414" stroke-width="2.5"/><line x1="333.3" y1="210.0" x2="333.3" y2="192.7" stroke="#141414" stroke-width="2.5"/><line x1="300.0" y1="192.7" x2="333.3" y2="192.7" stroke="#141414" stroke-width="2.5"/><line x1="316.7" y1="192.7" x2="316.7" y2="168.0" stroke="#141414" stroke-width="2.5"/><line x1="266.7" y1="210.0" x2="266.7" y2="168.0" stroke="#141414" stroke-width="2.5"/><line x1="316.7" y1="168.0" x2="266.7" y2="168.0" stroke="#141414" stroke-width="2.5"/><line x1="233.3" y1="210.0" x2="233.3" y2="120.8" stroke="#141414" stroke-width="2.5"/><line x1="291.7" y1="168.0" x2="291.7" y2="120.8" stroke="#141414" stroke-width="2.5"/><line x1="233.3" y1="120.8" x2="291.7" y2="120.8" stroke="#141414" stroke-width="2.5"/><line x1="262.5" y1="120.8" x2="262.5" y2="111.0" stroke="#141414" stroke-width="2.5"/><line x1="200.0" y1="210.0" x2="200.0" y2="111.0" stroke="#141414" stroke-width="2.5"/><line x1="262.5" y1="111.0" x2="200.0" y2="111.0" stroke="#141414" stroke-width="2.5"/><line x1="95.8" y1="140.9" x2="95.8" y2="31.5" stroke="#141414" stroke-width="2.5"/><line x1="231.2" y1="111.0" x2="231.2" y2="31.5" stroke="#141414" stroke-width="2.5"/><line x1="95.8" y1="31.5" x2="231.2" y2="31.5" stroke="#141414" stroke-width="2.5"/><text x="66.7" y="226.0" font-size="12" text-anchor="middle" fill="#141414">3</text><text x="100.0" y="226.0" font-size="12" text-anchor="middle" fill="#141414">4</text><text x="133.3" y="226.0" font-size="12" text-anchor="middle" fill="#141414">1</text><text x="166.7" y="226.0" font-size="12" text-anchor="middle" fill="#141414">6</text><text x="200.0" y="226.0" font-size="12" text-anchor="middle" fill="#141414">9</text><text x="233.3" y="226.0" font-size="12" text-anchor="middle" fill="#141414">2</text><text x="266.7" y="226.0" font-size="12" text-anchor="middle" fill="#141414">8</text><text x="300.0" y="226.0" font-size="12" text-anchor="middle" fill="#141414">5</text><text x="333.3" y="226.0" font-size="12" text-anchor="middle" fill="#141414">7</text>
+</svg></figure>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 0.5 → 7 groups; 1.64 → 3 groups; 2.5 → 2 groups</p>
+        <ul>
+          <li>Cut at 0.5: only (5, 7) and (1, 6) have merged below it: {3}, {4}, {1, 6}, {9}, {2}, {8}, {5, 7}, i.e. 7 groups.</li>
+          <li>Cut at 1.64: {3, 4, 1, 6}, {9}, {2, 8, 5, 7}, i.e. 3 groups (9 joins only at 1.72).</li>
+          <li>Cut at 2.5: {3, 4, 1, 6} and {9, 2, 8, 5, 7}, i.e. 2 groups.</li>
+        </ul>
+        <p>Count the vertical lines the cut crosses. Uses: <a class="xref" href="ch10.html#dendro-rules">horizontal cut</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch10-q27" data-title="Centres of three given clusters">
+      <div class="meta"><span class="t">MCQ</span><span>Update step</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/03%20-%20Class%203.pdf#page=6">Clustering · Class 3 p.6</a></div>
+      <p>You cluster 7 points into 3 clusters with k-means. After the first iteration the clusters contain the 2-D points \(C_1: \{(0,6), (6,0)\}\), \(C_2: \{(2,2), (4,4), (6,6)\}\), \(C_3: \{(5,5), (7,7)\}\). What are the cluster centres computed for these 3 clusters?</p>
+      <ol class="opts">
+        <li>\(C_1: (3,3),\ C_2: (4,4),\ C_3: (6,6)\)</li>
+        <li>\(C_1: (3,3),\ C_2: (6,6),\ C_3: (12,12)\)</li>
+        <li>\(C_1: (6,6),\ C_2: (12,12),\ C_3: (12,12)\)</li>
+        <li>\(C_1: (0,0),\ C_2: (48,48),\ C_3: (35,35)\)</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <p>The centre update is the mean of each cluster: \(C_1 = \left(\frac{0+6}{2}, \frac{6+0}{2}\right) = (3, 3)\), \(C_2 = \left(\frac{2+4+6}{3}, \frac{2+4+6}{3}\right) = (4, 4)\), \(C_3 = \left(\frac{5+7}{2}, \frac{5+7}{2}\right) = (6, 6)\).</p>
+        <ul>
+          <li>(A) ✓ all three means.</li>
+          <li>(B) ✗ \(C_2\) and \(C_3\) are wrong (\(C_3\) is a sum).</li>
+          <li>(C) ✗ sums, not means.</li>
+          <li>(D) ✗ none of these is a mean.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch10.html#kmeans-algo">update step</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch10-q28" data-title="Eight points, K = 2, from (1,2) and (8,8)">
+      <div class="meta"><span class="t">Work</span><span>K-means to convergence</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/01%20-%20Class%201.pdf#page=30">Clustering · Class 1 p.30</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/09%20-%20Clustering.pdf#page=9">Summary · Clustering p.9</a></div>
+      <p>Points \(P_1 = (1,2)\), \(P_2 = (2,1)\), \(P_3 = (4,5)\), \(P_4 = (5,4)\), \(P_5 = (8,8)\), \(P_6 = (9,9)\), \(P_7 = (7,7)\), \(P_8 = (6,6)\). Run k-means from \(C_1 = (1,2)\), \(C_2 = (8,8)\) (squared Euclidean distance). What are the final centroids?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(C_1 = (3, 3)\), \(C_2 = (7.5, 7.5)\)</p>
+        <div class="work">
+          <div class="step"><div>borderline points: \(P_3\): 18 vs 25 → \(C_1\); \(P_4\): 20 vs 25 → \(C_1\); \(P_8\): 41 vs 8 → \(C_2\)</div><span class="why">the rest are obvious</span></div>
+          <div class="step"><div>\(C_1 \to \{P_1, P_2, P_3, P_4\}\), \(C_2 \to \{P_5, P_6, P_7, P_8\}\)</div><span class="why">assignment</span></div>
+          <div class="step"><div>\(C_1 = \left(\frac{1+2+4+5}{4}, \frac{2+1+5+4}{4}\right) = (3, 3)\); \(C_2 = \left(\frac{30}{4}, \frac{30}{4}\right) = (7.5, 7.5)\)</div><span class="why">update</span></div>
+          <div class="step"><div>\(P_3\): 5 vs 18.5; \(P_4\): 5 vs 18.5; \(P_8\): 18 vs 4.5</div><span class="why">no point changes: converged</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch10.html#kmeans-algo">k-means steps</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch10-q29" data-title="Run k-means by hand (10 points)">
+      <div class="meta"><span class="t">Work</span><span>Lloyd iterations</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/09%20-%20Clustering.pdf#page=11">Summary · Clustering p.11</a></div>
+      <p>Run k-means (K = 2, Euclidean distance) manually on the dataset below. Circles are data points; the crosses are the initial cluster centres. Both axes have the same scale, so measure distances as drawn. Draw the cluster centres and the decision boundaries that define each cluster, until convergence.</p>
+      <figure><svg style="max-width:226px" viewBox="0 0 226 290" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Data points and two initial centres close together at the bottom right">
+<rect x="1.5" y="1.5" width="223" height="287" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<rect x="20" y="35" width="186.5090909090909" height="230" fill="#fff" stroke="#141414" stroke-width="1.5"/><circle cx="42.4" cy="60.3" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="62.9" cy="60.3" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="46.1" cy="81.0" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="62.9" cy="81.0" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="120.7" cy="60.3" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="143.1" cy="60.3" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="131.9" cy="81.0" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="152.4" cy="221.3" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="171.1" cy="219.0" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><circle cx="182.3" cy="239.7" r="5" fill="#fff" stroke="#141414" stroke-width="1.8"/><g stroke="#c2185b" stroke-width="3.5" stroke-linecap="round"><line x1="140.8" y1="233.7" x2="152.8" y2="245.7"/><line x1="140.8" y1="245.7" x2="152.8" y2="233.7"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="146.8" cy="239.7" r="9"/></g><g stroke="#1565c0" stroke-width="3.5" stroke-linecap="round"><line x1="185.6" y1="236.0" x2="197.6" y2="248.0"/><line x1="185.6" y1="248.0" x2="197.6" y2="236.0"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="191.6" cy="242.0" r="9"/></g>
+</svg></figure>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: converged with one centre in the middle of the top 7 points and one in the middle of the bottom 3</p>
+        <p>(1) Both crosses are at the bottom right, so their bisector is almost vertical: the left cross gets every top point plus the bottom-left point. (2) Updating moves that cross up towards the middle (the mean of its 8 points); the new boundary is diagonal and the bottom points all go to the other cross. (3) One more update puts one centre at the middle of the top group and the other at the middle of the bottom group. Re-assigning changes nothing: converged.</p>
+        <figure><svg style="max-width:654px" viewBox="0 0 654 300" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Lloyd iterations: assign with the bisector, update the centres, until nothing changes">
+<rect x="1.5" y="1.5" width="651" height="297" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<rect x="20.0" y="35" width="186.5090909090909" height="230" fill="#fff" stroke="#141414" stroke-width="1.5"/><line x1="168.0" y1="265.0" x2="179.8" y2="35.0" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/><line x1="179.8" y1="35.0" x2="168.0" y2="265.0" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/><circle cx="42.4" cy="60.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="62.9" cy="60.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="46.1" cy="81.0" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="62.9" cy="81.0" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="120.7" cy="60.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="143.1" cy="60.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="131.9" cy="81.0" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="152.4" cy="221.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="171.1" cy="219.0" r="3.6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><circle cx="182.3" cy="239.7" r="3.6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><g stroke="#c2185b" stroke-width="3.5" stroke-linecap="round"><line x1="140.8" y1="233.7" x2="152.8" y2="245.7"/><line x1="140.8" y1="245.7" x2="152.8" y2="233.7"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="146.8" cy="239.7" r="9"/></g><g stroke="#1565c0" stroke-width="3.5" stroke-linecap="round"><line x1="185.6" y1="236.0" x2="197.6" y2="248.0"/><line x1="185.6" y1="248.0" x2="197.6" y2="236.0"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="191.6" cy="242.0" r="9"/></g><text x="113.3" y="27.0" font-size="12" text-anchor="middle" fill="#141414" font-weight="700">(1) assign</text><rect x="231.5090909090909" y="35" width="186.5090909090909" height="230" fill="#fff" stroke="#141414" stroke-width="1.5"/><line x1="231.5" y1="225.6" x2="418.0" y2="118.1" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/><line x1="418.0" y1="118.1" x2="231.5" y2="225.6" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/><circle cx="253.9" cy="60.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="274.4" cy="60.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="257.6" cy="81.0" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="274.4" cy="81.0" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="332.2" cy="60.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="354.6" cy="60.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="343.4" cy="81.0" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="363.9" cy="221.3" r="3.6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><circle cx="382.6" cy="219.0" r="3.6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><circle cx="393.8" cy="239.7" r="3.6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><g stroke="#c2185b" stroke-width="3.5" stroke-linecap="round"><line x1="300.8" y1="82.2" x2="312.8" y2="94.2"/><line x1="300.8" y1="94.2" x2="312.8" y2="82.2"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="306.8" cy="88.2" r="9"/></g><g stroke="#1565c0" stroke-width="3.5" stroke-linecap="round"><line x1="382.2" y1="223.3" x2="394.2" y2="235.3"/><line x1="382.2" y1="235.3" x2="394.2" y2="223.3"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="388.2" cy="229.3" r="9"/></g><text x="324.8" y="27.0" font-size="12" text-anchor="middle" fill="#141414" font-weight="700">(2) update, re-assign</text><rect x="443.0181818181818" y="35" width="186.5090909090909" height="230" fill="#fff" stroke="#141414" stroke-width="1.5"/><line x1="443.0" y1="203.7" x2="629.5" y2="107.3" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/><line x1="629.5" y1="107.3" x2="443.0" y2="203.7" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/><circle cx="465.4" cy="60.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="485.9" cy="60.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="469.1" cy="81.0" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="485.9" cy="81.0" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="543.7" cy="60.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="566.1" cy="60.3" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="554.9" cy="81.0" r="3.6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><circle cx="575.4" cy="221.3" r="3.6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><circle cx="594.1" cy="219.0" r="3.6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><circle cx="605.3" cy="239.7" r="3.6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/><g stroke="#c2185b" stroke-width="3.5" stroke-linecap="round"><line x1="504.2" y1="63.2" x2="516.2" y2="75.2"/><line x1="504.2" y1="75.2" x2="516.2" y2="63.2"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="510.2" cy="69.2" r="9"/></g><g stroke="#1565c0" stroke-width="3.5" stroke-linecap="round"><line x1="585.6" y1="220.7" x2="597.6" y2="232.7"/><line x1="585.6" y1="232.7" x2="597.6" y2="220.7"/></g><g stroke="#141414" stroke-width="1" fill="none"><circle cx="591.6" cy="226.7" r="9"/></g><text x="536.3" y="27.0" font-size="12" text-anchor="middle" fill="#141414" font-weight="700">(3) update: converged</text>
+</svg></figure>
+        <p>Uses: <a class="xref" href="ch10.html#kmeans">assign and update</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch10-q30" data-title="(4,5) and (6,3) in one cluster: which point must be?">
+      <div class="meta"><span class="t">MCQ</span><span>Segment rule</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/02%20-%20Class%202.pdf#page=36">Clustering · Class 2 p.36</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/09%20-%20Clustering.pdf#page=12">Summary · Clustering p.12</a></div>
+      <p>After k-means with Euclidean distance (L2 norm) converged, the points \((4, 5)\) and \((6, 3)\) were found to be in the same cluster. Which of the following points must also be part of that cluster (i.e. would be assigned to it, with any tie broken by a fixed rule)?</p>
+      <ol class="opts"><li>\((7, 2)\)</li><li>\((3, 6)\)</li><li>\((4, 3)\)</li><li>\((5, 4)\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <p>The line through the two points: \(\frac{y - 5}{x - 4} = \frac{3 - 5}{6 - 4} = -1\), so \(x + y = 9\). The cluster's region is convex, so the whole segment between them is in the cluster; \((5, 4)\) is on the line and between them (their midpoint).</p>
+        <ul>
+          <li>(A) ✗ on \(x + y = 9\) but beyond \((6, 3)\): not guaranteed. With centres \((5,4), (8,1), (2,7)\), for example, \((7, 2)\) goes to \((8, 1)\).</li>
+          <li>(B) ✗ on the line but beyond \((4, 5)\); in the same example it goes to \((2, 7)\).</li>
+          <li>(C) ✗ not even on the line.</li>
+          <li>(D) ✓ the midpoint: "must also be part".</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch10.html#convexity">the segment rule</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch10-q31" data-title="Minimise Σ|xᵢ − μ| for 2,4,5,6,10 and for 2,4,5,6,10,12">
+      <div class="meta"><span class="t">Work</span><span>Median</span><a class="src" href="../../TAAI%20Notes/09%20-%20Clustering/02%20-%20Class%202.pdf#page=41">Clustering · Class 2 p.41</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/09%20-%20Clustering.pdf#page=14">Summary · Clustering p.14</a></div>
+      <p>Find the \(\mu\) that minimises \(\sum |x_i - \mu|\) for the data 2, 4, 5, 6, 10, and the minimum value. Repeat for 2, 4, 5, 6, 10, 12.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: odd: \(\mu = 5\), minimum 10; even: any \(\mu \in [5, 6]\), minimum 17</p>
+        <div class="work">
+          <div class="step"><div>slopes on the stretches for 2, 4, 5, 6, 10: −5, −3, −1, 1, 3, 5</div><span class="why">(points left) − (points right)</span></div>
+          <div class="step"><div>sign changes at 5: \(\mu = 5\), sum \(3 + 1 + 0 + 1 + 5 = 10\)</div><span class="why">the median</span></div>
+          <div class="step"><div>with 12 added: −6, −4, −2, 0, 2, 4, 6</div><span class="why">slope 0 between 5 and 6</span></div>
+          <div class="step"><div>any \(\mu \in [5, 6]\): sum at 5 is \(3 + 1 + 0 + 1 + 5 + 7 = 17\)</div><span class="why">flat bottom</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch10.html#l1-median">L1 objective</a></p>
+      </details>
+    </div>
+
+    <div class="pager">
+      <a href="ch10.html"><small>← Chapter</small>Clustering</a>
+      <a href="ch11.html"><small>Next chapter →</small>Neural networks</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script defer src="../assets/site.js?v=1"></script>
+</body>
+</html>

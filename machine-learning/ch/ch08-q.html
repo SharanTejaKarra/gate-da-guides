@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>k-nearest neighbours · Practice · Machine Learning</title>
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/style.css?v=1">
+<script src="../assets/chapters.js?v=1"></script>
+<script defer src="../assets/katex/katex.min.js"></script>
+<script defer src="../assets/katex/contrib/auto-render.min.js"></script>
+</head>
+<body data-ch="ch08" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>Machine Learning</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <a href="ch08.html">08 · k-nearest neighbours</a> / <span>Practice</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch08.html">← Chapter</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 08 · Practice</span>
+    <h1>k-nearest neighbours: <span class="hl">practice.</span></h1>
+    <p class="lede">Core tests every idea of the chapter: votes from a figure and from a table, regression by averaging, the GATE DA 2024 minimum odd \(k\), LOOCV error, decision boundaries and \(k\), bias and variance, training error, cost, distance measures, 1NN geometry under L₁ and on a grid. Extra repeats the vote and the theory. Unless a question says otherwise, distances are Euclidean, kNN is the plain (brute-force) version of the chapter (training stores the data; each query computes all the distances), and for training error each training point is one of its own neighbours.</p>
+
+    <!-- ======================= CORE ======================= -->
+    <h2 id="core">Core</h2>
+
+    <div class="q" id="ch08-q01" data-title="Votes from a figure at k = 1, 3, 5">
+      <div class="meta"><span class="t">MCQ</span><span>Majority vote</span><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=4">KNN · Class 1 p.4</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=2">KNN · Class 2 p.2</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=3">Summary · KNN p.3</a></div>
+      <p>The figure shows training data and a single test point for a classification task with two continuous attributes \(X_1\) and \(X_2\) (Euclidean distance). Positive: \((1,3), (2,2), (3,5)\); negative: \((4,7), (6,5), (9,2), (9,8)\); test point \((4,5)\). For each value of \(k\), give the label predicted by the \(k\)-nearest-neighbour classifier for the test point.</p>
+      <figure>
+<svg style="max-width:520px" viewBox="0 0 538 340" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Training data on a grid: positive plus signs at (1,3), (2,2), (3,5); negative hollow circles at (4,7), (6,5), (9,2), (9,8); test asterisk at (4,5)">
+<rect x="1.5" y="1.5" width="535" height="337" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<defs><marker id="q1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs>
+<line x1="48.0" y1="300.0" x2="48.0" y2="40.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="48.0" y="316.0" font-size="11" text-anchor="middle" fill="#6b6457">0</text>
+<line x1="74.0" y1="300.0" x2="74.0" y2="40.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="100.0" y1="300.0" x2="100.0" y2="40.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="100.0" y="316.0" font-size="11" text-anchor="middle" fill="#6b6457">2</text>
+<line x1="126.0" y1="300.0" x2="126.0" y2="40.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="152.0" y1="300.0" x2="152.0" y2="40.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="152.0" y="316.0" font-size="11" text-anchor="middle" fill="#6b6457">4</text>
+<line x1="178.0" y1="300.0" x2="178.0" y2="40.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="204.0" y1="300.0" x2="204.0" y2="40.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="204.0" y="316.0" font-size="11" text-anchor="middle" fill="#6b6457">6</text>
+<line x1="230.0" y1="300.0" x2="230.0" y2="40.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="256.0" y1="300.0" x2="256.0" y2="40.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="256.0" y="316.0" font-size="11" text-anchor="middle" fill="#6b6457">8</text>
+<line x1="282.0" y1="300.0" x2="282.0" y2="40.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="308.0" y1="300.0" x2="308.0" y2="40.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="308.0" y="316.0" font-size="11" text-anchor="middle" fill="#6b6457">10</text>
+<line x1="48.0" y1="300.0" x2="308.0" y2="300.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="40.0" y="304.0" font-size="11" text-anchor="end" fill="#6b6457">0</text>
+<line x1="48.0" y1="274.0" x2="308.0" y2="274.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="48.0" y1="248.0" x2="308.0" y2="248.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="40.0" y="252.0" font-size="11" text-anchor="end" fill="#6b6457">2</text>
+<line x1="48.0" y1="222.0" x2="308.0" y2="222.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="48.0" y1="196.0" x2="308.0" y2="196.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="40.0" y="200.0" font-size="11" text-anchor="end" fill="#6b6457">4</text>
+<line x1="48.0" y1="170.0" x2="308.0" y2="170.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="48.0" y1="144.0" x2="308.0" y2="144.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="40.0" y="148.0" font-size="11" text-anchor="end" fill="#6b6457">6</text>
+<line x1="48.0" y1="118.0" x2="308.0" y2="118.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="48.0" y1="92.0" x2="308.0" y2="92.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="40.0" y="96.0" font-size="11" text-anchor="end" fill="#6b6457">8</text>
+<line x1="48.0" y1="66.0" x2="308.0" y2="66.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="48.0" y1="40.0" x2="308.0" y2="40.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="40.0" y="44.0" font-size="11" text-anchor="end" fill="#6b6457">10</text>
+<line x1="48" y1="300" x2="322" y2="300" stroke="#141414" stroke-width="2" marker-end="url(#q1a)"/>
+<line x1="48" y1="300" x2="48" y2="26" stroke="#141414" stroke-width="2" marker-end="url(#q1a)"/>
+<path d="M67.0 222.0H81.0M74.0 215.0V229.0" stroke="#1f6fb2" stroke-width="3"/>
+<path d="M93.0 248.0H107.0M100.0 241.0V255.0" stroke="#1f6fb2" stroke-width="3"/>
+<path d="M119.0 170.0H133.0M126.0 163.0V177.0" stroke="#1f6fb2" stroke-width="3"/>
+<circle cx="152.0" cy="118.0" r="7" fill="#fff" stroke="#c2185b" stroke-width="2.4"/>
+<circle cx="204.0" cy="170.0" r="7" fill="#fff" stroke="#c2185b" stroke-width="2.4"/>
+<circle cx="282.0" cy="248.0" r="7" fill="#fff" stroke="#c2185b" stroke-width="2.4"/>
+<circle cx="282.0" cy="92.0" r="7" fill="#fff" stroke="#c2185b" stroke-width="2.4"/>
+<text x="152.0" y="177.5" font-size="20" text-anchor="middle" font-weight="700">✱</text>
+<text x="322.0" y="330.0" font-size="13" text-anchor="end" font-style="italic">x₁</text>
+<text x="60" y="36.0" font-size="13" text-anchor="start" font-style="italic">x₂</text>
+<rect x="392.5" y="38" width="140" height="90" fill="#fff" stroke="#141414" stroke-width="1.5"/><path d="M402.5 60.0H414.5M408.5 54.0V66.0" stroke="#1f6fb2" stroke-width="3"/><text x="422.5" y="64" font-size="11" text-anchor="start">positive</text><circle cx="408.5" cy="84" r="6" fill="#fff" stroke="#c2185b" stroke-width="2.2"/><text x="422.5" y="88" font-size="11" text-anchor="start">negative</text><text x="408.5" y="115" font-size="16" text-anchor="middle" font-weight="700">✱</text><text x="422.5" y="112" font-size="11" text-anchor="start">test example</text>
+</svg>
+      </figure>
+      <p>1. \(k = 1\): (a) positive (b) negative<br>2. \(k = 3\): (a) positive (b) negative<br>3. \(k = 5\): (a) positive (b) negative</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 1 (a) positive · 2 (b) negative · 3 (a) positive</p>
+        <div class="work">
+          <div class="step"><div>Rank by \(d^2\) from ✱ \((4,5)\): + 1, − 4, − 4, + 13, + 13, − 34, − 34</div><span class="why">\((3,5)\); then \((4,7)\) and \((6,5)\); then \((1,3)\) and \((2,2)\); then \((9,8)\) and \((9,2)\)</span></div>
+          <div class="step"><div>\(k = 1\): {+} ⇒ positive</div><span class="why">1 (a) ✓, 1 (b) ✗</span></div>
+          <div class="step"><div>\(k = 3\): {+, −, −} ⇒ negative</div><span class="why">2 negatives against 1 positive: 2 (b) ✓, 2 (a) ✗</span></div>
+          <div class="step"><div>\(k = 5\): {+, −, −, +, +} ⇒ positive</div><span class="why">3 positives against 2 negatives: 3 (a) ✓, 3 (b) ✗</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch08.html#majority">majority vote</a>, <a class="xref" href="ch08.html#vote">changing k</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q02" data-title="Regression with K = 3 at (3, 2)">
+      <div class="meta"><span class="t">NAT</span><span>kNN regression</span><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=5">KNN · Class 1 p.5</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=4">Summary · KNN p.4</a></div>
+      <p>Given the dataset below, use KNN regression with \(K = 3\) and the Euclidean distance to predict the output \(Y\) for the new input \((3, 2)\).</p>
+      <table class="rel">
+        <tr><th>\(X_1\)</th><th>\(X_2\)</th><th>\(Y\)</th></tr>
+        <tr><td>2</td><td>5</td><td>3.5</td></tr><tr><td>5</td><td>5</td><td>5</td></tr><tr><td>3</td><td>3</td><td>3</td></tr>
+        <tr><td>6</td><td>3</td><td>4.5</td></tr><tr><td>2</td><td>2</td><td>2</td></tr><tr><td>4</td><td>1</td><td>2.5</td></tr>
+      </table>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 2.5</p>
+        <div class="work">
+          <div class="step"><div>Squared distances: 10, 13, 1, 10, 1, 2</div><span class="why">e.g. \((2-3)^2 + (5-2)^2 = 10\); the square root would not change the order</span></div>
+          <div class="step"><div>Nearest three: \((3,3)\), \((2,2)\), \((4,1)\)</div><span class="why">squared distances 1, 1, 2</span></div>
+          <div class="step"><div>\[\hat Y = \frac{3 + 2 + 2.5}{3} = 2.5\]</div><span class="why">regression: average of the neighbours' \(Y\)</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch08.html#ex-regression">worked example</a>, <a class="xref" href="ch08.html#no-sqrt">skip the square root</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q03" data-title="1-NN, 3-NN, 5-NN labels for (3, 4)">
+      <div class="meta"><span class="t">MCQ</span><span>Changing k</span><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=14">KNN · Class 1 p.14</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=12">KNN · Class 2 p.12</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=5">Summary · KNN p.5</a></div>
+      <p>Which class labels would 1-NN, 3-NN and 5-NN classifiers respectively predict for the data point \((3, 4)\), given the training data below? Use the Euclidean distance.</p>
+      <table class="rel">
+        <tr><th>\(X_1\)</th><th>\(X_2\)</th><th>\(Y\)</th></tr>
+        <tr><td>1</td><td>3</td><td>+</td></tr><tr><td>3</td><td>2</td><td>+</td></tr><tr><td>4</td><td>4</td><td>−</td></tr>
+        <tr><td>6</td><td>3</td><td>−</td></tr><tr><td>7</td><td>4</td><td>−</td></tr><tr><td>4</td><td>−1</td><td>+</td></tr>
+      </table>
+      <ol class="opts"><li>\((-, +, -)\)</li><li>\((+, +, -)\)</li><li>\((-, -, -)\)</li><li>\((-, -, +)\)</li><li>\((+, -, +)\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A \((-, +, -)\)</p>
+        <table class="rel">
+          <tr><th>point</th><th>label</th><th>\(d^2\) to \((3,4)\)</th><th>rank</th></tr>
+          <tr><td>\((4,4)\)</td><td>−</td><td>\(1 + 0 = 1\)</td><td>1</td></tr>
+          <tr><td>\((3,2)\)</td><td>+</td><td>\(0 + 4 = 4\)</td><td>2</td></tr>
+          <tr><td>\((1,3)\)</td><td>+</td><td>\(4 + 1 = 5\)</td><td>3</td></tr>
+          <tr><td>\((6,3)\)</td><td>−</td><td>\(9 + 1 = 10\)</td><td>4</td></tr>
+          <tr><td>\((7,4)\)</td><td>−</td><td>\(16 + 0 = 16\)</td><td>5</td></tr>
+          <tr><td>\((4,-1)\)</td><td>+</td><td>\(1 + 25 = 26\)</td><td>6</td></tr>
+        </table>
+        <div class="work">
+          <div class="step"><div>1-NN: {−} ⇒ −</div><span class="why"></span></div>
+          <div class="step"><div>3-NN: {−, +, +} ⇒ +</div><span class="why"></span></div>
+          <div class="step"><div>5-NN: {−, +, +, −, −} ⇒ −</div><span class="why"></span></div>
+        </div>
+        <ul>
+          <li><strong>A ✓</strong> −, +, −.</li>
+          <li><strong>B ✗</strong> the 1-NN label is −, not +.</li>
+          <li><strong>C ✗</strong> the 3-NN vote is +.</li>
+          <li><strong>D ✗</strong> the 3-NN and 5-NN labels are swapped.</li>
+          <li><strong>E ✗</strong> every label reversed.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch08.html#majority">majority vote</a>, <a class="xref" href="ch08.html#no-sqrt">ranking by \(d^2\)</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q04" data-title="3NN labels of A(1,1) and B(2,1)">
+      <div class="meta"><span class="t">MCQ</span><span>Distances from a table</span><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=15">KNN · Class 1 p.15</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=6">Summary · KNN p.6</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=13">Combat · kNN &amp; Clust. p.13</a></div>
+      <p>The table shows all the training points in a 2D space and their labels. Assume a 3-nearest-neighbour (3NN) classifier and Euclidean distance. What should be the labels of the points \(A = (1, 1)\) and \(B = (2, 1)\)?</p>
+      <table class="rel">
+        <tr><th>\(x\)</th><th>\(y\)</th><th>label</th></tr>
+        <tr><td>0</td><td>0</td><td>+</td></tr><tr><td>1</td><td>0</td><td>+</td></tr><tr><td>2</td><td>0</td><td>+</td></tr><tr><td>2</td><td>2</td><td>+</td></tr>
+        <tr><td>0</td><td>1</td><td>−</td></tr><tr><td>0</td><td>2</td><td>−</td></tr><tr><td>1</td><td>2</td><td>−</td></tr><tr><td>3</td><td>1</td><td>−</td></tr>
+      </table>
+      <ol class="opts" type="1"><li>\(A: +,\ B: -\)</li><li>\(A: -,\ B: +\)</li><li>\(A: -,\ B: -\)</li><li>\(A: +,\ B: +\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: option 2, \(A: -,\ B: +\)</p>
+        <div class="work">
+          <div class="step"><div>\(d^2\) from A, table order: 2, 1, 2, 2, 1, 2, 1, 4</div><span class="why">\((x_2 - x_1)^2 + (y_2 - y_1)^2\), no square root needed</span></div>
+          <div class="step"><div>A: \((1,0)\,+,\ (0,1)\,-,\ (1,2)\,-\) ⇒ −</div><span class="why">exactly three points at \(d^2 = 1\)</span></div>
+          <div class="step"><div>\(d^2\) from B: 5, 2, 1, 1, 4, 5, 2, 1</div><span class="why">\((1,0)\) and \((1,2)\) are at 2, not 1</span></div>
+          <div class="step"><div>B: \((2,0)\,+,\ (2,2)\,+,\ (3,1)\,-\) ⇒ +</div><span class="why">exactly three points at \(d^2 = 1\)</span></div>
+        </div>
+        <ul>
+          <li><strong>1 ✗</strong> both labels reversed.</li>
+          <li><strong>2 ✓</strong></li>
+          <li><strong>3 ✗</strong> B gets two + votes.</li>
+          <li><strong>4 ✗</strong> A gets two − votes.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch08.html#ex-3nn">worked example A, B</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q05" data-title="GATE DA 2024: minimum odd k for the square label">
+      <div class="meta"><span class="t">NAT</span><span>GATE DA 2024</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=16">Combat · kNN &amp; Clust. p.16</a></div>
+      <p>Given the two-dimensional dataset of 5 data points from two classes (circles and squares) shown below, and assuming the Euclidean distance is used to measure the distance between two points, the minimum odd value of \(k\) in the \(k\)-nearest-neighbour algorithm for which the diamond (◊) shaped data point is assigned the label square is ______.</p>
+      <figure>
+<svg style="max-width:320px" viewBox="0 0 312 296" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Grid with ticks 1 to 3: circles at (1,1) and (1,2); squares at (2,3), (3,3), (3,2); a hollow diamond at (2,1)">
+<rect x="1.5" y="1.5" width="309" height="293" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<g stroke="#d9d2bf" stroke-width="1"><line x1="110" y1="14" x2="110" y2="266"/><line x1="40" y1="196" x2="292" y2="196"/><line x1="180" y1="14" x2="180" y2="266"/><line x1="40" y1="126" x2="292" y2="126"/><line x1="250" y1="14" x2="250" y2="266"/><line x1="40" y1="56" x2="292" y2="56"/></g>
+<text x="110" y="282" font-size="11" text-anchor="middle">1</text>
+<text x="32" y="200" font-size="11" text-anchor="end">1</text>
+<text x="180" y="282" font-size="11" text-anchor="middle">2</text>
+<text x="32" y="130" font-size="11" text-anchor="end">2</text>
+<text x="250" y="282" font-size="11" text-anchor="middle">3</text>
+<text x="32" y="60" font-size="11" text-anchor="end">3</text>
+<circle cx="110" cy="196" r="8" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<text x="120" y="186" font-size="10" text-anchor="start">(1, 1)</text>
+<circle cx="110" cy="126" r="8" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<text x="120" y="116" font-size="10" text-anchor="start">(1, 2)</text>
+<rect x="172" y="48" width="16" height="16" fill="#141414" stroke="#141414" stroke-width="2"/>
+<text x="190" y="46" font-size="10" text-anchor="start">(2, 3)</text>
+<rect x="242" y="48" width="16" height="16" fill="#141414" stroke="#141414" stroke-width="2"/>
+<text x="260" y="46" font-size="10" text-anchor="start">(3, 3)</text>
+<rect x="242" y="118" width="16" height="16" fill="#141414" stroke="#141414" stroke-width="2"/>
+<text x="260" y="116" font-size="10" text-anchor="start">(3, 2)</text>
+<path d="M180 186L190 196L180 206L170 196Z" fill="#fff" stroke="#141414" stroke-width="2.4"/>
+<text x="192" y="186" font-size="10" text-anchor="start">(2, 1)</text>
+<rect x="40" y="14" width="252" height="252" fill="none" stroke="#141414" stroke-width="2"/>
+</svg>
+      </figure>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 5</p>
+        <table class="rel">
+          <tr><th>point</th><th>class</th><th>\(d^2\) to \((2,1)\)</th></tr>
+          <tr><td>\((1,1)\)</td><td>circle</td><td>1</td></tr>
+          <tr><td>\((1,2)\)</td><td>circle</td><td>2</td></tr>
+          <tr><td>\((3,2)\)</td><td>square</td><td>2</td></tr>
+          <tr><td>\((2,3)\)</td><td>square</td><td>4</td></tr>
+          <tr><td>\((3,3)\)</td><td>square</td><td>5</td></tr>
+        </table>
+        <div class="work">
+          <div class="step"><div>\(k = 1\): {circle} ⇒ circle</div><span class="why">not the label we want</span></div>
+          <div class="step"><div>\(k = 3\): {circle, circle, square} ⇒ circle</div><span class="why">squares are still not the majority</span></div>
+          <div class="step"><div>\(k = 5\): all five points: 2 circles, 3 squares ⇒ square</div><span class="why">first odd \(k\) where squares win</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch08.html#majority">majority vote</a>, <a class="xref" href="ch08.html#free-marks">free marks</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q06" data-title="LOOCV error of 1NN and 3NN">
+      <div class="meta"><span class="t">NAT</span><span>LOOCV</span><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=16">KNN · Class 1 p.16</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=7">Summary · KNN p.7</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=15">Combat · kNN &amp; Clust. p.15</a></div>
+      <p>Calculate the leave-one-out cross-validation (LOO-CV) error, as a fraction of the 10 points, for (i) the 1-nearest-neighbour (1-NN) and (ii) the 3-nearest-neighbour (3-NN) classifier on the dataset below (Euclidean distance). Group 1: + at P1 \((1,3)\), P2 \((3,3)\), P3 \((1,1)\), P4 \((3,1)\) and − at P5 \((2,2)\). Group 2: − at P6 \((7,3)\), P7 \((9,3)\), P8 \((7,1)\), P9 \((9,1)\), P10 \((8,2)\).</p>
+      <figure>
+<svg style="max-width:520px" viewBox="0 0 520 270" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Ten points on a grid: group 1 has plus signs P1 (1,3), P2 (3,3), P3 (1,1), P4 (3,1) around a minus P5 (2,2); group 2 has minus signs P6 (7,3), P7 (9,3), P8 (7,1), P9 (9,1), P10 (8,2)">
+<rect x="1.5" y="1.5" width="517" height="267" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<defs><marker id="lo1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs>
+<line x1="50.0" y1="215.0" x2="50.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="50.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">0</text>
+<line x1="94.0" y1="215.0" x2="94.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="94.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">1</text>
+<line x1="138.0" y1="215.0" x2="138.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="138.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">2</text>
+<line x1="182.0" y1="215.0" x2="182.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="182.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">3</text>
+<line x1="226.0" y1="215.0" x2="226.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="226.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">4</text>
+<line x1="270.0" y1="215.0" x2="270.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="270.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">5</text>
+<line x1="314.0" y1="215.0" x2="314.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="314.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">6</text>
+<line x1="358.0" y1="215.0" x2="358.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="358.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">7</text>
+<line x1="402.0" y1="215.0" x2="402.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="402.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">8</text>
+<line x1="446.0" y1="215.0" x2="446.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="446.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">9</text>
+<line x1="490.0" y1="215.0" x2="490.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="490.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">10</text>
+<line x1="50.0" y1="215.0" x2="490.0" y2="215.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="42.0" y="219.0" font-size="11" text-anchor="end" fill="#6b6457">0</text>
+<line x1="50.0" y1="171.0" x2="490.0" y2="171.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="42.0" y="175.0" font-size="11" text-anchor="end" fill="#6b6457">1</text>
+<line x1="50.0" y1="127.0" x2="490.0" y2="127.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="42.0" y="131.0" font-size="11" text-anchor="end" fill="#6b6457">2</text>
+<line x1="50.0" y1="83.0" x2="490.0" y2="83.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="42.0" y="87.0" font-size="11" text-anchor="end" fill="#6b6457">3</text>
+<line x1="50.0" y1="39.0" x2="490.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="42.0" y="43.0" font-size="11" text-anchor="end" fill="#6b6457">4</text>
+<line x1="50" y1="215" x2="504" y2="215" stroke="#141414" stroke-width="2" marker-end="url(#lo1a)"/>
+<line x1="50" y1="215" x2="50" y2="25" stroke="#141414" stroke-width="2" marker-end="url(#lo1a)"/>
+<path d="M85.0 83.0H103.0M94.0 74.0V92.0" stroke="#141414" stroke-width="3"/>
+<text x="104.0" y="73.0" font-size="10" text-anchor="start" fill="#6b6457">P1</text>
+<path d="M173.0 83.0H191.0M182.0 74.0V92.0" stroke="#141414" stroke-width="3"/>
+<text x="192.0" y="73.0" font-size="10" text-anchor="start" fill="#6b6457">P2</text>
+<path d="M85.0 171.0H103.0M94.0 162.0V180.0" stroke="#141414" stroke-width="3"/>
+<text x="104.0" y="161.0" font-size="10" text-anchor="start" fill="#6b6457">P3</text>
+<path d="M173.0 171.0H191.0M182.0 162.0V180.0" stroke="#141414" stroke-width="3"/>
+<text x="192.0" y="161.0" font-size="10" text-anchor="start" fill="#6b6457">P4</text>
+<path d="M129.0 127.0H147.0" stroke="#141414" stroke-width="3.2"/>
+<text x="148.0" y="117.0" font-size="10" text-anchor="start" fill="#6b6457">P5</text>
+<path d="M349.0 83.0H367.0" stroke="#141414" stroke-width="3.2"/>
+<text x="368.0" y="73.0" font-size="10" text-anchor="start" fill="#6b6457">P6</text>
+<path d="M437.0 83.0H455.0" stroke="#141414" stroke-width="3.2"/>
+<text x="456.0" y="73.0" font-size="10" text-anchor="start" fill="#6b6457">P7</text>
+<path d="M349.0 171.0H367.0" stroke="#141414" stroke-width="3.2"/>
+<text x="368.0" y="161.0" font-size="10" text-anchor="start" fill="#6b6457">P8</text>
+<path d="M437.0 171.0H455.0" stroke="#141414" stroke-width="3.2"/>
+<text x="456.0" y="161.0" font-size="10" text-anchor="start" fill="#6b6457">P9</text>
+<path d="M393.0 127.0H411.0" stroke="#141414" stroke-width="3.2"/>
+<text x="412.0" y="117.0" font-size="10" text-anchor="start" fill="#6b6457">P10</text>
+<text x="138" y="253" font-size="12" text-anchor="middle">group 1</text>
+<text x="402" y="253" font-size="12" text-anchor="middle">group 2</text>
+</svg>
+      </figure>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (i) 5/10 = 0.5 · (ii) 1/10 = 0.1</p>
+        <div class="work">
+          <div class="step"><div>Leave out each point, predict it from the other 9</div><span class="why">the left-out point is not its own neighbour</span></div>
+          <div class="step"><div>1-NN: P1–P4 (+) → nearest is P5 (−): 4 errors</div><span class="why">P5 is at \(d^2 = 2\); the nearest other + is at \(d^2 = 4\)</span></div>
+          <div class="step"><div>1-NN: P5 (−) → nearest is a +: 1 error</div><span class="why"></span></div>
+          <div class="step"><div>1-NN: P6–P10 → nearest is a −: 0 errors</div><span class="why">error \(= 5/10\)</span></div>
+          <div class="step"><div>3-NN: P1–P4 → P5 (−) and two + ⇒ +: correct</div><span class="why">\(d^2\) = 2, 4, 4; the fourth is at 8</span></div>
+          <div class="step"><div>3-NN: P5 → all four + tie at \(d^2 = 2\); any three are + ⇒ +: 1 error; group 2 all correct (P10 likewise has four − at \(d^2 = 2\))</div><span class="why">error \(= 1/10\)</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch08.html#ex-loocv">LOOCV worked example</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q07" data-title="Which boundary is 1NN, which is 3NN?">
+      <div class="meta"><span class="t">Work</span><span>Decision boundary</span><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=19">KNN · Class 1 p.19</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=8">Summary · KNN p.8</a></div>
+      <p>Which of the decision boundaries below belongs to the 1-nearest-neighbour classifier, and which to the 3-nearest-neighbour classifier? (The same points appear in both plots. The boundaries are sketches: judge them by how they treat the lone − among the × points.)</p>
+      <figure>
+<svg style="max-width:620px" viewBox="0 0 571 304" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Two copies of the same minus and cross points with two different decision boundaries: boundary 1 is angular and encloses a pocket around the lone minus among the crosses; boundary 2 has no pocket">
+<rect x="1.5" y="1.5" width="568" height="301" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<rect x="20" y="16" width="250.8" height="248.1" fill="#fff"/>
+<line x1="51.7" y1="98.4" x2="20" y2="93.6" stroke="#6b6457" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="124.8" y1="118.5" x2="77.7" y2="117.6" stroke="#6b6457" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="77.7" y1="117.6" x2="51.7" y2="98.4" stroke="#6b6457" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="127.4" y1="121.6" x2="124.8" y2="118.5" stroke="#6b6457" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="190" y1="186.4" x2="184.6" y2="185.5" stroke="#6b6457" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="121.8" y1="169.2" x2="127.4" y2="121.6" stroke="#6b6457" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="184.6" y1="185.5" x2="173.3" y2="188.7" stroke="#6b6457" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="173.3" y1="188.7" x2="121.8" y2="169.2" stroke="#6b6457" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="192.6" y1="188.5" x2="190" y2="186.4" stroke="#6b6457" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="64.3" y1="192.6" x2="67.3" y2="172.4" stroke="#6b6457" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="67.3" y1="172.4" x2="76.5" y2="163.7" stroke="#6b6457" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="76.5" y1="163.7" x2="119.7" y2="170.7" stroke="#6b6457" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="119.7" y1="170.7" x2="106.9" y2="208.6" stroke="#6b6457" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="106.9" y1="208.6" x2="91" y2="215.2" stroke="#6b6457" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="91" y1="215.2" x2="64.3" y2="192.6" stroke="#6b6457" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="227.3" y1="264.1" x2="192.6" y2="188.5" stroke="#6b6457" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M64.1 53.4H76.1" stroke="#141414" stroke-width="2.8"/>
+<path d="M122.4 58.4H134.4" stroke="#141414" stroke-width="2.8"/>
+<path d="M195.5 72.7H207.5" stroke="#141414" stroke-width="2.8"/>
+<path d="M93.2 88H105.2" stroke="#141414" stroke-width="2.8"/>
+<path d="M152.6 97.4H164.6" stroke="#141414" stroke-width="2.8"/>
+<path d="M224.7 112.2H236.7" stroke="#141414" stroke-width="2.8"/>
+<path d="M180.7 138.7H192.7" stroke="#141414" stroke-width="2.8"/>
+<path d="M143.8 154.1H155.8" stroke="#141414" stroke-width="2.8"/>
+<path d="M222.5 157.9H234.5" stroke="#141414" stroke-width="2.8"/>
+<path d="M86.1 185.4H98.1" stroke="#141414" stroke-width="2.8"/>
+<path d="M232.3 199.7H244.3" stroke="#141414" stroke-width="2.8"/>
+<path d="M50.8 141.9L60.8 151.9M50.8 151.9L60.8 141.9" stroke="#141414" stroke-width="2.2"/>
+<path d="M93.1 143L103.1 153M93.1 153L103.1 143" stroke="#141414" stroke-width="2.2"/>
+<path d="M34.8 172.7L44.8 182.7M34.8 182.7L44.8 172.7" stroke="#141414" stroke-width="2.2"/>
+<path d="M127.8 194.2L137.8 204.2M127.8 204.2L137.8 194.2" stroke="#141414" stroke-width="2.2"/>
+<path d="M56.8 216.2L66.8 226.2M56.8 226.2L66.8 216.2" stroke="#141414" stroke-width="2.2"/>
+<path d="M108 230.4L118 240.4M108 240.4L118 230.4" stroke="#141414" stroke-width="2.2"/>
+<path d="M166.3 225.5L176.3 235.5M166.3 235.5L176.3 225.5" stroke="#141414" stroke-width="2.2"/>
+<path d="M35.9 244.2L45.9 254.2M35.9 254.2L45.9 244.2" stroke="#141414" stroke-width="2.2"/>
+<rect x="20" y="16" width="250.8" height="248.1" fill="none" stroke="#141414" stroke-width="2"/>
+<rect x="300.8" y="16" width="250.8" height="248.1" fill="#fff"/>
+<path d="M300.8 95.4C308.3 96.2 333.4 96.2 345.9 100.3C358.5 104.5 366.8 111.5 376 120.2C385.2 128.9 391.9 142.5 401.1 152.4C410.3 162.3 420.3 171.4 431.2 179.7C442.1 188 455.9 193.8 466.3 202C476.8 210.3 486.8 219 493.9 229.3C501 239.7 506.5 258.3 509 264.1" fill="none" stroke="#6b6457" stroke-width="2.4"/>
+<path d="M344.9 53.4H356.9" stroke="#141414" stroke-width="2.8"/>
+<path d="M403.2 58.4H415.2" stroke="#141414" stroke-width="2.8"/>
+<path d="M476.3 72.7H488.3" stroke="#141414" stroke-width="2.8"/>
+<path d="M374 88H386" stroke="#141414" stroke-width="2.8"/>
+<path d="M433.4 97.4H445.4" stroke="#141414" stroke-width="2.8"/>
+<path d="M505.5 112.2H517.5" stroke="#141414" stroke-width="2.8"/>
+<path d="M461.5 138.7H473.5" stroke="#141414" stroke-width="2.8"/>
+<path d="M424.6 154.1H436.6" stroke="#141414" stroke-width="2.8"/>
+<path d="M503.2 157.9H515.2" stroke="#141414" stroke-width="2.8"/>
+<path d="M366.9 185.4H378.9" stroke="#141414" stroke-width="2.8"/>
+<path d="M513.1 199.7H525.1" stroke="#141414" stroke-width="2.8"/>
+<path d="M331.6 141.9L341.6 151.9M331.6 151.9L341.6 141.9" stroke="#141414" stroke-width="2.2"/>
+<path d="M373.9 143L383.9 153M373.9 153L383.9 143" stroke="#141414" stroke-width="2.2"/>
+<path d="M315.6 172.7L325.6 182.7M315.6 182.7L325.6 172.7" stroke="#141414" stroke-width="2.2"/>
+<path d="M408.6 194.2L418.6 204.2M408.6 204.2L418.6 194.2" stroke="#141414" stroke-width="2.2"/>
+<path d="M337.6 216.2L347.6 226.2M337.6 226.2L347.6 216.2" stroke="#141414" stroke-width="2.2"/>
+<path d="M388.8 230.4L398.8 240.4M388.8 240.4L398.8 230.4" stroke="#141414" stroke-width="2.2"/>
+<path d="M447.1 225.5L457.1 235.5M447.1 235.5L457.1 225.5" stroke="#141414" stroke-width="2.2"/>
+<path d="M316.7 244.2L326.7 254.2M316.7 254.2L326.7 244.2" stroke="#141414" stroke-width="2.2"/>
+<rect x="300.8" y="16" width="250.8" height="248.1" fill="none" stroke="#141414" stroke-width="2"/>
+<text x="145.4" y="286.1" font-size="13" text-anchor="middle">Decision Boundary 1</text>
+<text x="426.2" y="286.1" font-size="13" text-anchor="middle">Decision Boundary 2</text>
+</svg>
+      </figure>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: Boundary 1 → \(k = 1\); Boundary 2 → \(k = 3\)</p>
+        <div class="work">
+          <div class="step"><div>Look at the lone − among the × points</div><span class="why">the point that tells the two apart</span></div>
+          <div class="step"><div>\(k = 1\): it decides the label of everything closest to it</div><span class="why">a small closed island (pocket) around it: Boundary 1</span></div>
+          <div class="step"><div>\(k = 3\): it is out-voted by its × neighbours</div><span class="why">the island disappears and the boundary is smoother: Boundary 2</span></div>
+        </div>
+        <p>The exact 3NN boundary under Euclidean distance is also made of straight pieces; Boundary 2 only shows its overall shape. Larger \(k\) usually means a smoother boundary.</p>
+        <p>Uses: <a class="xref" href="ch08.html#voronoi">1NN cells</a>, <a class="xref" href="ch08.html#choosing-k">small k vs large k</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q08" data-title="Small k vs large k: boundary, bias, variance">
+      <div class="meta"><span class="t">Work</span><span>Choosing k</span><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=20">KNN · Class 1 p.20</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=23">KNN · Class 1 p.23</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=23">KNN · Class 2 p.23</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=9">Summary · KNN p.9</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=18">Combat · kNN &amp; Clust. p.18</a></div>
+      <p>Nearest neighbour gives non-linear decision boundaries. What usually happens to the decision boundary, the bias, the variance and the fit if we use a small \(k\) or a large \(k\)? Which \(k\) gives the more complex boundary, and how should the best \(k\) be chosen?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: small k → complex boundary, tends to overfit; large k → smooth boundary, tends to underfit; best k by validation error</p>
+        <div class="work">
+          <div class="step"><div>\(k \downarrow\downarrow\) ⇒ complex boundary</div><span class="why">a single point makes its own island (e.g. \(k = 1\))</span></div>
+          <div class="step"><div>⇒ bias ↓, variance ↑ ⇒ overfitting</div><span class="why"></span></div>
+          <div class="step"><div>\(k \uparrow\uparrow\) ⇒ smooth boundary (e.g. \(k = 15\), \(k = 100\))</div><span class="why">lone points are out-voted</span></div>
+          <div class="step"><div>⇒ bias ↑, variance ↓ ⇒ underfitting</div><span class="why"></span></div>
+          <div class="step"><div>Best \(k\): lowest validation (cross-validation) error</div><span class="why">\(k\) is a hyperparameter; training error is 0 at \(k = 1\), so it would always choose \(k = 1\) (or a tie)</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch08.html#choosing-k">small k or large k</a>, <a class="xref" href="ch08.html#best-k">best K</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q09" data-title="True/false: bias, outliers, norms for 1NN vs 5NN">
+      <div class="meta"><span class="t">MCQ</span><span>Bias · robustness · norm</span><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=35">KNN · Class 2 p.35</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=17">Summary · KNN p.17</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=18">Summary · KNN p.18</a></div>
+      <p>True or false, as general tendencies?</p>
+      <p>1. 5-NN has lower bias than 1-NN.<br>2. 5-NN is more robust to outliers than 1-NN.<br>3. Choosing different norms does not affect the decision boundary of 1-NN.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 1 False · 2 True · 3 False</p>
+        <div class="work">
+          <div class="step"><div>1 False</div><span class="why">larger \(k\) ⇒ smoother model ⇒ higher bias; 1-NN typically has the lower bias</span></div>
+          <div class="step"><div>2 True</div><span class="why">with 5 neighbours a single outlier is out-voted (when the other neighbours agree); with 1 it decides alone</span></div>
+          <div class="step"><div>3 False</div><span class="why">the norm decides which point is closest. \(A = (0,0)\,+\), \(B = (2,1)\,-\), \(Q = (0.2, 3)\): L₂ gives 3.01 vs 2.69 ⇒ −; L₁ gives 3.2 vs 3.8 ⇒ +. The boundary changes from \(2x_1 + x_2 = 2.5\) to a bent line</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch08.html#choosing-k">bias and k</a>, <a class="xref" href="ch08.html#norm-boundary">norm and 1NN</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q10" data-title="MSQ: training error, test error, linearity, test time">
+      <div class="meta"><span class="t">MSQ</span><span>kNN properties</span><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=25">KNN · Class 1 p.25</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=29">KNN · Class 2 p.29</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=13">Summary · KNN p.13</a></div>
+      <p>Which of the following statements about \(k\)-NN are true in a classification setting? Select all that apply. (Training error is measured on the training set itself, with each training point one of its own neighbours; the training points are distinct.)</p>
+      <ol class="opts" type="1"><li>The training error of a 1-NN will always be at least as good as (never worse than) that of a 5-NN.</li><li>The test error of a 1-NN will always be better than that of a 5-NN.</li><li>The decision boundary of the \(k\)-NN classifier is linear.</li><li>The time needed to classify a test example with the \(k\)-NN classifier grows with the size of the training set.</li><li>None of the above.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 1 and 4</p>
+        <div class="work">
+          <div class="step"><div>1 ✓ 1-NN training error = 0</div><span class="why">each training point is its own nearest neighbour, so 0 ≤ 5-NN training error</span></div>
+          <div class="step"><div>2 ✗ no rule for test error</div><span class="why">1-NN tends to overfit, so its test error is often worse</span></div>
+          <div class="step"><div>3 ✗ non-linear in general</div><span class="why">made of pieces of bisectors (Voronoi edges for 1-NN)</span></div>
+          <div class="step"><div>4 ✓ plain kNN: \(O(ND) + O(N\log N)\) per query</div><span class="why">grows with \(N\) (a little faster than \(N\), because of \(N\log N\))</span></div>
+          <div class="step"><div>5 ✗</div><span class="why">1 and 4 are true</span></div>
+        </div>
+        <p>"Strictly better" would be false: on the training data of <a class="xref" href="#ch08-q03">question 3</a>, both 1-NN and 5-NN have training error 0.</p>
+        <p>Uses: <a class="xref" href="ch08.html#train-zero">1NN training error</a>, <a class="xref" href="ch08.html#boundary">boundary</a>, <a class="xref" href="ch08.html#cost-rule">cost</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q11" data-title="MSQ: k = classes? distance? CV? overfit as k grows?">
+      <div class="meta"><span class="t">MSQ</span><span>Hyperparameter k</span><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=27">KNN · Class 1 p.27</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=31">KNN · Class 2 p.31</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=14">Summary · KNN p.14</a></div>
+      <p>Which of the following statements are true for the \(k\)-NN algorithm?</p>
+      <ol class="opts" type="1"><li>\(k\) represents the number of classes.</li><li>The final outcome of the algorithm may change with the distance measure.</li><li>Cross-validation can be used to find the optimal \(k\).</li><li>As \(k\) increases, we overfit the data eventually.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 2 and 3</p>
+        <ul>
+          <li><strong>1 ✗</strong> \(k\) is the number of neighbours, not classes.</li>
+          <li><strong>2 ✓</strong> Euclidean, Manhattan or cosine can pick different nearest points, hence a different outcome ("may": it need not change every time).</li>
+          <li><strong>3 ✓</strong> \(k\) is a hyperparameter, chosen by validation / cross-validation error.</li>
+          <li><strong>4 ✗</strong> as \(k\) increases the model gets smoother and tends towards underfitting; overfitting is the small-\(k\) side.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch08.html#distance">distance measures</a>, <a class="xref" href="ch08.html#hyperparameter">K is a hyperparameter</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q12" data-title="Lazy, non-parametric, instance reduction, standardizing">
+      <div class="meta"><span class="t">MCQ</span><span>Lazy · non-parametric</span><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=28">KNN · Class 1 p.28</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=32">KNN · Class 2 p.32</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=14">Summary · KNN p.14</a></div>
+      <p>Which of the following statements is true?</p>
+      <ol class="opts" type="1"><li>\(k\)-NN is a "lazy" learning algorithm as it does virtually nothing at testing time.</li><li>\(k\)-NN is a non-parametric technique.</li><li>In the incremental growth technique, we start with all training instances and remove non-useful training instances.</li><li>Standardizing numeric features always helps in getting better accuracy.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 2 only</p>
+        <ul>
+          <li><strong>1 ✗</strong> it does virtually nothing at <em>training</em> time; all the work is at test time.</li>
+          <li><strong>2 ✓</strong> no fixed set of parameters is learned; the stored training data is used for each prediction.</li>
+          <li><strong>3 ✗</strong> incremental growth starts from an empty set and adds useful instances; starting with all and removing is incremental deletion.</li>
+          <li><strong>4 ✗</strong> standardizing assumes all features are equally important, which may be wrong; it can hurt.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch08.html#cost">lazy learner</a>, <a class="xref" href="ch08.html#non-parametric">non-parametric</a>, <a class="xref" href="ch08.html#standardize-trap">standardizing</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q13" data-title="Training error of 1NN with L1 on six points">
+      <div class="meta"><span class="t">MCQ</span><span>Training error</span><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=29">KNN · Class 1 p.29</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=33">KNN · Class 2 p.33</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=15">Summary · KNN p.15</a></div>
+      <p>The picture shows 6 points in two dimensions, each labelled "•" or "✱". What is the training error (fraction labelled wrong) using 1-nearest neighbour and the \(L_1\) distance? If there is more than one equally close nearest neighbour, use the majority label of all the equally close nearest neighbours. Make sure you compute the training error, not the testing error.</p>
+      <figure>
+<svg style="max-width:300px" viewBox="0 0 286 264" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Six points on a 0 to 6 grid: dots at (1,1), (3,1), (5,1); asterisks at (2,2), (3,4), (5,5)">
+<rect x="1.5" y="1.5" width="283" height="261" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<g stroke="#d9d2bf" stroke-width="1" stroke-dasharray="2 3"><line x1="76" y1="14" x2="76" y2="230"/><line x1="40" y1="194" x2="256" y2="194"/><line x1="112" y1="14" x2="112" y2="230"/><line x1="40" y1="158" x2="256" y2="158"/><line x1="148" y1="14" x2="148" y2="230"/><line x1="40" y1="122" x2="256" y2="122"/><line x1="184" y1="14" x2="184" y2="230"/><line x1="40" y1="86" x2="256" y2="86"/><line x1="220" y1="14" x2="220" y2="230"/><line x1="40" y1="50" x2="256" y2="50"/></g>
+<text x="40" y="246" font-size="11" text-anchor="middle">0</text>
+<text x="32" y="234" font-size="11" text-anchor="end">0</text>
+<text x="76" y="246" font-size="11" text-anchor="middle">1</text>
+<text x="32" y="198" font-size="11" text-anchor="end">1</text>
+<text x="112" y="246" font-size="11" text-anchor="middle">2</text>
+<text x="32" y="162" font-size="11" text-anchor="end">2</text>
+<text x="148" y="246" font-size="11" text-anchor="middle">3</text>
+<text x="32" y="126" font-size="11" text-anchor="end">3</text>
+<text x="184" y="246" font-size="11" text-anchor="middle">4</text>
+<text x="32" y="90" font-size="11" text-anchor="end">4</text>
+<text x="220" y="246" font-size="11" text-anchor="middle">5</text>
+<text x="32" y="54" font-size="11" text-anchor="end">5</text>
+<text x="256" y="246" font-size="11" text-anchor="middle">6</text>
+<text x="32" y="18" font-size="11" text-anchor="end">6</text>
+<circle cx="76" cy="194" r="6" fill="#1f6fb2" stroke="#141414" stroke-width="1.5"/>
+<circle cx="148" cy="194" r="6" fill="#1f6fb2" stroke="#141414" stroke-width="1.5"/>
+<circle cx="220" cy="194" r="6" fill="#1f6fb2" stroke="#141414" stroke-width="1.5"/>
+<text x="112" y="166" font-size="22" text-anchor="middle" fill="#1f6fb2">✱</text>
+<text x="148" y="94" font-size="22" text-anchor="middle" fill="#1f6fb2">✱</text>
+<text x="220" y="58" font-size="22" text-anchor="middle" fill="#1f6fb2">✱</text>
+<rect x="40" y="14" width="216" height="216" fill="none" stroke="#141414" stroke-width="2"/>
+</svg>
+      </figure>
+      <ol class="opts" type="a"><li>0</li><li>1/6</li><li>2/6</li><li>3/6</li><li>4/6</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 0</p>
+        <div class="work">
+          <div class="step"><div>Training error: each point is classified by a model whose training set contains it</div><span class="why">so its nearest neighbour is itself, at \(L_1\) distance 0</span></div>
+          <div class="step"><div>Distance 0 is strictly smaller than to any other point</div><span class="why">the six points are distinct, so there is never a tie</span></div>
+          <div class="step"><div>All 6 get their own label back ⇒ \(0/6 = 0\)</div><span class="why">(a) ✓; (b)–(e) ✗: no point is labelled wrong</span></div>
+        </div>
+        <p>For 1-NN the training error is 0 under any norm, unless two identical points have different labels. That is why training error cannot be used to choose \(k\).</p>
+        <p>Uses: <a class="xref" href="ch08.html#train-zero">1NN training error</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q14" data-title="Manhattan 1NN regions for four points (±1, ±1)">
+      <div class="meta"><span class="t">Work</span><span>L₁ decision boundary</span><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=30">KNN · Class 1 p.30</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=34">KNN · Class 2 p.34</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=16">Summary · KNN p.16</a></div>
+      <p>Consider points in 2D with binary labels and the training data \(x_1 = (1, 1),\ y_1 = 1\); \(x_2 = (-1, 1),\ y_2 = 0\); \(x_3 = (-1, -1),\ y_3 = 1\); \(x_4 = (1, -1),\ y_4 = 0\). Using Manhattan distance, how will a 1NN classifier classify points in 2D? Draw the decision boundaries and mark the predicted label of each open region (points exactly on a boundary are ties).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: the two axes are the boundary; quadrants I and III → 1, quadrants II and IV → 0</p>
+        <div class="work">
+          <div class="step"><div>Take \((x_1, x_2)\) with \(x_1 \gt 0,\ x_2 \gt 0\)</div><span class="why">quadrant I</span></div>
+          <div class="step"><div>\(|x_1 - 1| \lt |x_1 + 1|\) and \(|x_2 - 1| \lt |x_2 + 1|\)</div><span class="why">a positive number is closer to 1 than to −1</span></div>
+          <div class="step"><div>\(d_{L_1}\big((x_1,x_2),(1,1)\big) = |x_1 - 1| + |x_2 - 1|\) is the smallest of the four</div><span class="why">each coordinate term is the smaller one</span></div>
+          <div class="step"><div>By symmetry each quadrant belongs to the training point inside it</div><span class="why">\(x_1x_2 \gt 0 \Rightarrow  y = 1\); \(x_1x_2 \lt 0 \Rightarrow  y = 0\)</span></div>
+        </div>
+        <figure>
+<svg style="max-width:340px" viewBox="0 0 330 300" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Manhattan 1-NN regions for (1,1) label 1, (-1,1) label 0, (-1,-1) label 1, (1,-1) label 0: the axes are the boundary; quadrants I and III are label 1, II and IV label 0">
+<rect x="1.5" y="1.5" width="327" height="297" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<defs><marker id="q13a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs>
+<rect x="165" y="20" width="130" height="130" fill="#C3F07A" fill-opacity="0.6"/>
+<circle cx="230" cy="85" r="5" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<text x="230" y="75" font-size="11" text-anchor="middle">(1, 1)</text>
+<text x="256" y="54.2" font-size="14" text-anchor="middle" font-weight="700">y = 1</text>
+<rect x="35" y="20" width="130" height="130" fill="#F6A8D6" fill-opacity="0.6"/>
+<circle cx="100" cy="85" r="5" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<text x="100" y="75" font-size="11" text-anchor="middle">(-1, 1)</text>
+<text x="74" y="54.2" font-size="14" text-anchor="middle" font-weight="700">y = 0</text>
+<rect x="35" y="150" width="130" height="130" fill="#C3F07A" fill-opacity="0.6"/>
+<circle cx="100" cy="215" r="5" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<text x="100" y="205" font-size="11" text-anchor="middle">(-1, -1)</text>
+<text x="74" y="255.8" font-size="14" text-anchor="middle" font-weight="700">y = 1</text>
+<rect x="165" y="150" width="130" height="130" fill="#F6A8D6" fill-opacity="0.6"/>
+<circle cx="230" cy="215" r="5" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<text x="230" y="205" font-size="11" text-anchor="middle">(1, -1)</text>
+<text x="256" y="255.8" font-size="14" text-anchor="middle" font-weight="700">y = 0</text>
+<line x1="35" y1="150" x2="303" y2="150" stroke="#141414" stroke-width="3.5" marker-end="url(#q13a)"/><line x1="165" y1="280" x2="165" y2="12" stroke="#141414" stroke-width="3.5" marker-end="url(#q13a)"/>
+<text x="299" y="172" font-size="13" text-anchor="end" font-style="italic">x₁</text>
+<text x="157" y="26" font-size="13" text-anchor="end" font-style="italic">x₂</text>
+</svg>
+        </figure>
+        <p>On the axes themselves (\(x_1x_2 = 0\)) a point is equally close to training points with different labels, so it lies exactly on the decision boundary.</p>
+        <p>Uses: <a class="xref" href="ch08.html#distance">Manhattan distance</a>, <a class="xref" href="ch08.html#norm-result">norm result</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch08-q15" data-title="Grid (4a, 3b): which test points are positive?">
+      <div class="meta"><span class="t">MSQ</span><span>1NN on a grid</span><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=32">KNN · Class 1 p.32</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=36">KNN · Class 2 p.36</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=19">Summary · KNN p.19</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=14">Combat · kNN &amp; Clust. p.14</a></div>
+      <p>Consider a binary classification problem in 2D where the intended label of a point \(x = (x_1, x_2)\) is positive if \(x_1 \gt x_2\) and negative otherwise. The training set consists of all points of the form \(x = [4a, 3b]\), where \(a\) and \(b\) are integers, each labelled by the rule above. Using a 1NN classifier with Euclidean distance, which of the following points are labelled positive? Select all that apply.</p>
+      <ol class="opts"><li>\([5.52, 2.41]\)</li><li>\([8.47, 5.84]\)</li><li>\([7, 8.17]\)</li><li>\([6.7, 8.88]\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A and B</p>
+        <table class="rel">
+          <tr><th>test point</th><th>\(x_1/4,\ x_2/3\) rounded</th><th>nearest \([4a, 3b]\)</th><th>distance</th><th>next nearest</th><th>label</th></tr>
+          <tr><td>A \([5.52, 2.41]\)</td><td>1.38 → 1, 0.80 → 1</td><td>\((4, 3)\)</td><td>1.63</td><td>\((8,3)\): 2.55</td><td class="ok">\(4 \gt 3\) ⇒ +</td></tr>
+          <tr><td>B \([8.47, 5.84]\)</td><td>2.12 → 2, 1.95 → 2</td><td>\((8, 6)\)</td><td>0.50</td><td>\((8,3)\): 2.88</td><td class="ok">\(8 \gt 6\) ⇒ +</td></tr>
+          <tr><td>C \([7, 8.17]\)</td><td>1.75 → 2, 2.72 → 3</td><td>\((8, 9)\)</td><td>1.30</td><td>\((8,6)\): 2.39</td><td class="no">\(8 \lt 9\) ⇒ −</td></tr>
+          <tr><td>D \([6.7, 8.88]\)</td><td>1.68 → 2, 2.96 → 3</td><td>\((8, 9)\)</td><td>1.31</td><td>\((4,9)\): 2.70</td><td class="no">\(8 \lt 9\) ⇒ −</td></tr>
+        </table>
+        <figure>
+<svg style="max-width:480px" viewBox="0 0 470 330" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Training points at (4a, 3b); each sits at the centre of a 4 by 3 rectangle that is its 1-NN region, green when 4a > 3b, pink otherwise; test points A to D">
+<rect x="1.5" y="1.5" width="467" height="327" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<rect x="30" y="243" width="88" height="66" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="30" y="177" width="88" height="66" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="30" y="111" width="88" height="66" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="30" y="45" width="88" height="66" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="30" y="12" width="88" height="33" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="118" y="243" width="88" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="118" y="177" width="88" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="118" y="111" width="88" height="66" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="118" y="45" width="88" height="66" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="118" y="12" width="88" height="33" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="206" y="243" width="88" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="206" y="177" width="88" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="206" y="111" width="88" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="206" y="45" width="88" height="66" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="206" y="12" width="88" height="33" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="294" y="243" width="88" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="294" y="177" width="88" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="294" y="111" width="88" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="294" y="45" width="88" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="294" y="12" width="88" height="33" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="382" y="243" width="44" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="382" y="177" width="44" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="382" y="111" width="44" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="382" y="45" width="44" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="382" y="12" width="44" height="33" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/>
+<circle cx="74" cy="276" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="74" cy="210" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="74" cy="144" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="74" cy="78" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="162" cy="276" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="162" cy="210" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="162" cy="144" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="162" cy="78" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="250" cy="276" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="250" cy="210" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="250" cy="144" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="250" cy="78" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="338" cy="276" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="338" cy="210" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="338" cy="144" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="338" cy="78" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<text x="74" y="323" font-size="10" text-anchor="middle">0</text>
+<text x="162" y="323" font-size="10" text-anchor="middle">4</text>
+<text x="250" y="323" font-size="10" text-anchor="middle">8</text>
+<text x="338" y="323" font-size="10" text-anchor="middle">12</text>
+<text x="26" y="280" font-size="10" text-anchor="end">0</text>
+<text x="26" y="214" font-size="10" text-anchor="end">3</text>
+<text x="26" y="148" font-size="10" text-anchor="end">6</text>
+<text x="26" y="82" font-size="10" text-anchor="end">9</text>
+<line x1="41" y1="309" x2="338" y2="12" stroke="#141414" stroke-width="1.5" stroke-dasharray="2 4"/>
+<text x="342" y="26" font-size="11" text-anchor="start">x₁ = x₂</text>
+<path d="M195.4 215L197.6 220.1L203 220.5L198.9 224.1L200.1 229.5L195.4 226.6L190.7 229.5L192 224.1L187.8 220.5L193.3 220.1Z" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/>
+<text x="205.4" y="217" font-size="12" text-anchor="start" font-weight="700">A</text>
+<path d="M260.3 139.5L262.5 144.6L267.9 145L263.8 148.6L265 154L260.3 151.1L255.6 154L256.9 148.6L252.7 145L258.2 144.6Z" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/>
+<text x="270.3" y="141.5" font-size="12" text-anchor="start" font-weight="700">B</text>
+<path d="M228 88.3L230.1 93.3L235.6 93.8L231.4 97.4L232.7 102.7L228 99.9L223.3 102.7L224.6 97.4L220.4 93.8L225.9 93.3Z" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/>
+<text x="218" y="110.3" font-size="12" text-anchor="end" font-weight="700">C</text>
+<path d="M221.4 72.6L223.5 77.7L229 78.2L224.8 81.8L226.1 87.1L221.4 84.2L216.7 87.1L218 81.8L213.8 78.2L219.3 77.7Z" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/>
+<text x="211.4" y="74.6" font-size="12" text-anchor="end" font-weight="700">D</text>
+<rect x="30" y="12" width="396" height="297" fill="none" stroke="#141414" stroke-width="2"/>
+<text x="430" y="325" font-size="12" text-anchor="end" font-style="italic">x₁</text>
+<text x="26" y="22" font-size="12" text-anchor="end" font-style="italic">x₂</text>
+</svg>
+        </figure>
+        <ul>
+          <li><strong>A ✓</strong> nearest training point \((4, 3)\) is +.</li>
+          <li><strong>B ✓</strong> nearest training point \((8, 6)\) is +.</li>
+          <li><strong>C ✗</strong> nearest training point \((8, 9)\) is −.</li>
+          <li><strong>D ✗</strong> nearest training point \((8, 9)\) is −.</li>
+        </ul>
+        <p>The labels come from the nearest training point. Don't use the line \(3x_1 - 4x_2 = 0\) as a shortcut: it is not the 1NN boundary and fails at \((5, 4.4)\).</p>
+        <p>Uses: <a class="xref" href="ch08.html#round-method">round each coordinate</a></p>
+      </details>
+    </div>
+
+    <!-- ======================= EXTRA ======================= -->
+    <h2 id="extra">Extra practice</h2>
+
+    <div class="q extra" id="ch08-q16" data-title="k = 3 vote between two categories">
+      <div class="meta"><span class="t">Work</span><span>Majority vote</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=8">Combat · kNN &amp; Clust. p.8</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=9">Combat · kNN &amp; Clust. p.9</a></div>
+      <p>Category 1 and Category 2 examples are shown below (both axes on the same scale, Euclidean distance). Category 1: \((6,11), (10,11), (3,9), (8,8), (4,7), (2,6), (8,5), (10,5), (4,2), (7,3)\). Category 2: \((16,14), (16,18), (20,19), (23,20), (26,20), (21,17), (24,17), (25,14)\). A new test point (grey) arrives at \((10,14)\) and \(k = 3\). Which class is output? If this were a regression problem with a number \(y\) on each point, what would the output be?</p>
+      <figure>
+<svg style="max-width:440px" viewBox="0 0 440 350" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Category 1 points lower left, Category 2 points upper right, a new grey point at (10,14) between them, on a grid from 0 to 28 by 0 to 20">
+<rect x="1.5" y="1.5" width="437" height="347" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<defs><marker id="q17a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs>
+<line x1="44.0" y1="305.0" x2="44.0" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="44.0" y="321.0" font-size="11" text-anchor="middle" fill="#6b6457">0</text>
+<line x1="57.5" y1="305.0" x2="57.5" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="71.0" y1="305.0" x2="71.0" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="84.5" y1="305.0" x2="84.5" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="98.0" y1="305.0" x2="98.0" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="98.0" y="321.0" font-size="11" text-anchor="middle" fill="#6b6457">4</text>
+<line x1="111.5" y1="305.0" x2="111.5" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="125.0" y1="305.0" x2="125.0" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="138.5" y1="305.0" x2="138.5" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="152.0" y1="305.0" x2="152.0" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="152.0" y="321.0" font-size="11" text-anchor="middle" fill="#6b6457">8</text>
+<line x1="165.5" y1="305.0" x2="165.5" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="179.0" y1="305.0" x2="179.0" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="192.5" y1="305.0" x2="192.5" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="206.0" y1="305.0" x2="206.0" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="206.0" y="321.0" font-size="11" text-anchor="middle" fill="#6b6457">12</text>
+<line x1="219.5" y1="305.0" x2="219.5" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="233.0" y1="305.0" x2="233.0" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="246.5" y1="305.0" x2="246.5" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="260.0" y1="305.0" x2="260.0" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="260.0" y="321.0" font-size="11" text-anchor="middle" fill="#6b6457">16</text>
+<line x1="273.5" y1="305.0" x2="273.5" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="287.0" y1="305.0" x2="287.0" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="300.5" y1="305.0" x2="300.5" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="314.0" y1="305.0" x2="314.0" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="314.0" y="321.0" font-size="11" text-anchor="middle" fill="#6b6457">20</text>
+<line x1="327.5" y1="305.0" x2="327.5" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="341.0" y1="305.0" x2="341.0" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="354.5" y1="305.0" x2="354.5" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="368.0" y1="305.0" x2="368.0" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="368.0" y="321.0" font-size="11" text-anchor="middle" fill="#6b6457">24</text>
+<line x1="381.5" y1="305.0" x2="381.5" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="395.0" y1="305.0" x2="395.0" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="408.5" y1="305.0" x2="408.5" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="422.0" y1="305.0" x2="422.0" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="422.0" y="321.0" font-size="11" text-anchor="middle" fill="#6b6457">28</text>
+<line x1="44.0" y1="305.0" x2="422.0" y2="305.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="36.0" y="309.0" font-size="11" text-anchor="end" fill="#6b6457">0</text>
+<line x1="44.0" y1="291.5" x2="422.0" y2="291.5" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="44.0" y1="278.0" x2="422.0" y2="278.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="44.0" y1="264.5" x2="422.0" y2="264.5" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="44.0" y1="251.0" x2="422.0" y2="251.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="36.0" y="255.0" font-size="11" text-anchor="end" fill="#6b6457">4</text>
+<line x1="44.0" y1="237.5" x2="422.0" y2="237.5" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="44.0" y1="224.0" x2="422.0" y2="224.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="44.0" y1="210.5" x2="422.0" y2="210.5" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="44.0" y1="197.0" x2="422.0" y2="197.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="36.0" y="201.0" font-size="11" text-anchor="end" fill="#6b6457">8</text>
+<line x1="44.0" y1="183.5" x2="422.0" y2="183.5" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="44.0" y1="170.0" x2="422.0" y2="170.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="44.0" y1="156.5" x2="422.0" y2="156.5" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="44.0" y1="143.0" x2="422.0" y2="143.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="36.0" y="147.0" font-size="11" text-anchor="end" fill="#6b6457">12</text>
+<line x1="44.0" y1="129.5" x2="422.0" y2="129.5" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="44.0" y1="116.0" x2="422.0" y2="116.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="44.0" y1="102.5" x2="422.0" y2="102.5" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="44.0" y1="89.0" x2="422.0" y2="89.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="36.0" y="93.0" font-size="11" text-anchor="end" fill="#6b6457">16</text>
+<line x1="44.0" y1="75.5" x2="422.0" y2="75.5" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="44.0" y1="62.0" x2="422.0" y2="62.0" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="44.0" y1="48.5" x2="422.0" y2="48.5" stroke="#e4ddcc" stroke-width="1"/>
+<line x1="44.0" y1="35.0" x2="422.0" y2="35.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="36.0" y="39.0" font-size="11" text-anchor="end" fill="#6b6457">20</text>
+<line x1="44" y1="305" x2="436.0" y2="305" stroke="#141414" stroke-width="2" marker-end="url(#q17a)"/>
+<line x1="44" y1="305" x2="44" y2="21.0" stroke="#141414" stroke-width="2" marker-end="url(#q17a)"/>
+<path d="M118.0 156.5H132.0M125.0 149.5V163.5" stroke="#c2185b" stroke-width="3.2"/>
+<path d="M172.0 156.5H186.0M179.0 149.5V163.5" stroke="#c2185b" stroke-width="3.2"/>
+<path d="M77.5 183.5H91.5M84.5 176.5V190.5" stroke="#c2185b" stroke-width="3.2"/>
+<path d="M145.0 197.0H159.0M152.0 190.0V204.0" stroke="#c2185b" stroke-width="3.2"/>
+<path d="M91.0 210.5H105.0M98.0 203.5V217.5" stroke="#c2185b" stroke-width="3.2"/>
+<path d="M64.0 224.0H78.0M71.0 217.0V231.0" stroke="#c2185b" stroke-width="3.2"/>
+<path d="M145.0 237.5H159.0M152.0 230.5V244.5" stroke="#c2185b" stroke-width="3.2"/>
+<path d="M172.0 237.5H186.0M179.0 230.5V244.5" stroke="#c2185b" stroke-width="3.2"/>
+<path d="M91.0 278.0H105.0M98.0 271.0V285.0" stroke="#c2185b" stroke-width="3.2"/>
+<path d="M131.5 264.5H145.5M138.5 257.5V271.5" stroke="#c2185b" stroke-width="3.2"/>
+<path d="M253.0 116.0H267.0M260.0 109.0V123.0" stroke="#2f8f2f" stroke-width="3.2"/>
+<path d="M253.0 62.0H267.0M260.0 55.0V69.0" stroke="#2f8f2f" stroke-width="3.2"/>
+<path d="M307.0 48.5H321.0M314.0 41.5V55.5" stroke="#2f8f2f" stroke-width="3.2"/>
+<path d="M347.5 35.0H361.5M354.5 28.0V42.0" stroke="#2f8f2f" stroke-width="3.2"/>
+<path d="M388.0 35.0H402.0M395.0 28.0V42.0" stroke="#2f8f2f" stroke-width="3.2"/>
+<path d="M320.5 75.5H334.5M327.5 68.5V82.5" stroke="#2f8f2f" stroke-width="3.2"/>
+<path d="M361.0 75.5H375.0M368.0 68.5V82.5" stroke="#2f8f2f" stroke-width="3.2"/>
+<path d="M374.5 116.0H388.5M381.5 109.0V123.0" stroke="#2f8f2f" stroke-width="3.2"/>
+<path d="M171.0 116.0H187.0M179.0 108.0V124.0" stroke="#6b6457" stroke-width="4"/>
+<text x="169.0" y="104.0" font-size="11" text-anchor="end">new point</text>
+<text x="57.5" y="296.9" font-size="12" text-anchor="start" fill="#c2185b" font-weight="700">Category 1</text>
+<text x="300.5" y="164.6" font-size="12" text-anchor="start" fill="#2f8f2f" font-weight="700">Category 2</text>
+<text x="436.0" y="339.0" font-size="12" text-anchor="end">feature 1</text>
+<text x="56" y="29.0" font-size="12" text-anchor="start">feature 2</text>
+</svg>
+      </figure>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: Category 1; for regression, the average of the three neighbours' \(y\)</p>
+        <div class="work">
+          <div class="step"><div>Three nearest neighbours: two Category 1, one Category 2</div><span class="why">\((10,11)\): \(d^2 = 9\); \((6,11)\): 25; \((16,14)\): 36; the next, \((8,8)\), is at 40</span></div>
+          <div class="step"><div>Majority ⇒ Category 1</div><span class="why">2 votes against 1</span></div>
+          <div class="step"><div>Regression: \(\hat y = (y_1 + y_2 + y_3)/3\)</div><span class="why">average of the same three neighbours</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch08.html#majority">majority vote</a>, <a class="xref" href="ch08.html#regression">regression</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch08-q17" data-title="Very large k, too small k">
+      <div class="meta"><span class="t">MCQ</span><span>Choosing k</span><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=24">KNN · Class 1 p.24</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=28">KNN · Class 2 p.28</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=10">Summary · KNN p.10</a></div>
+      <p>Which of the following options is/are true in the case of \(k\)-NN?</p>
+      <p>1. In case of a very large value of \(k\), we may include points from other classes into the neighbourhood.<br>2. In case of a too small value of \(k\), the algorithm is very sensitive to noise.</p>
+      <ol class="opts" type="a"><li>1 is True and 2 is False</li><li>1 is False and 2 is True</li><li>Both are True</li><li>Both are False</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (c) Both are True</p>
+        <ul>
+          <li>Statement 1 ✓ a large \(k\) reaches far enough to pull points of other classes into the neighbourhood.</li>
+          <li>Statement 2 ✓ a small \(k\) (especially \(k = 1\)) depends on one or two points, so a single noisy point can change the prediction.</li>
+          <li><strong>(a) ✗</strong> 2 is true. <strong>(b) ✗</strong> 1 is true. <strong>(c) ✓</strong> <strong>(d) ✗</strong></li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch08.html#small-k">small k</a>, <a class="xref" href="ch08.html#large-k">large k</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch08-q18" data-title="More computation at test time than train time?">
+      <div class="meta"><span class="t">MCQ</span><span>Lazy learner</span><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=26">KNN · Class 1 p.26</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=30">KNN · Class 2 p.30</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=13">Summary · KNN p.13</a></div>
+      <p>True or false: the (plain) \(k\)-NN algorithm does more computation at test time than at train time.</p>
+      <ol class="opts" type="1"><li>True</li><li>False</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 1 True</p>
+        <ul>
+          <li><strong>1 ✓</strong> kNN is a lazy learner: training only stores the data; all the work (distances + sorting) happens at test time.</li>
+          <li><strong>2 ✗</strong></li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch08.html#cost">computational cost</a></p>
+      </details>
+    </div>
+
+    <div class="pager">
+      <a href="ch08.html"><small>← Chapter</small>k-nearest neighbours</a>
+      <a href="ch09.html"><small>Next chapter →</small>Evaluation metrics</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script defer src="../assets/site.js?v=1"></script>
+</body>
+</html>

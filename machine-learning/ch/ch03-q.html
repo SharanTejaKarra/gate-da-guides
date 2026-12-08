@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Probability for ML: Naive Bayes &amp; estimation · Practice · Machine Learning</title>
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/style.css?v=1">
+<script src="../assets/chapters.js?v=1"></script>
+<script defer src="../assets/katex/katex.min.js"></script>
+<script defer src="../assets/katex/contrib/auto-render.min.js"></script>
+</head>
+<body data-ch="ch03" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>Machine Learning</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <a href="ch03.html">03 · Probability for ML: Naive Bayes &amp; estimation</a> / <span>Practice</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch03.html">← Chapter</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 03 · Practice</span>
+    <h1>Naive Bayes &amp; estimation: <span class="hl">practice.</span></h1>
+    <p class="lede">Core tests every idea of the chapter: Bayes' rule and the naive assumption, frequency-table classification, which factorisations are true, joint vs posterior, parameter counts (free vs total, and both GATE questions), Poisson and Gaussian features, Laplace smoothing, decision boundaries, the probability of misclassification, likelihood, MLE for Bernoulli and Poisson, and least squares as maximum likelihood. Extra repeats the methods on variants. Unless a question says otherwise: probabilities are estimated by sample proportions (no smoothing), priors come from class counts, and logs are natural.</p>
+
+    <!-- ======================= CORE ======================= -->
+    <h2 id="core">Core</h2>
+
+    <div class="q" id="ch03-q01" data-title="PlayTennis: Sunny, Cool, High, Strong">
+      <div class="meta"><span class="t">Work</span><span>Naive Bayes · frequency tables</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/01%20-%20Naive%20Bayes%20I%20and%20Practice.pdf#page=14">Prob. · Naive Bayes I p.14</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Bias%E2%80%93Variance%2C%20Regularization%20%26%20Naive%20Bayes%20anno.pdf#page=126">Combat · Bias-Var &amp; NB p.126</a></div>
+      <p>Use the 14-day PlayTennis data:</p>
+      <table class="rel">
+        <tr><th>Day</th><th>Outlook</th><th>Temp</th><th>Humidity</th><th>Wind</th><th>Play</th></tr>
+        <tr><td>D1</td><td>Sunny</td><td>Hot</td><td>High</td><td>Weak</td><td>No</td></tr>
+        <tr><td>D2</td><td>Sunny</td><td>Hot</td><td>High</td><td>Strong</td><td>No</td></tr>
+        <tr><td>D3</td><td>Overcast</td><td>Hot</td><td>High</td><td>Weak</td><td>Yes</td></tr>
+        <tr><td>D4</td><td>Rain</td><td>Mild</td><td>High</td><td>Weak</td><td>Yes</td></tr>
+        <tr><td>D5</td><td>Rain</td><td>Cool</td><td>Normal</td><td>Weak</td><td>Yes</td></tr>
+        <tr><td>D6</td><td>Rain</td><td>Cool</td><td>Normal</td><td>Strong</td><td>No</td></tr>
+        <tr><td>D7</td><td>Overcast</td><td>Cool</td><td>Normal</td><td>Strong</td><td>Yes</td></tr>
+        <tr><td>D8</td><td>Sunny</td><td>Mild</td><td>High</td><td>Weak</td><td>No</td></tr>
+        <tr><td>D9</td><td>Sunny</td><td>Cool</td><td>Normal</td><td>Weak</td><td>Yes</td></tr>
+        <tr><td>D10</td><td>Rain</td><td>Mild</td><td>Normal</td><td>Weak</td><td>Yes</td></tr>
+        <tr><td>D11</td><td>Sunny</td><td>Mild</td><td>Normal</td><td>Strong</td><td>Yes</td></tr>
+        <tr><td>D12</td><td>Overcast</td><td>Mild</td><td>High</td><td>Strong</td><td>Yes</td></tr>
+        <tr><td>D13</td><td>Overcast</td><td>Hot</td><td>Normal</td><td>Weak</td><td>Yes</td></tr>
+        <tr><td>D14</td><td>Rain</td><td>Mild</td><td>High</td><td>Strong</td><td>No</td></tr>
+      </table>
+      <p>With a Naive Bayes classifier, will the players play if Outlook = Sunny, Temperature = Cool, Humidity = High and Wind = Strong?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: No (scores 0.00529 for Yes, 0.02057 for No)</p>
+        <div class="work">
+          <div class="step"><div>\[\text{Play}^* = \arg\max_{\text{Play}} P(\text{Play})\,P(\text{Sunny}\mid\text{Play})\]\[\times P(\text{Cool}\mid\text{Play})\,P(\text{High}\mid\text{Play})\,P(\text{Strong}\mid\text{Play})\]</div><span class="why">Bayes, drop the common evidence, then the naive assumption</span></div>
+          <div class="step"><div>\[P(\text{Yes}) = \tfrac{9}{14},\quad P(\text{No}) = \tfrac{5}{14}\]</div><span class="why">9 Yes days, 5 No days</span></div>
+          <div class="step"><div>\[\text{Yes}: \tfrac29\cdot\tfrac39\cdot\tfrac39\cdot\tfrac39\cdot\tfrac{9}{14} = \tfrac{1}{189}\approx 0.00529\]</div><span class="why">counts among the 9 Yes days: Sunny 2, Cool 3, High 3, Strong 3</span></div>
+          <div class="step"><div>\[\text{No}: \tfrac35\cdot\tfrac15\cdot\tfrac45\cdot\tfrac35\cdot\tfrac{5}{14} = \tfrac{18}{875}\approx 0.02057\]</div><span class="why">among the 5 No days: Sunny 3, Cool 1, High 4, Strong 3</span></div>
+          <div class="step"><div>\[0.02057 > 0.00529 \Rightarrow \text{No}\]</div><span class="why">normalised: \(P(\text{No}\mid\cdot) = 486/611\approx 0.795\)</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch03.html#naive-assumption">naive assumption</a>, <a class="xref" href="ch03.html#tennis-four">frequency tables</a>, <a class="xref" href="ch03.html#argmax-numerator">compare numerators</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q02" data-title="Which factorisations follow from the naive assumption?">
+      <div class="meta"><span class="t">MSQ</span><span>Naive assumption</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Bias%E2%80%93Variance%2C%20Regularization%20%26%20Naive%20Bayes%20anno.pdf#page=139">Combat · Bias-Var &amp; NB p.139</a></div>
+      <p>A classification problem has 3 input features \(X_1, X_2, X_3\) and one class label \(Y\). Using the Naive Bayes assumption, which of the following statements is/are true?</p>
+      <ol class="opts">
+        <li>\(P(Y\mid X_1,X_2,X_3) = P(Y\mid X_1)\cdot P(Y\mid X_2)\cdot P(Y\mid X_3)\)</li>
+        <li>\(P(X_1,X_2,X_3,Y) = P(X_1\mid Y)\cdot P(X_2\mid Y)\cdot P(X_3\mid Y)\cdot P(Y)\)</li>
+        <li>\(P(X_1,X_2,X_3) = P(X_1)\cdot P(X_2)\cdot P(X_3)\)</li>
+        <li>\(P(Y\mid X_1,X_2,X_3) = P(Y)\cdot P(X_1\mid Y)\cdot P(X_2\mid Y)\cdot P(X_3\mid Y)\)</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (B) only</p>
+        <ul>
+          <li>(A) ✗ The posterior cannot be expanded. Only the likelihood \(P(X_1,X_2,X_3\mid Y)\), conditioned on \(Y\), breaks into a product.</li>
+          <li>(B) ✓ \(P(X_1,X_2,X_3,Y) = P(X_1,X_2,X_3\mid Y)\,P(Y)\), and the naive assumption expands the first factor. Without the \(P(Y)\) the statement would be false.</li>
+          <li>(C) ✗ This is plain independence of the features; Naive Bayes assumes conditional independence given \(Y\), which does not imply it.</li>
+          <li>(D) ✗ The right side is the joint (exactly (B)). The posterior is only <em>proportional</em> to it; equality needs division by \(P(X_1,X_2,X_3)\). It says "=", not "∝".</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch03.html#nb-statements">statements trap</a>, <a class="xref" href="ch03.html#cond-indep-def">conditional independence</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q03" data-title="Ten classes, P(x₂=1|y) = y/540">
+      <div class="meta"><span class="t">MCQ</span><span>Naive Bayes · argmax</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/01%20-%20Naive%20Bayes%20I%20and%20Practice.pdf#page=25">Prob. · Naive Bayes I p.25</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Bias%E2%80%93Variance%2C%20Regularization%20%26%20Naive%20Bayes%20anno.pdf#page=140">Combat · Bias-Var &amp; NB p.140</a></div>
+      <p>A classification problem has 10 classes \(y\in\{1,2,\dots,10\}\) and two binary features \(x_1, x_2\in\{0,1\}\), with \(P(Y=y) = \tfrac{1}{10}\), \(P(x_1=1\mid Y=y) = \tfrac{y}{10}\), \(P(x_2=1\mid Y=y) = \tfrac{y}{540}\). Which class does the Naive Bayes classifier produce for the test item \((x_1=0, x_2=1)\)?</p>
+      <ol class="opts"><li>1</li><li>3</li><li>5</li><li>8</li><li>10</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (C) 5</p>
+        <div class="work">
+          <div class="step"><div>\[P(y\mid x_1=0,x_2=1)\]\[\propto P(y)\,P(x_1=0\mid y)\,P(x_2=1\mid y)\]\[= \tfrac{1}{10}\Big(1-\tfrac{y}{10}\Big)\tfrac{y}{540}\]</div><span class="why">\(P(x_1=0\mid y) = 1 - y/10\): the two values of \(x_1\) sum to 1 for each \(y\)</span></div>
+          <div class="step"><div>\[\propto (10-y)\,y = 10y - y^2\]</div><span class="why">drop the constants</span></div>
+          <div class="step"><div>\[10 - 2y = 0\Rightarrow y^* = 5\]</div><span class="why">concave parabola, vertex at 5</span></div>
+        </div>
+        <p>Option values of \(10y - y^2\): (A) 9 ✗, (B) 21 ✗, (C) 25 ✓ the maximum, (D) 16 ✗, (E) 0 ✗.</p>
+        <p>Uses: <a class="xref" href="ch03.html#ten-classes">worked example</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q04" data-title="P(X=(2,S), Y=1) from a 10-row table">
+      <div class="meta"><span class="t">MCQ</span><span>Joint with Naive Bayes</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/01%20-%20Naive%20Bayes%20I%20and%20Practice.pdf#page=44">Prob. · Naive Bayes I p.44</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Bias%E2%80%93Variance%2C%20Regularization%20%26%20Naive%20Bayes%20anno.pdf#page=156">Combat · Bias-Var &amp; NB p.156</a></div>
+      <p>Using Naive Bayes on the data below, estimate the joint probability \(P(\mathbf X, Y)\) for \(\mathbf X = (X^{(1)}, X^{(2)}) = (2, S)\) and \(Y = 1\).</p>
+      <table class="rel">
+        <tr><th>No.</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th></tr>
+        <tr><th>\(X^{(1)}\)</th><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td></tr>
+        <tr><th>\(X^{(2)}\)</th><td>S</td><td>M</td><td>M</td><td>S</td><td>S</td><td>S</td><td>M</td><td>M</td><td>L</td><td>L</td></tr>
+        <tr><th>\(Y\)</th><td>−1</td><td>−1</td><td>1</td><td>1</td><td>−1</td><td>−1</td><td>−1</td><td>1</td><td>1</td><td>1</td></tr>
+      </table>
+      <ol class="opts"><li>\(3/25\)</li><li>\(1/10\)</li><li>\(3/50\)</li><li>\(1/2\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (C) \(3/50\)</p>
+        <div class="work">
+          <div class="step"><div>\[P(\mathbf X, Y=1) = P(Y=1)\]\[\times P(X^{(1)}=2\mid Y=1)\,P(X^{(2)}=S\mid Y=1)\]</div><span class="why">write the joint as \(P(\mathbf X\mid Y)P(Y)\) so the naive assumption applies</span></div>
+          <div class="step"><div>\[P(Y=1) = \tfrac{5}{10}\]</div><span class="why">rows 3, 4, 8, 9, 10</span></div>
+          <div class="step"><div>\[P(X^{(1)}=2\mid Y=1) = \tfrac35,\quad P(X^{(2)}=S\mid Y=1) = \tfrac15\]</div><span class="why">among those 5 rows: \(X^{(1)}=2\) in rows 8, 9, 10; \(S\) only in row 4</span></div>
+          <div class="step"><div>\[\tfrac{5}{10}\cdot\tfrac35\cdot\tfrac15 = \tfrac{3}{50}\]</div><span class="why"></span></div>
+        </div>
+        <p>(A) ✗ \(3/25 = \tfrac35\cdot\tfrac15\): the prior is missing. (B) ✗ \(1/10 = \tfrac12\cdot\tfrac15\): the \(X^{(1)}\) factor is missing. (C) ✓. (D) ✗ the prior alone.</p>
+        <p>Uses: <a class="xref" href="ch03.html#joint-rule">joint with Naive Bayes</a>, <a class="xref" href="ch03.html#ex-joint-table">worked example</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q05" data-title="16 records: P(A=0, B=1, C=1)">
+      <div class="meta"><span class="t">NAT</span><span>Joint with Naive Bayes</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Bias%E2%80%93Variance%2C%20Regularization%20%26%20Naive%20Bayes%20anno.pdf#page=137">Combat · Bias-Var &amp; NB p.137</a></div>
+      <p>A dataset of 16 records has binary input features \(A, B\) and output \(C\):</p>
+      <table class="rel">
+        <tr><th>A</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td></tr>
+        <tr><th>B</th><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td></tr>
+        <tr><th>C</th><td>1</td><td>1</td><td>1</td><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td></tr>
+      </table>
+      <p>Estimate \(P(A=0, B=1, C=1)\) using Naive Bayes (up to 2 decimal places).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 0.27 (\(35/128\))</p>
+        <div class="work">
+          <div class="step"><div>\[P(A=0,B=1,C=1)\]\[= P(A=0,B=1\mid C=1)\,P(C=1)\]</div><span class="why">call \((A,B)\) the input \(X\) and \(C\) the class \(Y\); write the joint as \(P(X\mid Y)P(Y)\)</span></div>
+          <div class="step"><div>\[= P(A=0\mid C=1)\,P(B=1\mid C=1)\,P(C=1)\]</div><span class="why">naive assumption</span></div>
+          <div class="step"><div>\[P(C=1) = \tfrac{8}{16} = \tfrac12\]</div><span class="why">8 records have \(C=1\)</span></div>
+          <div class="step"><div>\[P(A=0\mid C=1) = \tfrac78,\quad P(B=1\mid C=1) = \tfrac58\]</div><span class="why">among those 8: \(A=0\) in 3 + 4 = 7; \(B=1\) in 4 + 1 = 5</span></div>
+          <div class="step"><div>\[\tfrac78\cdot\tfrac58\cdot\tfrac12 = \tfrac{35}{128}\approx 0.2734\]</div><span class="why">≈ 0.27</span></div>
+        </div>
+        <p>Counting the rows directly would give \(4/16 = 0.25\); that is not the Naive Bayes estimate the question asks for.</p>
+        <p>Uses: <a class="xref" href="ch03.html#joint-rule">joint with Naive Bayes</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q06" data-title="α, β: joint, marginal, posterior">
+      <div class="meta"><span class="t">Work</span><span>Total probability · Bayes</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/01%20-%20Naive%20Bayes%20I%20and%20Practice.pdf#page=45">Prob. · Naive Bayes I p.45</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/02%20-%20Probability%20Theory%20-%20Notes%20updated.pdf#page=10">Summary · Prob. Theory p.10</a></div>
+      <p>Training set with one discrete input \(X\) and a two-valued class \(Y\): \((X, Y) = (0,A), (2,A), (3,B), (4,B), (5,B), (6,B), (7,B)\). Let \(\alpha = P(X=2\mid Y=A)\) and \(\beta = P(X=2\mid Y=B)\) be the class-conditional probabilities of the value \(X = 2\). In terms of \(\alpha\) and \(\beta\), find (1) \(P(X=2, Y=A)\), (2) \(P(X=2, Y=B)\), (3) \(P(X=2)\), (4) \(P(Y=A\mid X=2)\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\tfrac{2\alpha}{7}\), \(\tfrac{5\beta}{7}\), \(\tfrac{2\alpha+5\beta}{7}\), \(\tfrac{2\alpha}{2\alpha+5\beta}\)</p>
+        <div class="work">
+          <div class="step"><div>\[P(Y=A) = \tfrac27,\quad P(Y=B) = \tfrac57\]</div><span class="why">2 A rows, 5 B rows</span></div>
+          <div class="step"><div>\[P(X=2,Y=A) = P(Y=A)\,P(X=2\mid Y=A)\]\[= \tfrac{2}{7}\alpha\]\[P(X=2,Y=B) = \tfrac57\beta\]</div><span class="why">prior × likelihood</span></div>
+          <div class="step"><div>\[P(X=2) = \tfrac{2\alpha}{7} + \tfrac{5\beta}{7} = \tfrac{2\alpha + 5\beta}{7}\]</div><span class="why">\(Y\) is A or B: add the joints</span></div>
+          <div class="step"><div>\[P(Y=A\mid X=2) = \frac{2\alpha/7}{(2\alpha+5\beta)/7} = \frac{2\alpha}{2\alpha+5\beta}\]</div><span class="why">joint ÷ evidence (needs \(2\alpha + 5\beta > 0\))</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch03.html#total-prob">joint, marginal, posterior</a>, <a class="xref" href="ch03.html#bayes">Bayes' theorem</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q07" data-title="Three classes, three binary attributes: parameters">
+      <div class="meta"><span class="t">MCQ</span><span>Parameter count</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/01%20-%20Naive%20Bayes%20I%20and%20Practice.pdf#page=35">Prob. · Naive Bayes I p.35</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/02%20-%20Probability%20Theory%20-%20Notes%20updated.pdf#page=8">Summary · Prob. Theory p.8</a></div>
+      <p>A three-class problem has class label \(y\in\{0,1,2\}\), and each training example has 3 binary attributes \(X_1, X_2, X_3\in\{0,1\}\). How many parameters do you need to estimate from the data to classify an example with the Naive Bayes classifier?</p>
+      <ol class="opts"><li>25</li><li>21</li><li>11</li><li>13</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (C) 11</p>
+        <div class="work">
+          <div class="step"><div>\[P(y)\,P(X_1\mid y)\,P(X_2\mid y)\,P(X_3\mid y)\quad\text{for } y = 0, 1, 2\]</div><span class="why">what must be known before a test point arrives</span></div>
+          <div class="step"><div>\[(dv+1)C = (3\cdot2+1)\cdot 3 = 21\]</div><span class="why">every stored probability: option (B), the trap</span></div>
+          <div class="step"><div>\[P(X_1=0\mid y)+P(X_1=1\mid y) = 1\]\[P(y=0)+P(y=1)+P(y=2) = 1\]</div><span class="why">"need to estimate" = free count; constrained values are not estimated</span></div>
+          <div class="step"><div>\[3\cdot 3\cdot(2-1) + (3-1) = 9 + 2 = 11\]</div><span class="why">3 features × 3 classes × 1, plus 2 for the prior</span></div>
+        </div>
+        <p>(A) ✗ no counting gives 25. (B) ✗ total stored, ignores the sum-to-1 constraints. (C) ✓. (D) ✗ overcount.</p>
+        <p>Uses: <a class="xref" href="ch03.html#param-free">free count</a>, <a class="xref" href="ch03.html#param-total">total count</a>, <a class="xref" href="ch03.html#param-convention">wording</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q08" data-title="3 Boolean inputs, Boolean output: parameters">
+      <div class="meta"><span class="t">NAT</span><span>Parameter count</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/01%20-%20Naive%20Bayes%20I%20and%20Practice.pdf#page=39">Prob. · Naive Bayes I p.39</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Bias%E2%80%93Variance%2C%20Regularization%20%26%20Naive%20Bayes%20anno.pdf#page=153">Combat · Bias-Var &amp; NB p.153</a></div>
+      <p>How many parameters must be estimated to train a Naive Bayes classifier with 3 Boolean input variables \(X_1, X_2, X_3\) and one Boolean output \(Y\)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 7</p>
+        <div class="work">
+          <div class="step"><div>\[P(X_1\mid Y)\,P(X_2\mid Y)\,P(X_3\mid Y)\,P(Y)\]</div><span class="why">for \(Y = \text{True}\) and for \(Y = \text{False}\)</span></div>
+          <div class="step"><div>\[1 + 1 + 1 \text{ per class}\]</div><span class="why">if \(P(X_1=\text{T}\mid Y) = 0.4\), then \(P(X_1=\text{F}\mid Y) = 0.6\) automatically</span></div>
+          <div class="step"><div>\[3 + 3 + 1 = 7\]</div><span class="why">two classes, plus one prior (\(P(Y=\text{T}) + P(Y=\text{F}) = 1\))</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch03.html#ex-params">worked examples</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q09" data-title="Same classifier, no naive assumption: parameters">
+      <div class="meta"><span class="t">NAT</span><span>Parameter count</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/01%20-%20Naive%20Bayes%20I%20and%20Practice.pdf#page=40">Prob. · Naive Bayes I p.40</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Bias%E2%80%93Variance%2C%20Regularization%20%26%20Naive%20Bayes%20anno.pdf#page=154">Combat · Bias-Var &amp; NB p.154</a></div>
+      <p>For a classifier with 3 Boolean inputs \(X_1, X_2, X_3\) and a Boolean output \(Y\), how many parameters do you need to estimate from the data if you do <strong>not</strong> make the Naive Bayes conditional independence assumption, and instead estimate the class prior and the full class-conditional table \(P(X_1, X_2, X_3\mid Y)\)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 15</p>
+        <div class="work">
+          <div class="step"><div>\[P(Y\mid X_1,X_2,X_3)\propto P(X_1,X_2,X_3\mid Y)\,P(Y)\]</div><span class="why">the joint likelihood can no longer be expanded</span></div>
+          <div class="step"><div>\[2\times2\times2 = 8 \text{ combinations} \Rightarrow 8 - 1 = 7 \text{ per class}\]</div><span class="why">the 8 probabilities given \(Y\) sum to 1, so the last one is automatic</span></div>
+          <div class="step"><div>\[7 + 7 + 1 = 15\]</div><span class="why">two classes, plus one prior</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch03.html#ex-no-naive">without the naive assumption</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q10" data-title="K binary attributes, two classes">
+      <div class="meta"><span class="t">MCQ</span><span>GATE DA 2024</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/01%20-%20Naive%20Bayes%20I%20and%20Practice.pdf#page=41">Prob. · Naive Bayes I p.41</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Bias%E2%80%93Variance%2C%20Regularization%20%26%20Naive%20Bayes%20anno.pdf#page=155">Combat · Bias-Var &amp; NB p.155</a></div>
+      <p>Given a dataset with \(K\) binary-valued attributes (where \(K > 2\)) for a two-class classification task, the number of parameters to be estimated for learning a naive Bayes classifier is:</p>
+      <ol class="opts"><li>\(2^K + 1\)</li><li>\(2K + 1\)</li><li>\(2^{K+1} + 1\)</li><li>\(K^2 + 1\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (B) \(2K + 1\)</p>
+        <div class="work">
+          <div class="step"><div>\[P(x_1\mid y)\cdots P(x_K\mid y)\,P(y)\quad\text{for } y = c_1, c_2\]</div><span class="why">naive factorisation</span></div>
+          <div class="step"><div>\[K \text{ per class} \Rightarrow 2K\]</div><span class="why">one free probability per binary attribute per class; two classes</span></div>
+          <div class="step"><div>\[2K + 1\]</div><span class="why">plus one free prior</span></div>
+        </div>
+        <p>(A), (C) ✗ exponential in \(K\): the naive assumption keeps the count linear in \(K\). (B) ✓. (D) ✗ quadratic: no pairs of attributes are ever modelled, and \(K^2 \ne 2K\) for \(K > 2\).</p>
+        <p>Uses: <a class="xref" href="ch03.html#ex-gate-2k">worked example</a>, <a class="xref" href="ch03.html#param-free">free count</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q11" data-title="Poisson Naive Bayes: students or instructors">
+      <div class="meta"><span class="t">Work</span><span>Poisson features</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/02%20-%20Naive%20Bayes%20III.pdf#page=25">Prob. · Naive Bayes III p.25</a><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/02%20-%20Naive%20Bayes%20III.pdf#page=30">Prob. · Naive Bayes III p.30</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Bias%E2%80%93Variance%2C%20Regularization%20%26%20Naive%20Bayes%20anno.pdf#page=157">Combat · Bias-Var &amp; NB p.157</a></div>
+      <p>Posts are written by students (A) or instructors (B). Features: \(X_1\) = number of words, \(X_2\) = number of mathematical symbols. Given the class, each feature is Poisson with a class-specific mean: \(P(X_i = x\mid Y=A) = \dfrac{e^{-\lambda_{Ai}}\lambda_{Ai}^x}{x!}\), \(P(X_i = x\mid Y=B) = \dfrac{e^{-\lambda_{Bi}}\lambda_{Bi}^x}{x!}\), with each \(\lambda\) estimated as the mean of that feature within the class. Training data \((X_1, X_2, Y)\): \((0,3,A), (4,8,A), (2,4,A), (6,2,B), (3,5,B), (2,1,B), (5,4,B)\). What does the Naive Bayes classifier predict for \(X_1 = 2, X_2 = 3\)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(Y = B\) (scores \(17.86\,e^{-7}\) for A, \(20.57\,e^{-7}\) for B)</p>
+        <div class="work">
+          <div class="step"><div>\[P(Y=A) = \tfrac37,\quad P(Y=B) = \tfrac47\]</div><span class="why">3 A rows and 4 B rows out of 7</span></div>
+          <div class="step"><div>\[\lambda_{A1} = \tfrac{0+4+2}{3} = 2,\quad \lambda_{A2} = \tfrac{3+8+4}{3} = 5\]\[\lambda_{B1} = \tfrac{6+3+2+5}{4} = 4,\quad \lambda_{B2} = \tfrac{2+5+1+4}{4} = 3\]</div><span class="why">each mean uses only that class's rows</span></div>
+          <div class="step"><div>\[A: \tfrac{e^{-2}2^2}{2!}\cdot\tfrac{e^{-5}5^3}{3!}\cdot\tfrac37 = \tfrac{125}{7}e^{-7}\approx 17.86\,e^{-7}\]</div><span class="why">prior × two Poisson factors</span></div>
+          <div class="step"><div>\[B: \tfrac{e^{-4}4^2}{2!}\cdot\tfrac{e^{-3}3^3}{3!}\cdot\tfrac47 = \tfrac{144}{7}e^{-7}\approx 20.57\,e^{-7}\]</div><span class="why">B is larger</span></div>
+        </div>
+        <p>The prior decides it: without it, the likelihoods give A \(\approx 41.67\,e^{-7}\) &gt; B \(= 36\,e^{-7}\), and taking the priors as \(1/2\) each would wrongly give A.</p>
+        <p>Uses: <a class="xref" href="ch03.html#ex-poisson-nb">Poisson Naive Bayes</a>, <a class="xref" href="ch03.html#poisson-prior-trap">prior trap</a>, <a class="xref" href="ch03.html#poisson-mle">λ̂ = mean</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q12" data-title="Overcast day: zero count and Laplace smoothing">
+      <div class="meta"><span class="t">Work</span><span>Laplace smoothing</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/02%20-%20Naive%20Bayes%20III.pdf#page=33">Prob. · Naive Bayes III p.33</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/02%20-%20Probability%20Theory%20-%20Notes%20updated.pdf#page=13">Summary · Prob. Theory p.13</a></div>
+      <p>With the PlayTennis data of <a href="#ch03-q01">Q1</a> (9 Yes, 5 No; Outlook has 3 categories, Temperature 3, Humidity 2, Wind 2), classify Outlook = Overcast, Temperature = Cool, Humidity = High, Wind = Strong. First without smoothing, then with Laplace smoothing, \(\alpha = 1\). Does the answer change?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: Play = Yes; without smoothing No's score is exactly 0, with smoothing Yes still wins</p>
+        <div class="work">
+          <div class="step"><div>\[\text{Yes}: \tfrac49\cdot\tfrac39\cdot\tfrac39\cdot\tfrac39\cdot\tfrac{9}{14} = \tfrac{2}{189}\approx 0.01058\]</div><span class="why">Overcast occurs 4 times in 9 Yes days</span></div>
+          <div class="step"><div>\[\text{No}: \tfrac05\cdot\tfrac15\cdot\tfrac45\cdot\tfrac35\cdot\tfrac{5}{14} = 0\]</div><span class="why">Overcast never occurs on a No day: one zero kills the product</span></div>
+          <div class="step"><div>\[P(\text{Overcast}\mid\text{No}) = \frac{0+\alpha}{5+3\alpha} = \frac18\]\[P(\text{Sunny}\mid\text{No}) = \tfrac48,\quad P(\text{Rain}\mid\text{No}) = \tfrac38\]</div><span class="why">smooth the whole Outlook distribution, so it still sums to 1; smoothing only the zero entry would give \(\tfrac35 + \tfrac18 + \tfrac25 = \tfrac98\)</span></div>
+          <div class="step"><div>\[\text{all smoothed, Yes} = \tfrac{5}{12}\cdot\tfrac{4}{12}\cdot\tfrac{4}{11}\cdot\tfrac{4}{11}\cdot\tfrac{9}{14} = \tfrac{10}{847}\approx 0.0118\]\[\text{No} = \tfrac18\cdot\tfrac28\cdot\tfrac57\cdot\tfrac47\cdot\tfrac{5}{14} = \tfrac{25}{5488}\approx 0.0046\]</div><span class="why">\((\text{count}+1)/(\text{class count} + \#\text{categories})\) for every conditional factor; the priors \(\tfrac{9}{14}, \tfrac{5}{14}\) are not smoothed</span></div>
+        </div>
+        <p><strong>Yes</strong> wins. Smoothing does not flip this answer, but it stops a single unseen value from forcing a class's score to 0.</p>
+        <p>Uses: <a class="xref" href="ch03.html#laplace-rule">Laplace smoothing</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q13" data-title="Three exam versions, Gaussian scores: parameters in the model">
+      <div class="meta"><span class="t">MCQ</span><span>Parameter count · Gaussian</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/02%20-%20Naive%20Bayes%20III.pdf#page=47">Prob. · Naive Bayes III p.47</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Bias%E2%80%93Variance%2C%20Regularization%20%26%20Naive%20Bayes%20anno.pdf#page=160">Combat · Bias-Var &amp; NB p.160</a></div>
+      <p>An exam had 3 versions; which version a student got is modelled as a categorical random variable \(Y\), and the score given the version as \(X\mid Y=k\sim\mathcal N(\mu_k, \sigma_k^2)\). Data \(D = \{x^{(i)}, y^{(i)}\}_{i=1}^{N}\). How many parameters are in our model, counting every stored class prior (including the one that is fixed by the others)?</p>
+      <ol class="opts"><li>2</li><li>3</li><li>6</li><li>9</li><li>\(3N\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (D) 9</p>
+        <div class="work">
+          <div class="step"><div>\[P(Y=k\mid X)\propto f(X\mid Y=k)\,P(Y=k),\quad k = 1,2,3\]</div><span class="why">continuous \(X\): density in place of probability</span></div>
+          <div class="step"><div>\[(\mu_k, \sigma_k)\text{ for each } k: 3\times 2 = 6\]</div><span class="why">two parameters per Gaussian</span></div>
+          <div class="step"><div>\[P(Y=1), P(Y=2), P(Y=3): 3\]</div><span class="why">"in our model": count all of them (the free count would be 2)</span></div>
+          <div class="step"><div>\[6 + 3 = 9\]</div><span class="why">(the number that must be estimated would be 8)</span></div>
+        </div>
+        <p>(A) ✗ one Gaussian. (B) ✗ only the versions. (C) ✗ forgets the priors. (D) ✓. (E) ✗ the number of parameters does not grow with the data size \(N\).</p>
+        <p>Uses: <a class="xref" href="ch03.html#ex-exam-versions">worked example</a>, <a class="xref" href="ch03.html#param-convention">wording</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q14" data-title="Gaussian NB boundary: N(0,1) vs N(2,1)">
+      <div class="meta"><span class="t">MCQ</span><span>Decision boundary</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/02%20-%20Naive%20Bayes%20III.pdf#page=56">Prob. · Naive Bayes III p.56</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/02%20-%20Probability%20Theory%20-%20Notes%20updated.pdf#page=16">Summary · Prob. Theory p.16</a></div>
+      <p>A dataset has a single attribute \(x\) and two classes 0 and 1. A Gaussian Naive Bayes classifier models \(x\mid y=0\sim\mathcal N(0,1)\) and \(x\mid y=1\sim\mathcal N(2,1)\), with equal priors \(P(y=1) = P(y=0) = 0.5\). It assigns \(x\) to class 1 if \(P(y=1\mid x)\ge P(y=0\mid x)\). Where is the decision boundary?</p>
+      <ol class="opts"><li>\(x = 1\)</li><li>\(x = 0\)</li><li>\(x = 2\)</li><li>\(x = 1.5\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (A) \(x = 1\)</p>
+        <div class="work">
+          <div class="step"><div>\[\tfrac{1}{\sqrt{2\pi}}e^{-(x-2)^2/2}\cdot 0.5 \ge \tfrac{1}{\sqrt{2\pi}}e^{-x^2/2}\cdot 0.5\]</div><span class="why">prior × density for each class; \(P(x)\) cancels</span></div>
+          <div class="step"><div>\[(x-2)^2 \le x^2 \Rightarrow -4x + 4 \le 0 \Rightarrow x \ge 1\]</div><span class="why">log both sides; multiplying by \(-2\) flips the sign</span></div>
+        </div>
+        <p>Class 1 for \(x\ge 1\), class 0 for \(x \lt 1\): the boundary is \(x = 1\), the midpoint of the means (equal variances, equal priors). (B) ✗ the class 0 mean. (C) ✗ the class 1 mean. (D) ✗ not equidistant from the means.</p>
+        <p>Uses: <a class="xref" href="ch03.html#ex-equal-var">equal variances</a>, <a class="xref" href="ch03.html#boundary-rule">boundary = equal posteriors</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q15" data-title="Gaussian NB boundary: N(0,¼) vs N(0,1)">
+      <div class="meta"><span class="t">MCQ</span><span>Decision boundary</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/02%20-%20Naive%20Bayes%20III.pdf#page=59">Prob. · Naive Bayes III p.59</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Bias%E2%80%93Variance%2C%20Regularization%20%26%20Naive%20Bayes%20anno.pdf#page=164">Combat · Bias-Var &amp; NB p.164</a></div>
+      <p>A Gaussian Naive Bayes classifier for one attribute \(x\) and classes 0, 1 classifies \(x\) as class 1 if \(P(y=1\mid x)\ge P(y=0\mid x)\). The parameters are \(x\mid y=0\sim\mathcal N(0, \tfrac14)\), \(x\mid y=1\sim\mathcal N(0,1)\), \(P(y=1) = 0.5\), where \(\mathcal N(\mu,\sigma^2)\) has mean \(\mu\) and variance \(\sigma^2\). Which region is classified as class 1?</p>
+      <ol class="opts"><li>\(x^2\le\frac{2\ln2}{3}\)</li><li>\(x\le\sqrt{\frac{2\ln2}{3}}\)</li><li>\(x^2\ge\frac{2\ln2}{3}\)</li><li>\(x\ge\sqrt{\frac{2\ln2}{3}}\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (C)</p>
+        <div class="work">
+          <div class="step"><div>\[\frac{1}{1\cdot\sqrt{2\pi}}e^{-x^2/2}\ge\frac{1}{\frac12\sqrt{2\pi}}e^{-\frac{x^2}{2\cdot\frac14}}\]</div><span class="why">priors are both 0.5 and cancel; \(\sigma_0 = \tfrac12\)</span></div>
+          <div class="step"><div>\[e^{-x^2/2}\ge 2e^{-2x^2}\]</div><span class="why">cancel \(\sqrt{2\pi}\)</span></div>
+          <div class="step"><div>\[-\tfrac{x^2}{2}\ge\ln 2 - 2x^2 \Rightarrow \tfrac{3x^2}{2}\ge\ln2 \Rightarrow x^2\ge\tfrac{2\ln 2}{3}\]</div><span class="why">take the log</span></div>
+        </div>
+        <p>Class 1 is both tails, \(|x|\ge\sqrt{2\ln2/3}\approx 0.68\); the boundary is the two points \(\pm 0.68\). (A) ✗ that is the class 0 region. (B) ✗ includes the centre (class 0) and misses the positive tail. (C) ✓. (D) ✗ keeps only the positive tail.</p>
+        <p>Uses: <a class="xref" href="ch03.html#ex-unequal-var">unequal variances</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q16" data-title="Bayes error with one binary feature">
+      <div class="meta"><span class="t">NAT</span><span>Misclassification</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Bias%E2%80%93Variance%2C%20Regularization%20%26%20Naive%20Bayes%20anno.pdf#page=142">Combat · Bias-Var &amp; NB p.142</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Bias%E2%80%93Variance%2C%20Regularization%20%26%20Naive%20Bayes%20anno.pdf#page=145">Combat · Bias-Var &amp; NB p.145</a></div>
+      <p>A binary label \(Y\in\{0,1\}\) has \(P(Y=1) = 0.30\), \(P(Y=0) = 0.70\). A single binary feature \(X\in\{0,1\}\) has \(P(X=1\mid Y=1) = 0.40\) and \(P(X=1\mid Y=0) = 0.80\). Assume the Bayes optimal classifier (it chooses the class with the larger posterior, which minimises the expected 0–1 loss). What is the probability of misclassification (the Bayes error rate)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 0.26</p>
+        <div class="work">
+          <div class="step"><div>\[X=0:\ P(X=0, Y=0) = 0.2\times0.7 = 0.14\]\[P(X=0, Y=1) = 0.6\times0.3 = 0.18\]</div><span class="why">\(P(X=0\mid Y) = 1 - P(X=1\mid Y)\); 0.18 larger → predict 1</span></div>
+          <div class="step"><div>\[X=1:\ P(X=1, Y=0) = 0.8\times0.7 = 0.56\]\[P(X=1, Y=1) = 0.4\times0.3 = 0.12\]</div><span class="why">0.56 larger → predict 0</span></div>
+          <div class="step"><div>\[P(\text{error}) = P(X=0,Y=0) + P(X=1,Y=1)\]\[= 0.14 + 0.12 = 0.26\]</div><span class="why">\(x\) is not given: add the joint of the class not chosen, for every \(x\)</span></div>
+        </div>
+        <p>One feature only, so no naive assumption is needed: just Bayes' rule.</p>
+        <p>Uses: <a class="xref" href="ch03.html#bayes-error">misclassification</a>, <a class="xref" href="ch03.html#error-rules">two cases</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q17" data-title="Misclassifying a specific x">
+      <div class="meta"><span class="t">NAT</span><span>GATE DA 2025</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Bias%E2%80%93Variance%2C%20Regularization%20%26%20Naive%20Bayes%20anno.pdf#page=146">Combat · Bias-Var &amp; NB p.146</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/02%20-%20Probability%20Theory%20-%20Notes%20updated.pdf#page=25">Summary · Prob. Theory p.25</a></div>
+      <p>The naive Bayes classifier is used to solve a two-class classification problem with class labels \(y_1, y_2\). The prior probabilities are \(P(y_1) = \tfrac13\) and \(P(y_2) = \tfrac23\). Assuming a discrete feature space with \(P(x\mid y_1) = \tfrac34\) and \(P(x\mid y_2) = \tfrac14\) for a specific feature vector \(x\), the probability of misclassifying \(x\) is ______ (round off to two decimal places).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 0.40</p>
+        <div class="work">
+          <div class="step"><div>\[P(x\mid y_1)P(y_1) = \tfrac34\cdot\tfrac13 = \tfrac14\]\[P(x\mid y_2)P(y_2) = \tfrac14\cdot\tfrac23 = \tfrac16\]</div><span class="why">numerators</span></div>
+          <div class="step"><div>\[P(y_1\mid x) = \frac{1/4}{1/4 + 1/6} = \frac{1/4}{5/12} = 0.6\]</div><span class="why">here we need the actual posterior: divide by the evidence</span></div>
+          <div class="step"><div>\[P(\text{misclassification}\mid x) = 1 - \max_i P(y_i\mid x)\]\[= 1 - 0.6 = 0.40\]</div><span class="why">the classifier says \(y_1\); it is wrong when the point is really \(y_2\)</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch03.html#error-rules">specific x</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q18" data-title="Scores 75, 80, 90: which normal fits better?">
+      <div class="meta"><span class="t">MCQ</span><span>Likelihood</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/03%20-%20Parameter%20Estimation.pdf#page=23">Prob. · Param. Est. p.23</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/02%20-%20Probability%20Theory%20-%20Notes%20updated.pdf#page=20">Summary · Prob. Theory p.20</a></div>
+      <p>Exam scores are drawn independently from the same normal distribution. Given the three scores 75, 80, 90, which pair of parameters is a better fit (has the higher likelihood)?</p>
+      <ol class="opts"><li>mean 80, standard deviation 3</li><li>mean 85, standard deviation 7</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (B)</p>
+        <div class="work">
+          <div class="step"><div>\[L(\mu,\sigma) = f(75)\,f(80)\,f(90),\quad f(x) = \tfrac{1}{\sigma\sqrt{2\pi}}e^{-\frac{(x-\mu)^2}{2\sigma^2}}\]</div><span class="why">independent scores: product of densities</span></div>
+          <div class="step"><div>\[(80, 3):\ \Big(\tfrac{1}{3\sqrt{2\pi}}\Big)^3 e^{-25/18}\,e^{0}\,e^{-100/18}\approx 2.27\times10^{-6}\]</div><span class="why">90 is \(10/3 > 3\) standard deviations away: heavy penalty</span></div>
+          <div class="step"><div>\[(85, 7):\ \Big(\tfrac{1}{7\sqrt{2\pi}}\Big)^3 e^{-100/98}\,e^{-25/98}\,e^{-25/98}\approx 4.01\times10^{-5}\]</div><span class="why">smaller leading constant, but no point is far out</span></div>
+        </div>
+        <p>(A) ✗ lower likelihood despite the larger \(1/\sigma\) factor. (B) ✓ \(4.01\times10^{-5} > 2.27\times10^{-6}\).</p>
+        <p>Uses: <a class="xref" href="ch03.html#likelihood-def">likelihood</a>, <a class="xref" href="ch03.html#ex-likelihood">worked example</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q19" data-title="Bernoulli MLE from [1,0,1,1]">
+      <div class="meta"><span class="t">NAT</span><span>MLE</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/03%20-%20Parameter%20Estimation.pdf#page=28">Prob. · Param. Est. p.28</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/02%20-%20Probability%20Theory%20-%20Notes%20updated.pdf#page=21">Summary · Prob. Theory p.21</a></div>
+      <p>A weighted coin flip is modelled as \(Y\sim\operatorname{Bern}(\phi)\): \(P(Y=1) = \phi\) (heads), \(P(Y=0) = 1-\phi\) (tails). The independent flips are \([1, 0, 1, 1]\). What is the maximum likelihood estimate \(\hat\phi\)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 0.75</p>
+        <div class="work">
+          <div class="step"><div>\[L(\phi) = \phi(1-\phi)\phi\phi = \phi^3(1-\phi)\]</div><span class="why">independent flips</span></div>
+          <div class="step"><div>\[\frac{d}{d\phi}\big(3\log\phi + \log(1-\phi)\big) = \frac3\phi - \frac{1}{1-\phi} = 0\]</div><span class="why">log-likelihood derivative set to zero</span></div>
+          <div class="step"><div>\[3 - 3\phi = \phi\Rightarrow\hat\phi = \tfrac34\]</div><span class="why">= successes / trials; \(L(0) = L(1) = 0\), so it is the maximum</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch03.html#bernoulli-mle">MLE of a coin</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q20" data-title="Derive the MLE of a Poisson λ">
+      <div class="meta"><span class="t">Work</span><span>MLE</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/03%20-%20Parameter%20Estimation.pdf#page=31">Prob. · Param. Est. p.31</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/02%20-%20Probability%20Theory%20-%20Notes%20updated.pdf#page=21">Summary · Prob. Theory p.21</a></div>
+      <p>\(\mathcal D = X_1, X_2, \dots, X_N\) are i.i.d. Poisson: \(p(X = x\mid\lambda) = \dfrac{\lambda^x e^{-\lambda}}{x!}\), with observed values \(x_1, \dots, x_N\). Derive the maximum likelihood estimate of \(\lambda\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\hat\lambda = \frac{1}{N}\sum_{i=1}^{N}x_i\), the sample mean</p>
+        <div class="work">
+          <div class="step"><div>\[L(\lambda) = \prod_{i=1}^{N}\frac{\lambda^{x_i}e^{-\lambda}}{x_i!}\]</div><span class="why">i.i.d.</span></div>
+          <div class="step"><div>\[\log L = \sum_{i=1}^{N}\big(x_i\log\lambda - \lambda - \log(x_i!)\big)\]</div><span class="why">log of product = sum of logs</span></div>
+          <div class="step"><div>\[\frac{d\log L}{d\lambda} = \sum_{i=1}^{N}\Big(\frac{x_i}{\lambda} - 1\Big) = 0\Rightarrow\hat\lambda = \frac{\sum_i x_i}{N}\]</div><span class="why">(if every \(x_i = 0\), the maximum is at \(\lambda = 0\))</span></div>
+        </div>
+        <p>Don't write the product as \(\lambda^{1+2+\dots+N}\): that assumes the data are \(1, 2, \dots, N\).</p>
+        <p>Uses: <a class="xref" href="ch03.html#poisson-mle">MLE of λ</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q21" data-title="Two coins θ and 2θ: log-likelihood and MLE">
+      <div class="meta"><span class="t">Work</span><span>MLE</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/03%20-%20Parameter%20Estimation.pdf#page=47">Prob. · Param. Est. p.47</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/02%20-%20Probability%20Theory%20-%20Notes%20updated.pdf#page=24">Summary · Prob. Theory p.24</a></div>
+      <p>Coin 1 has probability \(\theta\) of heads; coin 2 has probability \(2\theta\). Independent flips: (coin 1, Head), (coin 2, Tail), (coin 2, Tail), (coin 2, Tail), (coin 2, Head). (a) What is the log-likelihood of the data given \(\theta\)? (b) What is the maximum likelihood estimate of \(\theta\)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) \(\log 2 + 2\log\theta + 3\log(1-2\theta)\); (b) \(\hat\theta = 1/5\)</p>
+        <div class="work">
+          <div class="step"><div>\[L(\theta) = \theta\,(1-2\theta)^3\,(2\theta) = 2\theta^2(1-2\theta)^3,\quad 0\lt\theta\lt\tfrac12\]</div><span class="why">\(2\theta\) must be a probability</span></div>
+          <div class="step"><div>\[\log L = \log 2 + 2\log\theta + 3\log(1-2\theta)\]</div><span class="why">(a)</span></div>
+          <div class="step"><div>\[\frac{2}{\theta} - \frac{6}{1-2\theta} = 0\Rightarrow 2 - 4\theta = 6\theta\Rightarrow\theta = \tfrac15\]</div><span class="why">(b); \(\log 2\) is constant</span></div>
+          <div class="step"><div>\[\frac{d^2\log L}{d\theta^2} = -\frac{2}{\theta^2} - \frac{12}{(1-2\theta)^2}\lt 0\]</div><span class="why">a maximum</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch03.html#ex-two-coins">two coins</a>, <a class="xref" href="ch03.html#log-rule">log-likelihood</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q22" data-title="Which expression equals p(A | B, C, D)?">
+      <div class="meta"><span class="t">MCQ</span><span>Chain rule</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/03%20-%20Parameter%20Estimation.pdf#page=48">Prob. · Param. Est. p.48</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/02%20-%20Probability%20Theory%20-%20Notes%20updated.pdf#page=24">Summary · Prob. Theory p.24</a></div>
+      <p>Which of the following is equivalent to \(p(A\mid B,C,D)\) (assume \(p(B,C,D) > 0\))?</p>
+      <ol class="opts">
+        <li>\(\dfrac{p(A,B,C,D)}{p(C\mid B,D)\,p(B\mid D)\,p(D)}\)</li>
+        <li>\(\dfrac{p(A,B,C,D)}{p(B,C)\,p(D)}\)</li>
+        <li>\(\dfrac{p(A,B,C,D)}{p(B,C\mid D)\,p(B)\,p(C)}\)</li>
+      </ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (A)</p>
+        <div class="work">
+          <div class="step"><div>\[p(A\mid B,C,D) = \frac{p(A,B,C,D)}{p(B,C,D)}\]</div><span class="why">conditional probability</span></div>
+          <div class="step"><div>\[p(B,C,D) = p(C\mid B,D)\,p(B,D)\]\[= p(C\mid B,D)\,p(B\mid D)\,p(D)\]</div><span class="why">chain rule, twice</span></div>
+        </div>
+        <p>(A) ✓. (B) ✗ assumes \((B,C)\) independent of \(D\), which is not given. (C) ✗ the correct denominator would be \(p(B,C\mid D)\,p(D)\).</p>
+        <p>Uses: <a class="xref" href="ch03.html#chain-rule">chain rule</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch03-q23" data-title="Gaussian noise: max conditional likelihood = min SSE?">
+      <div class="meta"><span class="t">MCQ</span><span>Conditional likelihood</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/03%20-%20Parameter%20Estimation.pdf#page=49">Prob. · Param. Est. p.49</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/02%20-%20Probability%20Theory%20-%20Notes%20updated.pdf#page=24">Summary · Prob. Theory p.24</a></div>
+      <p>Consider the linear regression model \(y = \mathbf w^T\mathbf x + \epsilon\) with independent, identically distributed errors \(\epsilon\sim\mathcal N(0, \sigma^2)\), independent of \(\mathbf x\) (the same \(\sigma^2\) for every data point). True or false: maximising the conditional log-likelihood is equivalent to minimising the sum of squared errors \(\|y - \mathbf w^T\mathbf x\|_2^2\).</p>
+      <ol class="opts"><li>True</li><li>False</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (A) True</p>
+        <div class="work">
+          <div class="step"><div>\[\log\prod_i f(y_i\mid\mathbf x_i)\]\[= n\log\tfrac{1}{\sigma\sqrt{2\pi}} - \tfrac{1}{2\sigma^2}\sum_i (y_i - \mathbf w^T\mathbf x_i)^2\]</div><span class="why">independent normal errors with one common variance</span></div>
+          <div class="step"><div>\[\arg\max_{\mathbf w}\log L = \arg\min_{\mathbf w}\sum_i (y_i - \mathbf w^T\mathbf x_i)^2\]</div><span class="why">the first term and \(\frac{1}{2\sigma^2}\) do not depend on \(\mathbf w\)</span></div>
+        </div>
+        <p>The independence and the equal variance matter: with correlated or unequal-variance errors the likelihood weights the squared errors differently and the two problems stop matching.</p>
+        <p>Uses: <a class="xref" href="ch03.html#mle-sse">least squares as MLE</a>, <a class="xref" href="ch03.html#line">LINE</a></p>
+      </details>
+    </div>
+
+    <!-- ======================= EXTRA ======================= -->
+    <h2 id="extra">Extra practice</h2>
+
+    <div class="q extra" id="ch03-q24" data-title="Sunny day, one feature">
+      <div class="meta"><span class="t">Work</span><span>Bayes' rule</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/01%20-%20Naive%20Bayes%20I%20and%20Practice.pdf#page=5">Prob. · Naive Bayes I p.5</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/02%20-%20Probability%20Theory%20-%20Notes%20updated.pdf#page=2">Summary · Prob. Theory p.2</a></div>
+      <p>Thirteen days (Weather, Play): (Sunny, No), (Overcast, Yes), (Rainy, Yes), (Sunny, Yes), (Sunny, Yes), (Overcast, Yes), (Rainy, No), (Rainy, No), (Sunny, Yes), (Sunny, No), (Overcast, Yes), (Overcast, Yes), (Rainy, No). Will the players play if the weather is sunny? Answer both by direct counting and by Bayes' theorem.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: Yes (\(P(\text{Yes}\mid\text{Sunny}) = 3/5\), \(P(\text{No}\mid\text{Sunny}) = 2/5\))</p>
+        <div class="work">
+          <div class="step"><div>\[5 \text{ sunny days, 3 Yes}: \tfrac35 = 60\%,\ \tfrac25 = 40\%\]</div><span class="why">direct counting</span></div>
+          <div class="step"><div>\[\frac{P(\text{Yes})P(\text{Sunny}\mid\text{Yes})}{P(\text{Sunny})} = \frac{\frac{8}{13}\cdot\frac38}{\frac{5}{13}} = \frac35,\qquad \frac{\frac{5}{13}\cdot\frac25}{\frac{5}{13}} = \frac25\]</div><span class="why">Bayes: same answer</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch03.html#tennis-one">worked example</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q25" data-title="Joint from given probabilities">
+      <div class="meta"><span class="t">NAT</span><span>Joint with Naive Bayes</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/01%20-%20Naive%20Bayes%20I%20and%20Practice.pdf#page=42">Prob. · Naive Bayes I p.42</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/02%20-%20Probability%20Theory%20-%20Notes%20updated.pdf#page=9">Summary · Prob. Theory p.9</a></div>
+      <p>Estimate \(P(\mathbf X, Y)\) for \(\mathbf X = (2, S)\) and \(Y = 1\) using the prior and the conditional probabilities with the Naive Bayes assumption, given \(P(Y=1) = \tfrac{5}{10}\); \(P(X^{(1)}=1\mid Y=1) = \tfrac25\), \(P(X^{(1)}=2\mid Y=1) = \tfrac35\); \(P(X^{(2)}=S\mid Y=1) = \tfrac15\), \(P(X^{(2)}=M\mid Y=1) = \tfrac25\), \(P(X^{(2)}=L\mid Y=1) = \tfrac25\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(3/50 = 0.06\)</p>
+        <div class="work">
+          <div class="step"><div>\[P(Y=1)\,P(X^{(1)}=2\mid Y=1)\,P(X^{(2)}=S\mid Y=1)\]\[= \tfrac{5}{10}\cdot\tfrac35\cdot\tfrac15 = \tfrac{3}{50}\]</div><span class="why">joint = prior × product of conditionals; the other given values are not needed</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch03.html#joint-rule">joint with Naive Bayes</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q26" data-title="PlayTennis: Sunny, Hot, High, Strong">
+      <div class="meta"><span class="t">Work</span><span>Naive Bayes</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/02%20-%20Naive%20Bayes%20III.pdf#page=40">Prob. · Naive Bayes III p.40</a><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/02%20-%20Naive%20Bayes%20III.pdf#page=41">Prob. · Naive Bayes III p.41</a></div>
+      <p>With the PlayTennis data of <a href="#ch03-q01">Q1</a>, classify Outlook = Sunny, Temperature = Hot, Humidity = High, Wind = Strong.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: No (Yes ≈ 0.00353, No ≈ 0.0411)</p>
+        <div class="work">
+          <div class="step"><div>\[\text{Yes}: \tfrac29\cdot\tfrac29\cdot\tfrac39\cdot\tfrac39\cdot\tfrac{9}{14} = \tfrac{2}{567}\approx 0.00353\]</div><span class="why">Hot occurs 2 times among the 9 Yes days</span></div>
+          <div class="step"><div>\[\text{No}: \tfrac35\cdot\tfrac25\cdot\tfrac45\cdot\tfrac35\cdot\tfrac{5}{14} = \tfrac{36}{875}\approx 0.0411\]</div><span class="why">Hot occurs 2 times among the 5 No days</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch03.html#nb-recipe">Naive Bayes recipe</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q27" data-title="Continuous temperature: set up the scores">
+      <div class="meta"><span class="t">Work</span><span>Continuous feature</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/02%20-%20Naive%20Bayes%20III.pdf#page=43">Prob. · Naive Bayes III p.43</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/02%20-%20Probability%20Theory%20-%20Notes%20updated.pdf#page=14">Summary · Prob. Theory p.14</a></div>
+      <p>In the PlayTennis data of <a href="#ch03-q01">Q1</a>, Temperature is now recorded in °C and modelled, within each class, as normal. Outlook, Humidity and Wind stay categorical. Write the two Naive Bayes scores for \(x_1 = \text{Sunny},\ x_2 = 33.283\,{}^{\circ}\text{C},\ x_3 = \text{High},\ x_4 = \text{Strong}\), and say how the Gaussian parameters are obtained.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: Yes: \(\tfrac{1}{63}\,f(33.283\mid\text{Yes})\); No: \(\tfrac{18}{175}\,f(33.283\mid\text{No})\); predict the larger</p>
+        <div class="work">
+          <div class="step"><div>\[P(x_2 = 33.283\mid Y) = 0\]\[\text{use } f(x_2\mid Y) = \tfrac{1}{\sigma_Y\sqrt{2\pi}}e^{-\frac12\left(\frac{x_2-\mu_Y}{\sigma_Y}\right)^2}\]</div><span class="why">a single point of a continuous variable has probability 0</span></div>
+          <div class="step"><div>\[\text{Yes}: \tfrac29\cdot f(33.283\mid\text{Yes})\cdot\tfrac39\cdot\tfrac39\cdot\tfrac{9}{14} = \tfrac{1}{63}f(33.283\mid\text{Yes})\]</div><span class="why">Sunny, High, Strong given Yes, and the prior</span></div>
+          <div class="step"><div>\[\text{No}: \tfrac35\cdot f(33.283\mid\text{No})\cdot\tfrac45\cdot\tfrac35\cdot\tfrac{5}{14} = \tfrac{18}{175}f(33.283\mid\text{No})\]</div><span class="why">same for No</span></div>
+          <div class="step"><div>\[\mu_Y = \text{mean},\quad \sigma_Y^2 = \tfrac1n\textstyle\sum(x_i - \mu_Y)^2\]</div><span class="why">over the temperatures of class \(Y\) only. MLE; \(n-1\) would give the unbiased variance</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch03.html#cont-rule">continuous features</a>, <a class="xref" href="ch03.html#class-mu-sigma">fit per class</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q28" data-title="House price between $600K and $620K">
+      <div class="meta"><span class="t">NAT</span><span>Estimation</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/03%20-%20Parameter%20Estimation.pdf#page=5">Prob. · Param. Est. p.5</a><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/03%20-%20Parameter%20Estimation.pdf#page=6">Prob. · Param. Est. p.6</a></div>
+      <p>House prices (in $K): 375, 413, 429, 437, 488, 512, 544, 553, 626, 679. Assume they are independent draws from a normal distribution, estimate \(\mu\) and \(\sigma^2\) by maximum likelihood, and use the fitted normal to estimate the probability that a house is priced between $600K and $620K (3 decimal places).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: ≈ 0.046</p>
+        <div class="work">
+          <div class="step"><div>\[\hat\mu = \tfrac{5056}{10} = 505.6\]</div><span class="why">sample mean</span></div>
+          <div class="step"><div>\[\hat\sigma^2 = \tfrac{1}{10}\sum(y_i - 505.6)^2 = 8484.04,\quad\hat\sigma\approx 92.11\]</div><span class="why">MLE divides by \(n\)</span></div>
+          <div class="step"><div>\[P = \int_{600}^{620}\tfrac{1}{\hat\sigma\sqrt{2\pi}}e^{-\frac12\left(\frac{y-\hat\mu}{\hat\sigma}\right)^2}dy\]\[= \Phi(1.242) - \Phi(1.025)\approx 0.0456\]</div><span class="why">standardise: \((600 - 505.6)/92.11\approx 1.025\), \((620 - 505.6)/92.11\approx 1.242\)</span></div>
+        </div>
+        <p>Without the normal assumption and the fitted parameters, the question has no single answer: that was the point of Case II.</p>
+        <p>Uses: <a class="xref" href="ch03.html#estimation">the question</a>, <a class="xref" href="ch03.html#class-mu-sigma">μ̂, σ̂²</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q29" data-title="Three candidate normals for the house prices">
+      <div class="meta"><span class="t">Work</span><span>Likelihood</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/03%20-%20Parameter%20Estimation.pdf#page=13">Prob. · Param. Est. p.13</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=10">Combat · LogReg &amp; SVM p.10</a></div>
+      <p>For the ten house prices of <a href="#ch03-q28">Q28</a>, rank the candidate normal distributions \((\mu, \sigma) = (300, 50), (500, 100), (700, 150)\) by likelihood.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \((500, 100)\) &gt; \((700, 150)\) &gt; \((300, 50)\)</p>
+        <div class="work">
+          <div class="step"><div>\[L(\mu,\sigma) = \prod_{i=1}^{10} f(y_i;\mu,\sigma)\]</div><span class="why">independent prices</span></div>
+          <div class="step"><div>\[L(300,50)\approx 8.6\times10^{-66}\]\[L(500,100)\approx 1.4\times10^{-26}\]\[L(700,150)\approx 6.1\times10^{-31}\]</div><span class="why">(300, 50) sits away from almost all the data</span></div>
+        </div>
+        <p>Look at the exponents: these numbers are tiny, which is why we compare log-likelihoods in practice.</p>
+        <p>Uses: <a class="xref" href="ch03.html#likelihood">likelihood</a>, <a class="xref" href="ch03.html#log-likelihood">log-likelihood</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q30" data-title="{75, 95, 80}: (80, 5²) or (85, 10²)?">
+      <div class="meta"><span class="t">Work</span><span>Likelihood</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/03%20-%20Parameter%20Estimation.pdf#page=24">Prob. · Param. Est. p.24</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/02%20-%20Probability%20Theory%20-%20Notes%20updated.pdf#page=20">Summary · Prob. Theory p.20</a></div>
+      <p>The data \(\mathcal D = \{75, 95, 80\}\) are three independent draws from one normal distribution. Compute the normal likelihood for \((\mu, \sigma^2) = (80, 5^2)\) and for \((85, 10^2)\). Which fits better?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \((85, 10^2)\): \(2.06\times10^{-5}\) vs \(3.42\times10^{-6}\)</p>
+        <div class="work">
+          <div class="step"><div>\[(80, 25):\ 0.0484\times0.0798\times0.000886\approx 3.42\times10^{-6}\]</div><span class="why">densities at 75, 80, 95</span></div>
+          <div class="step"><div>\[(85, 100):\ 0.0242\times0.0352\times0.0242\approx 2.06\times10^{-5}\]</div><span class="why">larger</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch03.html#ex-likelihood">worked example</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q31" data-title="Likelihood vs probability">
+      <div class="meta"><span class="t">Work</span><span>Interview question</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/02%20-%20Probability%20Theory%20-%20Notes%20updated.pdf#page=18">Summary · Prob. Theory p.18</a><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/03%20-%20Parameter%20Estimation.pdf#page=20">Prob. · Param. Est. p.20</a></div>
+      <p>What is the difference between likelihood and probability? Why do we need likelihood?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: probability fixes the parameters and scores the data; likelihood fixes the data and scores the parameters</p>
+        <p>With the parameters fixed, probability (or density) tells how probable the observed data is. The likelihood \(L(\mu,\sigma)\propto P(\text{data}\mid\mu,\sigma)\) is the same expression read as a function of the parameters, with the data fixed: a score of how well each candidate distribution fits. If we already had the distribution with its optimal parameters, we would not need it; given only data, we find the best parameters by maximising it. (As a function of the parameters it need not sum or integrate to 1.)</p>
+        <p>Uses: <a class="xref" href="ch03.html#likelihood-vs-prob">interview question</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q32" data-title="Why square the errors? (derivation)">
+      <div class="meta"><span class="t">Work</span><span>Interview question</span><a class="src" href="../../TAAI%20Notes/02%20-%20Probability%20Theory%20for%20ML/03%20-%20Parameter%20Estimation.pdf#page=39">Prob. · Param. Est. p.39</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/02%20-%20Probability%20Theory%20-%20Notes%20updated.pdf#page=23">Summary · Prob. Theory p.23</a></div>
+      <p>Model house price as \(y_i = w_0 + w_1x_1^i + w_2x_2^i + \varepsilon_i\) (area, bedrooms), with \(\varepsilon_i\) independent \(\mathcal N(0,\sigma^2)\), independent of the inputs. Show that maximising the conditional likelihood gives the least-squares weights, and so explain why we minimise \(\sum\varepsilon_i^2\) and not another power.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: max conditional log-likelihood = min \(\sum_i\varepsilon_i^2\)</p>
+        <div class="work">
+          <div class="step"><div>\[y_i\mid x^i\sim\mathcal N(w_0 + w_1x_1^i + w_2x_2^i,\ \sigma^2)\]</div><span class="why">the line part is constant given \(x^i\)</span></div>
+          <div class="step"><div>\[\log\prod_i f(y_i\mid x^i)\]\[= n\log\tfrac{1}{\sigma\sqrt{2\pi}} - \tfrac{1}{2\sigma^2}\sum_i\big(y_i - (w_0 + w_1x_1^i + w_2x_2^i)\big)^2\]</div><span class="why">independent errors: product, then log</span></div>
+          <div class="step"><div>\[\arg\max_w(\cdot) = \arg\min_w\sum_i\big(y_i - (w_0 + w_1x_1^i + w_2x_2^i)\big)^2\]</div><span class="why">constants in \(w\) drop; max of a negative = min</span></div>
+        </div>
+        <p>The square comes from the exponent of the normal density: under iid Gaussian errors with equal variance, least squares is maximum likelihood.</p>
+        <p>Uses: <a class="xref" href="ch03.html#conditional-likelihood">conditional likelihood</a>, <a class="xref" href="ch03.html#line">LINE</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch03-q33" data-title="Price given area and bedrooms: what to maximise">
+      <div class="meta"><span class="t">Work</span><span>Conditional likelihood</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=13">Combat · LogReg &amp; SVM p.13</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=14">Combat · LogReg &amp; SVM p.14</a></div>
+      <p>A housing dataset has Area \(X_1\), Bedrooms \(X_2\) and Price \(Y\) (in $K) for 10 houses:</p>
+      <table class="rel"><tr><th>Area \(X_1\)</th><td>1200</td><td>1400</td><td>1600</td><td>1800</td><td>2000</td><td>2200</td><td>2400</td><td>2600</td><td>2800</td><td>3000</td></tr><tr><th>Bedrooms \(X_2\)</th><td>2</td><td>2</td><td>3</td><td>3</td><td>3</td><td>4</td><td>4</td><td>4</td><td>5</td><td>5</td></tr><tr><th>Price \(Y\)</th><td>260</td><td>330</td><td>390</td><td>460</td><td>520</td><td>590</td><td>650</td><td>720</td><td>780</td><td>850</td></tr></table>
+      <p>To find the best distribution of \(Y\) given \(X_1, X_2\) with a linear model \(Y_i = \mathbf w^T X^i + \varepsilon_i\), which quantity do we maximise, and under what assumption may we multiply the individual terms?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\arg\max_{\theta_0,\theta_1,\theta_2}\prod_{i=1}^{n}f(y_i\mid x_i;\ \theta_0,\theta_1,\theta_2)\), when the \(y_i\) are independent given the \(x_i\)</p>
+        <p>The price depends on the inputs, so we maximise the <strong>conditional</strong> likelihood (the density of the observed \(y\)'s given the \(x\)'s; prices are continuous, so \(f\) rather than \(P\)), not the plain likelihood of \(Y\) alone. We may multiply only if the \(y_i\) are independent given the \(x_i\). That is the regression assumption: the errors \(\varepsilon_i\) are iid \(\mathcal N(0,\sigma^2)\), independent of each other and of the inputs. With dependent errors the conditional likelihood is one joint density and does not split into a product.</p>
+        <p>Uses: <a class="xref" href="ch03.html#conditional-likelihood">conditional likelihood</a></p>
+      </details>
+    </div>
+
+    <div class="pager">
+      <a href="ch03.html"><small>← Chapter</small>Probability for ML: Naive Bayes &amp; estimation</a>
+      <a href="ch04.html"><small>Next chapter →</small>Logistic regression</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script defer src="../assets/site.js?v=1"></script>
+</body>
+</html>

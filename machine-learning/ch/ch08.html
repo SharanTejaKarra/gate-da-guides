@@ -1,0 +1,1638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>k-nearest neighbours · Machine Learning</title>
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/style.css?v=1">
+<script src="../assets/chapters.js?v=1"></script>
+<script defer src="../assets/katex/katex.min.js"></script>
+<script defer src="../assets/katex/contrib/auto-render.min.js"></script>
+</head>
+<body data-ch="ch08" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>Machine Learning</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <span>08 · k-nearest neighbours</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch08-q.html">Practice →</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 08 · KNN 1–2 · Summary · Combat</span>
+    <h1>k-nearest neighbours: <span class="hl">ask the closest points.</span></h1>
+    <p class="lede">A new point gets the output of the training points it is most similar to, and similarity means closeness. That one idea gives the majority vote, the average for regression, the decision boundary and Voronoi cells, the choice of \(k\) (bias and variance), the cost of a lazy learner, distance measures and normalization.</p>
+
+    <!-- ================================================================ -->
+    <h2 id="idea" data-short="Same in some way, same in all ways">If we are the same in some way, we are the same in all ways</h2>
+    <p>Think of the students of a batch. One group studies a lot, another puts friendship above everything, a third is into narcotics. A new student arrives. If he studies a lot, we put him with the group that studies a lot, and we expect him to be like that group in other ways too. <em>If we are the same in some way, we are the same in all ways.</em> That is the whole idea of this algorithm.</p>
+    <p>In machine learning terms: the input space (\(x_1, x_2\)) is divided into regions, one around each group of existing points. A new data point arrives with its values \(x_1 = \_\), \(x_2 = \_\). We check which region's data it is most similar to, and it takes that output \(y\).</p>
+    <div class="chain">
+      <span>new data point</span><span class="op">compare</span>
+      <span>existing data points</span><span class="op">similarity</span>
+      <span>closeness</span><span class="op">pick</span>
+      <span>most similar points</span><span class="op">give</span>
+      <span>output \(y\)</span>
+    </div>
+    <figure>
+<svg style="max-width:520px" viewBox="0 0 520 300" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Three groups of students split the plane into three regions; a new student falls in the region of the group he is most similar to">
+<rect x="1.5" y="1.5" width="517" height="297" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<defs><marker id="ia" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs>
+<path d="M202 22L40 22L40 155.3L171 151Z" fill="#FBE04B" fill-opacity="0.6" stroke="#141414" stroke-width="2.5"/>
+<path d="M40 272L280.6 272L171 151L40 155.3Z" fill="#86D3FA" fill-opacity="0.6" stroke="#141414" stroke-width="2.5"/>
+<path d="M280.6 272L340 272L340 22L202 22L171 151Z" fill="#F6A8D6" fill-opacity="0.6" stroke="#141414" stroke-width="2.5"/>
+<circle cx="100" cy="89.5" r="6" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<text x="100" y="111.5" font-size="12" text-anchor="middle">studies</text>
+<circle cx="106" cy="217" r="6" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<text x="106" y="239" font-size="12" text-anchor="middle">narcotics</text>
+<circle cx="265" cy="117" r="6" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<text x="265" y="139" font-size="12" text-anchor="middle">friendship first</text>
+<path d="M139 48L141.4 53.7L147.6 54.2L142.9 58.3L144.3 64.3L139 61L133.7 64.3L135.1 58.3L130.4 54.2L136.6 53.7Z" fill="#fff" stroke="#141414" stroke-width="1.8"/>
+<text x="125" y="61" font-size="12" text-anchor="end">new student</text>
+<g stroke="#141414" stroke-width="2" fill="none"><rect x="40" y="22" width="300" height="250"/></g>
+<text x="344" y="290" font-size="13" text-anchor="end" font-style="italic">x₁</text>
+<text x="32" y="24" font-size="13" text-anchor="end" font-style="italic">x₂</text>
+<rect x="360" y="100" width="145" height="74" fill="#fff" stroke="#141414" stroke-width="2"/>
+<text x="372" y="130" font-size="12" text-anchor="start">same in some way</text>
+<text x="372" y="152" font-size="12" text-anchor="start">⟶ same in all ways</text>
+</svg>
+      <figcaption>Each group owns the region of the plane closest to it. The new student lands in the region of the group that studies.</figcaption>
+    </figure>
+    <p><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=1">KNN · Class 1 p.1</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=1">Summary · KNN p.1</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="vote" data-short="1, 2, 3 … k nearest: the vote">Similarity means closeness: 1, 2, 3, …, \(k\) nearest neighbours</h2>
+    <p>Similarity is the closeness to the test point: we look at the <strong>closest neighbour(s)</strong> of the test data point. And we can change the similarity rule: the 1 closest point (<strong>1 nearest neighbour</strong>), the 2 closest (2 nearest neighbours), the 3 closest, …, the \(k\) closest.</p>
+    <table class="rel">
+      <tr><th>2 closest</th><th>prediction</th><th>3 closest</th><th>prediction</th></tr>
+      <tr><td>2 +</td><td>+</td><td>2 +, 1 −</td><td>+</td></tr>
+      <tr><td>2 −</td><td>−</td><td>2 −, 1 +</td><td>−</td></tr>
+      <tr><td>1 +, 1 −</td><td class="no">tie: no decision</td><td>3 +</td><td>+</td></tr>
+      <tr><td></td><td></td><td>3 −</td><td>−</td></tr>
+    </table>
+    <div class="box yellow" id="majority">
+      <span class="tag">Rule · classification</span>
+      <p>Look at the labels of the \(k\) nearest points. The label that appears most often among them (the <strong>majority vote</strong>) is assigned to the test point.</p>
+    </div>
+    <div class="box blue" id="odd-k">
+      <span class="tag">Rule · choose k odd</span>
+      <p>With 2 nearest neighbours, one + and one − give no decision. So choose \(k\) <strong>odd</strong>. With <strong>two classes</strong>, an odd \(k\) can never split evenly, so the vote among the \(k\) chosen neighbours always has a winner. With three or more classes an odd \(k\) can still tie (for example \(k = 3\) with one point from each of three classes). A different kind of tie is a <em>distance</em> tie: if several points are equally far at the \(k\)-th place, a fixed rule must decide which of them count.</p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=2">KNN · Class 1 p.2</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=1">Summary · KNN p.1</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=11">Combat · kNN &amp; Clust. p.11</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="regression" data-short="Regression: average the neighbours">kNN for regression: average the neighbours' \(y\)</h2>
+    <p>For regression there are no classes; each training point has a number \(y\). The new point \(x_1 = \_\), \(x_2 = \_\) needs \(y = ?\)</p>
+    <div class="work">
+      <div class="step"><div>\[k = 1:\quad \hat y = y_1\]</div><span class="why">the value of the nearest point</span></div>
+      <div class="step"><div>\[k = 2:\quad \hat y = \frac{y_1 + y_2}{2}, \qquad k = 3:\quad \hat y = \frac{y_1 + y_2 + y_3}{3}\]</div><span class="why">average the outputs of the \(k\) nearest points</span></div>
+      <div class="step"><div>\[\hat y = \frac{y_1 + y_2 + \cdots + y_k}{k}\]</div><span class="why">in general: the mean of the \(k\) nearest \(y\) values</span></div>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=3">KNN · Class 1 p.3</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=2">Summary · KNN p.2</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=12">Combat · kNN &amp; Clust. p.12</a></p>
+
+    <h3 id="ex-regression" data-short="Worked example: regression, K = 3">Worked example: predict \(Y\) at \((3, 2)\) with \(K = 3\)</h3>
+    <p>Use KNN regression with \(K = 3\) and the Euclidean distance to predict \(Y\) for the new input \((3, 2)\).</p>
+    <table class="rel">
+      <tr><th>point</th><th>\((X_1, X_2)\)</th><th>\(Y\)</th><th>\(d^2\) to \((3,2)\)</th></tr>
+      <tr><td>1</td><td>\((2, 5)\)</td><td>3.5</td><td>\(1 + 9 = 10\)</td></tr>
+      <tr><td>2</td><td>\((5, 5)\)</td><td>5</td><td>\(4 + 9 = 13\)</td></tr>
+      <tr><td>3</td><td>\((3, 3)\)</td><td>3</td><td class="ok">\(0 + 1 = 1\)</td></tr>
+      <tr><td>4</td><td>\((6, 3)\)</td><td>4.5</td><td>\(9 + 1 = 10\)</td></tr>
+      <tr><td>5</td><td>\((2, 2)\)</td><td>2</td><td class="ok">\(1 + 0 = 1\)</td></tr>
+      <tr><td>6</td><td>\((4, 1)\)</td><td>2.5</td><td class="ok">\(1 + 1 = 2\)</td></tr>
+    </table>
+    <div class="work">
+      <div class="step"><div>nearest three: points 3, 5, 6</div><span class="why">squared distances 1, 1, 2 (distances 1, 1, \(\sqrt2 \approx 1.41\))</span></div>
+      <div class="step"><div>\[\hat y = \frac{3 + 2 + 2.5}{3} = \frac{7.5}{3} = 2.5\]</div><span class="why">average of their \(Y\)</span></div>
+    </div>
+    <figure>
+<svg style="max-width:420px" viewBox="0 0 400 330" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Six training points with their y values, the query (3,2) and a circle through its three nearest points">
+<rect x="1.5" y="1.5" width="397" height="327" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<g stroke="#d9d2bf" stroke-width="1"><line x1="91.7" y1="20" x2="91.7" y2="294"/><line x1="137.4" y1="20" x2="137.4" y2="294"/><line x1="183.1" y1="20" x2="183.1" y2="294"/><line x1="228.9" y1="20" x2="228.9" y2="294"/><line x1="274.6" y1="20" x2="274.6" y2="294"/><line x1="320.3" y1="20" x2="320.3" y2="294"/><line x1="46" y1="248.3" x2="366" y2="248.3"/><line x1="46" y1="202.7" x2="366" y2="202.7"/><line x1="46" y1="157" x2="366" y2="157"/><line x1="46" y1="111.3" x2="366" y2="111.3"/><line x1="46" y1="65.7" x2="366" y2="65.7"/></g>
+<text x="46" y="310" font-size="11" text-anchor="middle">0</text>
+<text x="91.7" y="310" font-size="11" text-anchor="middle">1</text>
+<text x="137.4" y="310" font-size="11" text-anchor="middle">2</text>
+<text x="183.1" y="310" font-size="11" text-anchor="middle">3</text>
+<text x="228.9" y="310" font-size="11" text-anchor="middle">4</text>
+<text x="274.6" y="310" font-size="11" text-anchor="middle">5</text>
+<text x="320.3" y="310" font-size="11" text-anchor="middle">6</text>
+<text x="366" y="310" font-size="11" text-anchor="middle">7</text>
+<text x="38" y="252.3" font-size="11" text-anchor="end">1</text>
+<text x="38" y="206.7" font-size="11" text-anchor="end">2</text>
+<text x="38" y="161" font-size="11" text-anchor="end">3</text>
+<text x="38" y="115.3" font-size="11" text-anchor="end">4</text>
+<text x="38" y="69.7" font-size="11" text-anchor="end">5</text>
+<text x="38" y="24" font-size="11" text-anchor="end">6</text>
+<circle cx="183.1" cy="202.7" r="70.6" fill="#C3F07A" fill-opacity="0.45" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/>
+<circle cx="137.4" cy="65.7" r="5.5" fill="#fff" stroke="#141414" stroke-width="1.5"/>
+<text x="146.4" y="58.7" font-size="11" text-anchor="start">y = 3.5</text>
+<circle cx="274.6" cy="65.7" r="5.5" fill="#fff" stroke="#141414" stroke-width="1.5"/>
+<text x="283.6" y="58.7" font-size="11" text-anchor="start">y = 5</text>
+<circle cx="183.1" cy="157" r="5.5" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<text x="192.1" y="150" font-size="11" text-anchor="start">y = 3</text>
+<circle cx="320.3" cy="157" r="5.5" fill="#fff" stroke="#141414" stroke-width="1.5"/>
+<text x="329.3" y="150" font-size="11" text-anchor="start">y = 4.5</text>
+<circle cx="137.4" cy="202.7" r="5.5" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<text x="146.4" y="195.7" font-size="11" text-anchor="start">y = 2</text>
+<circle cx="228.9" cy="248.3" r="5.5" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<text x="237.9" y="252.3" font-size="11" text-anchor="start">y = 2.5</text>
+<path d="M183.1 193.7L185.5 199.4L191.7 199.9L187 203.9L188.4 209.9L183.1 206.7L177.9 209.9L179.3 203.9L174.6 199.9L180.8 199.4Z" fill="#FBE04B" stroke="#141414" stroke-width="1.8"/>
+<text x="195.1" y="220.7" font-size="11" text-anchor="start">query (3, 2)</text>
+<rect x="46" y="20" width="320" height="274" fill="none" stroke="#141414" stroke-width="2"/>
+<text x="372" y="312" font-size="13" text-anchor="end" font-style="italic">X₁</text>
+<text x="28" y="30" font-size="13" text-anchor="end" font-style="italic">X₂</text>
+</svg>
+      <figcaption>The three points inside the circle are the nearest to \((3, 2)\); their \(Y\) values are averaged.</figcaption>
+    </figure>
+    <div class="box green" id="no-sqrt">
+      <span class="tag">Exam tip · skip the square root</span>
+      <p>To rank neighbours you may use the squared distance \((x_2 - x_1)^2 + (y_2 - y_1)^2\). The square root changes the values but not their order, so it never changes which points are nearest. Take the root only if the question asks for the distance itself.</p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=5">KNN · Class 1 p.5</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=4">Summary · KNN p.4</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="algorithm" data-short="The algorithm in five steps">The algorithm in five steps</h2>
+    <div class="work">
+      <div class="step"><div>1. <strong>Set the number of neighbours \(k\)</strong></div><span class="why">e.g. \(k = 3\): consider the three closest neighbours</span></div>
+      <div class="step"><div>2. <strong>Calculate distances</strong> from the test point to every labelled point in the dataset</div><span class="why">similarity is measured by a distance</span></div>
+      <div class="step"><div>3. <strong>Rank the points</strong> by distance, starting with the nearest</div><span class="why">order the whole dataset</span></div>
+      <div class="step"><div>4. <strong>Select the top \(k\) points</strong> from this ordered list</div><span class="why">the \(k\) closest to the test point</span></div>
+      <div class="step"><div>5. <strong>Predict</strong>: classification → majority vote of their labels; regression → average of their \(y_i\)</div><span class="why">the "most similar" points decide the output</span></div>
+    </div>
+    <p>In short: ① know the \(k\); ② find the nearest points; ③ majority vote (classification) or average (regression). <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=7">KNN · Class 1 p.7</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=12">KNN · Class 1 p.12</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=13">KNN · Class 1 p.13</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=2">Summary · KNN p.2</a></p>
+    <div class="box yellow" id="properties">
+      <span class="tag">What kNN is</span>
+      <ul>
+        <li>A simple yet powerful <strong>supervised</strong> algorithm: it is used for <strong>classification and regression</strong>, so the training data has labels.</li>
+        <li>It predicts from the <strong>similarity (closeness)</strong> between the new point (the test point we want to predict) and the existing points (the labelled training data). Similarity is mostly measured by a distance, e.g. Euclidean; any distance metric can be used.</li>
+        <li><strong>Non-parametric</strong>: the prediction depends on all the training examples.</li>
+        <li>It can handle a <strong>non-linear</strong> decision boundary.</li>
+        <li>It is <strong>expensive at test time</strong> (see <a class="xref" href="#cost">computational cost</a>).</li>
+      </ul>
+    </div>
+    <p><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=8">Combat · kNN &amp; Clust. p.8</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=10">Combat · kNN &amp; Clust. p.10</a></p>
+
+    <h3 id="non-parametric" data-short="Why non-parametric">Why it is called non-parametric</h3>
+    <p>In linear regression the prediction is \(\hat y = w_0 + w_1 x\), and before any test point comes we find \(w_0^*, w_1^*\) by minimizing \(\sum_i e_i^2\) (<a class="xref" href="ch01.html#least-squares">least squares</a>). Those \(w^*\) are the <strong>parameters</strong> of the model. In kNN there is no parameter of that sort: nothing is fitted, and there is no loss function as such; the stored training points themselves are used for every prediction. <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=8">Combat · kNN &amp; Clust. p.8</a></p>
+
+    <h3 id="ex-3nn" data-short="Worked example: A(1,1), B(2,1) with 3NN">Worked example: label \(A(1, 1)\) and \(B(2, 1)\) with 3NN</h3>
+    <p>The table shows all the training points in a 2D space (two features \(x\) and \(y\); the label is the output). Assume a 3NN classifier and Euclidean distance. What are the labels of \(A = (1, 1)\) and \(B = (2, 1)\)?</p>
+    <table class="rel">
+      <tr><th>\(x\)</th><th>\(y\)</th><th>label</th><th>\(d^2\) to A</th><th>\(d^2\) to B</th></tr>
+      <tr><td>0</td><td>0</td><td>+</td><td>2</td><td>5</td></tr>
+      <tr><td>1</td><td>0</td><td>+</td><td class="ok">1</td><td>2</td></tr>
+      <tr><td>2</td><td>0</td><td>+</td><td>2</td><td class="ok">1</td></tr>
+      <tr><td>2</td><td>2</td><td>+</td><td>2</td><td class="ok">1</td></tr>
+      <tr><td>0</td><td>1</td><td>−</td><td class="ok">1</td><td>4</td></tr>
+      <tr><td>0</td><td>2</td><td>−</td><td>2</td><td>5</td></tr>
+      <tr><td>1</td><td>2</td><td>−</td><td class="ok">1</td><td>2</td></tr>
+      <tr><td>3</td><td>1</td><td>−</td><td>4</td><td class="ok">1</td></tr>
+    </table>
+    <figure>
+<svg style="max-width:460px" viewBox="0 0 440 292" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="The eight training points, A=(1,1) and B=(2,1), each with a unit circle holding its three nearest neighbours">
+<rect x="1.5" y="1.5" width="437" height="289" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<g stroke="#d9d2bf" stroke-width="1"><line x1="90" y1="14" x2="90" y2="254"/><line x1="170" y1="14" x2="170" y2="254"/><line x1="250" y1="14" x2="250" y2="254"/><line x1="330" y1="14" x2="330" y2="254"/><line x1="50" y1="214" x2="370" y2="214"/><line x1="50" y1="134" x2="370" y2="134"/><line x1="50" y1="54" x2="370" y2="54"/></g>
+<text x="90" y="270" font-size="11" text-anchor="middle">0</text>
+<text x="170" y="270" font-size="11" text-anchor="middle">1</text>
+<text x="250" y="270" font-size="11" text-anchor="middle">2</text>
+<text x="330" y="270" font-size="11" text-anchor="middle">3</text>
+<text x="42" y="218" font-size="11" text-anchor="end">0</text>
+<text x="42" y="138" font-size="11" text-anchor="end">1</text>
+<text x="42" y="58" font-size="11" text-anchor="end">2</text>
+<circle cx="170" cy="134" r="80" fill="#C9B8FB" fill-opacity="0.35" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/>
+<circle cx="250" cy="134" r="80" fill="#86D3FA" fill-opacity="0.35" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/>
+<path d="M170 125L172.4 130.7L178.6 131.2L173.9 135.3L175.3 141.3L170 138.1L164.7 141.3L166.1 135.3L161.4 131.2L167.6 130.7Z" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/>
+<text x="176" y="123" font-size="13" text-anchor="start" font-weight="700">A</text>
+<path d="M250 125L252.4 130.7L258.6 131.2L253.9 135.3L255.3 141.3L250 138.1L244.7 141.3L246.1 135.3L241.4 131.2L247.6 130.7Z" fill="#86D3FA" stroke="#141414" stroke-width="1.8"/>
+<text x="256" y="123" font-size="13" text-anchor="start" font-weight="700">B</text>
+<circle cx="90" cy="214" r="9" fill="#C3F07A" stroke="#141414" stroke-width="1.8"/>
+<path d="M85 214H95M90 209V219" stroke="#141414" stroke-width="2.2"/>
+<circle cx="170" cy="214" r="9" fill="#C3F07A" stroke="#141414" stroke-width="1.8"/>
+<path d="M165 214H175M170 209V219" stroke="#141414" stroke-width="2.2"/>
+<circle cx="250" cy="214" r="9" fill="#C3F07A" stroke="#141414" stroke-width="1.8"/>
+<path d="M245 214H255M250 209V219" stroke="#141414" stroke-width="2.2"/>
+<circle cx="250" cy="54" r="9" fill="#C3F07A" stroke="#141414" stroke-width="1.8"/>
+<path d="M245 54H255M250 49V59" stroke="#141414" stroke-width="2.2"/>
+<circle cx="90" cy="134" r="9" fill="#F6A8D6" stroke="#141414" stroke-width="1.8"/>
+<path d="M85 134H95" stroke="#141414" stroke-width="2.4"/>
+<circle cx="90" cy="54" r="9" fill="#F6A8D6" stroke="#141414" stroke-width="1.8"/>
+<path d="M85 54H95" stroke="#141414" stroke-width="2.4"/>
+<circle cx="170" cy="54" r="9" fill="#F6A8D6" stroke="#141414" stroke-width="1.8"/>
+<path d="M165 54H175" stroke="#141414" stroke-width="2.4"/>
+<circle cx="330" cy="134" r="9" fill="#F6A8D6" stroke="#141414" stroke-width="1.8"/>
+<path d="M325 134H335" stroke="#141414" stroke-width="2.4"/>
+<rect x="50" y="14" width="320" height="240" fill="none" stroke="#141414" stroke-width="2"/>
+<text x="386" y="258" font-size="13" text-anchor="start" font-style="italic">x</text>
+<text x="44" y="26" font-size="13" text-anchor="end" font-style="italic">y</text>
+</svg>
+      <figcaption>Each of A and B has exactly three training points at distance 1 (on its circle); every other point is at least \(\sqrt 2\) away.</figcaption>
+    </figure>
+    <div class="work">
+      <div class="step"><div>A: \((1-0)^2 + (1-0)^2 = 2\), \((1-1)^2 + (1-0)^2 = 1\), …</div><span class="why">squared distances from \((1, 1)\): 2, 1, 2, 2, 1, 2, 1, 4</span></div>
+      <div class="step"><div>A's three nearest: \((1,0)\,+,\ (0,1)\,-,\ (1,2)\,-\) ⇒ \(A: -\)</div><span class="why">2 − against 1 +</span></div>
+      <div class="step"><div>B's three nearest: \((2,0)\,+,\ (2,2)\,+,\ (3,1)\,-\) ⇒ \(B: +\)</div><span class="why">2 + against 1 −; \((1,0)\) and \((1,2)\) are at \(d^2 = 2\), not 1</span></div>
+    </div>
+    <p>Answer: \(A: -,\ B: +\).</p>
+    <div class="box green">
+      <span class="tag">Exam tip</span>
+      <p>When the points are given as a table, don't wait for a graph: compute the distances. In three or more dimensions you couldn't draw the graph anyway, so you must know this approach.</p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=13">Combat · kNN &amp; Clust. p.13</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=6">Summary · KNN p.6</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="loocv" data-short="Leave-one-out error with kNN">Leave-one-out error with kNN</h2>
+    <p><a class="xref" href="ch07.html#loocv">Leave-one-out cross-validation</a> means: leave out one point at a time, "train" on the remaining points and test at the left-out point's position. With kNN there is no training as such; the work is only the testing. Average the errors over all \(n\) left-out points:</p>
+    \[\text{LOO-CV error} = \frac{1}{n}\sum_{i=1}^{n} \mathbf 1\!\left[\hat y_{(-i)} \ne y_i\right]\]
+    <p>where \(\hat y_{(-i)}\) is the prediction for point \(i\) made <strong>without</strong> point \(i\).</p>
+    <h3 id="ex-loocv" data-short="Worked example: LOOCV for 1NN, 3NN">Worked example: LOOCV error of 1NN and 3NN</h3>
+    <figure>
+<svg style="max-width:520px" viewBox="0 0 520 270" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Ten points on a grid: group 1 has plus signs P1 (1,3), P2 (3,3), P3 (1,1), P4 (3,1) around a minus P5 (2,2); group 2 has minus signs P6 (7,3), P7 (9,3), P8 (7,1), P9 (9,1), P10 (8,2)">
+<rect x="1.5" y="1.5" width="517" height="267" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<defs><marker id="lo1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs>
+<line x1="50.0" y1="215.0" x2="50.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="50.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">0</text>
+<line x1="94.0" y1="215.0" x2="94.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="94.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">1</text>
+<line x1="138.0" y1="215.0" x2="138.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="138.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">2</text>
+<line x1="182.0" y1="215.0" x2="182.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="182.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">3</text>
+<line x1="226.0" y1="215.0" x2="226.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="226.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">4</text>
+<line x1="270.0" y1="215.0" x2="270.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="270.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">5</text>
+<line x1="314.0" y1="215.0" x2="314.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="314.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">6</text>
+<line x1="358.0" y1="215.0" x2="358.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="358.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">7</text>
+<line x1="402.0" y1="215.0" x2="402.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="402.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">8</text>
+<line x1="446.0" y1="215.0" x2="446.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="446.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">9</text>
+<line x1="490.0" y1="215.0" x2="490.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="490.0" y="231.0" font-size="11" text-anchor="middle" fill="#6b6457">10</text>
+<line x1="50.0" y1="215.0" x2="490.0" y2="215.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="42.0" y="219.0" font-size="11" text-anchor="end" fill="#6b6457">0</text>
+<line x1="50.0" y1="171.0" x2="490.0" y2="171.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="42.0" y="175.0" font-size="11" text-anchor="end" fill="#6b6457">1</text>
+<line x1="50.0" y1="127.0" x2="490.0" y2="127.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="42.0" y="131.0" font-size="11" text-anchor="end" fill="#6b6457">2</text>
+<line x1="50.0" y1="83.0" x2="490.0" y2="83.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="42.0" y="87.0" font-size="11" text-anchor="end" fill="#6b6457">3</text>
+<line x1="50.0" y1="39.0" x2="490.0" y2="39.0" stroke="#e4ddcc" stroke-width="1"/>
+<text x="42.0" y="43.0" font-size="11" text-anchor="end" fill="#6b6457">4</text>
+<line x1="50" y1="215" x2="504" y2="215" stroke="#141414" stroke-width="2" marker-end="url(#lo1a)"/>
+<line x1="50" y1="215" x2="50" y2="25" stroke="#141414" stroke-width="2" marker-end="url(#lo1a)"/>
+<path d="M85.0 83.0H103.0M94.0 74.0V92.0" stroke="#141414" stroke-width="3"/>
+<text x="104.0" y="73.0" font-size="10" text-anchor="start" fill="#6b6457">P1</text>
+<path d="M173.0 83.0H191.0M182.0 74.0V92.0" stroke="#141414" stroke-width="3"/>
+<text x="192.0" y="73.0" font-size="10" text-anchor="start" fill="#6b6457">P2</text>
+<path d="M85.0 171.0H103.0M94.0 162.0V180.0" stroke="#141414" stroke-width="3"/>
+<text x="104.0" y="161.0" font-size="10" text-anchor="start" fill="#6b6457">P3</text>
+<path d="M173.0 171.0H191.0M182.0 162.0V180.0" stroke="#141414" stroke-width="3"/>
+<text x="192.0" y="161.0" font-size="10" text-anchor="start" fill="#6b6457">P4</text>
+<path d="M129.0 127.0H147.0" stroke="#141414" stroke-width="3.2"/>
+<text x="148.0" y="117.0" font-size="10" text-anchor="start" fill="#6b6457">P5</text>
+<path d="M349.0 83.0H367.0" stroke="#141414" stroke-width="3.2"/>
+<text x="368.0" y="73.0" font-size="10" text-anchor="start" fill="#6b6457">P6</text>
+<path d="M437.0 83.0H455.0" stroke="#141414" stroke-width="3.2"/>
+<text x="456.0" y="73.0" font-size="10" text-anchor="start" fill="#6b6457">P7</text>
+<path d="M349.0 171.0H367.0" stroke="#141414" stroke-width="3.2"/>
+<text x="368.0" y="161.0" font-size="10" text-anchor="start" fill="#6b6457">P8</text>
+<path d="M437.0 171.0H455.0" stroke="#141414" stroke-width="3.2"/>
+<text x="456.0" y="161.0" font-size="10" text-anchor="start" fill="#6b6457">P9</text>
+<path d="M393.0 127.0H411.0" stroke="#141414" stroke-width="3.2"/>
+<text x="412.0" y="117.0" font-size="10" text-anchor="start" fill="#6b6457">P10</text>
+<text x="138" y="253" font-size="12" text-anchor="middle">group 1</text>
+<text x="402" y="253" font-size="12" text-anchor="middle">group 2</text>
+</svg>
+      <figcaption>Ten labelled points on a grid (Euclidean distance). Group 1: four + at \((1,3), (3,3), (1,1), (3,1)\) around one − at \((2,2)\) (P5). Group 2: five −, at \((7,3), (9,3), (7,1), (9,1), (8,2)\).</figcaption>
+    </figure>
+    <div class="grid2">
+      <div class="work">
+        <div class="step"><div><strong>1NN</strong></div><span class="why"></span></div>
+        <div class="step"><div>P1, P2, P3, P4 (+) left out</div><span class="why">nearest remaining point is the middle − (P5, \(d^2 = 2\); the next + is at \(d^2 = 4\)) ⇒ predicted −: 4 errors</span></div>
+        <div class="step"><div>P5 (−) left out</div><span class="why">nearest remaining point is a + ⇒ 1 error</span></div>
+        <div class="step"><div>P6–P10 (−) left out</div><span class="why">nearest is another − ⇒ correct</span></div>
+        <div class="step"><div>\[\text{error} = \frac{5}{10} = 0.5\]</div><span class="why">5 misclassified out of 10</span></div>
+      </div>
+      <div class="work">
+        <div class="step"><div><strong>3NN</strong></div><span class="why"></span></div>
+        <div class="step"><div>P1, P2, P3, P4 (+) left out</div><span class="why">3 nearest: P5 (−) and two + ⇒ majority + ⇒ correct</span></div>
+        <div class="step"><div>P5 (−) left out</div><span class="why">all four + are at \(d^2 = 2\): whichever three are taken, all + ⇒ 1 error</span></div>
+        <div class="step"><div>P6–P10 (−) left out</div><span class="why">all near neighbours − (for P10, four − tie at \(d^2 = 2\): any three are −) ⇒ correct</span></div>
+        <div class="step"><div>\[\text{error} = \frac{1}{10} = 0.1\]</div><span class="why">only the central − of group 1</span></div>
+      </div>
+    </div>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p>In LOOCV the left-out point is <strong>not</strong> among its own neighbours. If you keep it in (that is the <a class="xref" href="#best-k">training error</a>), 1NN gets every point right here and the error is 0, not 5/10. Read which error the question asks for.</p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=16">KNN · Class 1 p.16</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=7">Summary · KNN p.7</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=15">Combat · kNN &amp; Clust. p.15</a></p>
+    <div class="box green" id="free-marks">
+      <span class="tag">Exam tip · free marks</span>
+      <p>kNN and clustering are very easy, scoring topics: questions on them came in each of the first two GATE DA papers. Expect at least 3–4 marks from the two together. GATE DA 2024 asked for the <a class="xref" href="ch08-q.html#ch08-q05">minimum odd \(k\)</a> that gives a point a chosen label. Anyone who knows what nearest neighbour means can answer it; only someone who left the topic out can't. So don't leave out any topic in the syllabus.</p>
+    </div>
+
+    <!-- ================================================================ -->
+    <h2 id="boundary" data-short="Decision boundary: vote everywhere">The decision boundary: repeat the vote at every location</h2>
+    <p>Orange points have \(y = 1\), blue points \(y = -1\). Put a test point × and take \(k = 3\): the disc around it holds its 3 nearest neighbours, one orange and two blue, so the output is blue, \(y = -1\). Now repeat this for every location of the plane and colour each location by its output. The line where the colour changes is the \(k = 3\) <strong>decision boundary</strong>.</p>
+    <figure>
+<svg style="max-width:640px" viewBox="0 0 563 344" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Left: test point with a disc holding its three nearest neighbours, one orange and two blue, so it is labelled blue. Right: the k = 3 vote repeated at every location gives the decision regions">
+<rect x="1.5" y="1.5" width="560" height="341" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<rect x="20" y="20" width="247" height="284.8" fill="#fff" stroke="#141414" stroke-width="2"/>
+<circle cx="115" cy="122.6" r="50.2" fill="#C3F07A" fill-opacity="0.6" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/>
+<circle cx="158.2" cy="42.7" r="6.5" fill="#FFB86B" stroke="#141414" stroke-width="2"/>
+<circle cx="186.7" cy="69.3" r="6.5" fill="#FFB86B" stroke="#141414" stroke-width="2"/>
+<circle cx="115" cy="96" r="6.5" fill="#FFB86B" stroke="#141414" stroke-width="2"/>
+<circle cx="215.5" cy="201.8" r="6.5" fill="#FFB86B" stroke="#141414" stroke-width="2"/>
+<circle cx="158.2" cy="228.1" r="6.5" fill="#FFB86B" stroke="#141414" stroke-width="2"/>
+<circle cx="186.7" cy="254.7" r="6.5" fill="#FFB86B" stroke="#141414" stroke-width="2"/>
+<circle cx="215.5" cy="69.3" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<circle cx="243.9" cy="96" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<circle cx="71.8" cy="122.6" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<circle cx="129.8" cy="162.2" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<circle cx="43.8" cy="201.8" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<circle cx="101" cy="281" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<path d="M109 116.6L121 128.6M109 128.6L121 116.6" stroke="#141414" stroke-width="3"/>
+<text x="143.5" y="324.8" font-size="12" text-anchor="middle">test point ×, k = 3</text>
+<rect x="297" y="20" width="247" height="284.8" fill="#fff"/>
+<g fill-opacity="1" shape-rendering="crispEdges">
+<rect x="297" y="20" width="210.4" height="2.9" fill="#fdee9c"/><rect x="507" y="20" width="37.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="22.5" width="210.4" height="2.9" fill="#fdee9c"/><rect x="507" y="22.5" width="37.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="25" width="207.9" height="2.9" fill="#fdee9c"/><rect x="504.5" y="25" width="40.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="27.5" width="207.9" height="2.9" fill="#fdee9c"/><rect x="504.5" y="27.5" width="40.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="30" width="205.4" height="2.9" fill="#fdee9c"/><rect x="502" y="30" width="42.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="32.5" width="202.9" height="2.9" fill="#fdee9c"/><rect x="499.5" y="32.5" width="45.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="35" width="202.9" height="2.9" fill="#fdee9c"/><rect x="499.5" y="35" width="45.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="37.5" width="200.4" height="2.9" fill="#fdee9c"/><rect x="497" y="37.5" width="47.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="40" width="197.9" height="2.9" fill="#fdee9c"/><rect x="494.5" y="40" width="50.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="42.5" width="197.9" height="2.9" fill="#fdee9c"/><rect x="494.5" y="42.5" width="50.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="45" width="195.4" height="2.9" fill="#fdee9c"/><rect x="492" y="45" width="52.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="47.5" width="195.4" height="2.9" fill="#fdee9c"/><rect x="492" y="47.5" width="52.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="50" width="192.9" height="2.9" fill="#fdee9c"/><rect x="489.5" y="50" width="55.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="52.5" width="190.4" height="2.9" fill="#fdee9c"/><rect x="487" y="52.5" width="57.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="55" width="190.4" height="2.9" fill="#fdee9c"/><rect x="487" y="55" width="57.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="57.5" width="187.9" height="2.9" fill="#fdee9c"/><rect x="484.5" y="57.5" width="60.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="60" width="185.4" height="2.9" fill="#fdee9c"/><rect x="482" y="60" width="62.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="62.5" width="185.4" height="2.9" fill="#fdee9c"/><rect x="482" y="62.5" width="62.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="65" width="2.9" height="2.9" fill="#bce7fc"/><rect x="299.5" y="65" width="180.4" height="2.9" fill="#fdee9c"/><rect x="479.5" y="65" width="65.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="67.5" width="7.9" height="2.9" fill="#bce7fc"/><rect x="304.5" y="67.5" width="175.4" height="2.9" fill="#fdee9c"/><rect x="479.5" y="67.5" width="65.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="70" width="10.4" height="2.9" fill="#bce7fc"/><rect x="307" y="70" width="170.4" height="2.9" fill="#fdee9c"/><rect x="477" y="70" width="67.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="72.5" width="12.9" height="2.9" fill="#bce7fc"/><rect x="309.5" y="72.5" width="165.4" height="2.9" fill="#fdee9c"/><rect x="474.5" y="72.5" width="70.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="75" width="17.9" height="2.9" fill="#bce7fc"/><rect x="314.5" y="75" width="160.4" height="2.9" fill="#fdee9c"/><rect x="474.5" y="75" width="70.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="77.5" width="25.4" height="2.9" fill="#bce7fc"/><rect x="322" y="77.5" width="150.4" height="2.9" fill="#fdee9c"/><rect x="472" y="77.5" width="72.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="80" width="35.4" height="2.9" fill="#bce7fc"/><rect x="332" y="80" width="137.9" height="2.9" fill="#fdee9c"/><rect x="469.5" y="80" width="75.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="82.5" width="45.4" height="2.9" fill="#bce7fc"/><rect x="342" y="82.5" width="127.9" height="2.9" fill="#fdee9c"/><rect x="469.5" y="82.5" width="75.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="85" width="55.4" height="2.9" fill="#bce7fc"/><rect x="352" y="85" width="115.4" height="2.9" fill="#fdee9c"/><rect x="467" y="85" width="77.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="87.5" width="67.9" height="2.9" fill="#bce7fc"/><rect x="364.5" y="87.5" width="102.9" height="2.9" fill="#fdee9c"/><rect x="467" y="87.5" width="77.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="90" width="77.9" height="2.9" fill="#bce7fc"/><rect x="374.5" y="90" width="90.4" height="2.9" fill="#fdee9c"/><rect x="464.5" y="90" width="80.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="92.5" width="87.9" height="2.9" fill="#bce7fc"/><rect x="384.5" y="92.5" width="77.9" height="2.9" fill="#fdee9c"/><rect x="462" y="92.5" width="82.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="95" width="97.9" height="2.9" fill="#bce7fc"/><rect x="394.5" y="95" width="67.9" height="2.9" fill="#fdee9c"/><rect x="462" y="95" width="82.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="97.5" width="107.9" height="2.9" fill="#bce7fc"/><rect x="404.5" y="97.5" width="55.4" height="2.9" fill="#fdee9c"/><rect x="459.5" y="97.5" width="85.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="100" width="112.9" height="2.9" fill="#bce7fc"/><rect x="409.5" y="100" width="47.9" height="2.9" fill="#fdee9c"/><rect x="457" y="100" width="87.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="102.5" width="112.9" height="2.9" fill="#bce7fc"/><rect x="409.5" y="102.5" width="47.9" height="2.9" fill="#fdee9c"/><rect x="457" y="102.5" width="87.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="105" width="115.4" height="2.9" fill="#bce7fc"/><rect x="412" y="105" width="45.4" height="2.9" fill="#fdee9c"/><rect x="457" y="105" width="87.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="107.5" width="115.4" height="2.9" fill="#bce7fc"/><rect x="412" y="107.5" width="45.4" height="2.9" fill="#fdee9c"/><rect x="457" y="107.5" width="87.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="110" width="117.9" height="2.9" fill="#bce7fc"/><rect x="414.5" y="110" width="42.9" height="2.9" fill="#fdee9c"/><rect x="457" y="110" width="87.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="112.5" width="117.9" height="2.9" fill="#bce7fc"/><rect x="414.5" y="112.5" width="42.9" height="2.9" fill="#fdee9c"/><rect x="457" y="112.5" width="87.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="115" width="117.9" height="2.9" fill="#bce7fc"/><rect x="414.5" y="115" width="42.9" height="2.9" fill="#fdee9c"/><rect x="457" y="115" width="87.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="117.5" width="120.4" height="2.9" fill="#bce7fc"/><rect x="417" y="117.5" width="35.4" height="2.9" fill="#fdee9c"/><rect x="452" y="117.5" width="92.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="120" width="120.4" height="2.9" fill="#bce7fc"/><rect x="417" y="120" width="35.4" height="2.9" fill="#fdee9c"/><rect x="452" y="120" width="92.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="122.5" width="122.9" height="2.9" fill="#bce7fc"/><rect x="419.5" y="122.5" width="32.9" height="2.9" fill="#fdee9c"/><rect x="452" y="122.5" width="92.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="125" width="122.9" height="2.9" fill="#bce7fc"/><rect x="419.5" y="125" width="35.4" height="2.9" fill="#fdee9c"/><rect x="454.5" y="125" width="90.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="127.5" width="125.4" height="2.9" fill="#bce7fc"/><rect x="422" y="127.5" width="32.9" height="2.9" fill="#fdee9c"/><rect x="454.5" y="127.5" width="90.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="130" width="125.4" height="2.9" fill="#bce7fc"/><rect x="422" y="130" width="32.9" height="2.9" fill="#fdee9c"/><rect x="454.5" y="130" width="90.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="132.5" width="127.9" height="2.9" fill="#bce7fc"/><rect x="424.5" y="132.5" width="32.9" height="2.9" fill="#fdee9c"/><rect x="457" y="132.5" width="87.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="135" width="127.9" height="2.9" fill="#bce7fc"/><rect x="424.5" y="135" width="35.4" height="2.9" fill="#fdee9c"/><rect x="459.5" y="135" width="12.9" height="2.9" fill="#bce7fc"/><rect x="472" y="135" width="5.4" height="2.9" fill="#fdee9c"/><rect x="477" y="135" width="67.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="137.5" width="130.4" height="2.9" fill="#bce7fc"/><rect x="427" y="137.5" width="40.4" height="2.9" fill="#fdee9c"/><rect x="467" y="137.5" width="5.4" height="2.9" fill="#bce7fc"/><rect x="472" y="137.5" width="5.4" height="2.9" fill="#fdee9c"/><rect x="477" y="137.5" width="67.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="140" width="130.4" height="2.9" fill="#bce7fc"/><rect x="427" y="140" width="37.9" height="2.9" fill="#fdee9c"/><rect x="464.5" y="140" width="80.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="142.5" width="132.9" height="2.9" fill="#bce7fc"/><rect x="429.5" y="142.5" width="35.4" height="2.9" fill="#fdee9c"/><rect x="464.5" y="142.5" width="80.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="145" width="130.4" height="2.9" fill="#bce7fc"/><rect x="427" y="145" width="35.4" height="2.9" fill="#fdee9c"/><rect x="462" y="145" width="82.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="147.5" width="127.9" height="2.9" fill="#bce7fc"/><rect x="424.5" y="147.5" width="37.9" height="2.9" fill="#fdee9c"/><rect x="462" y="147.5" width="82.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="150" width="125.4" height="2.9" fill="#bce7fc"/><rect x="422" y="150" width="40.4" height="2.9" fill="#fdee9c"/><rect x="462" y="150" width="82.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="152.5" width="122.9" height="2.9" fill="#bce7fc"/><rect x="419.5" y="152.5" width="45.4" height="2.9" fill="#fdee9c"/><rect x="464.5" y="152.5" width="80.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="155" width="117.9" height="2.9" fill="#bce7fc"/><rect x="414.5" y="155" width="55.4" height="2.9" fill="#fdee9c"/><rect x="469.5" y="155" width="75.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="157.5" width="115.4" height="2.9" fill="#bce7fc"/><rect x="412" y="157.5" width="60.4" height="2.9" fill="#fdee9c"/><rect x="472" y="157.5" width="72.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="160" width="112.9" height="2.9" fill="#bce7fc"/><rect x="409.5" y="160" width="67.9" height="2.9" fill="#fdee9c"/><rect x="477" y="160" width="67.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="162.5" width="110.4" height="2.9" fill="#bce7fc"/><rect x="407" y="162.5" width="72.9" height="2.9" fill="#fdee9c"/><rect x="479.5" y="162.5" width="15.4" height="2.9" fill="#bce7fc"/><rect x="494.5" y="162.5" width="10.4" height="2.9" fill="#fdee9c"/><rect x="504.5" y="162.5" width="40.4" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="165" width="107.9" height="2.9" fill="#bce7fc"/><rect x="404.5" y="165" width="80.4" height="2.9" fill="#fdee9c"/><rect x="484.5" y="165" width="2.9" height="2.9" fill="#bce7fc"/><rect x="487" y="165" width="25.4" height="2.9" fill="#fdee9c"/><rect x="512" y="165" width="32.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="167.5" width="110.4" height="2.9" fill="#bce7fc"/><rect x="407" y="167.5" width="115.4" height="2.9" fill="#fdee9c"/><rect x="522" y="167.5" width="22.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="170" width="112.9" height="2.9" fill="#bce7fc"/><rect x="409.5" y="170" width="127.9" height="2.9" fill="#fdee9c"/><rect x="537" y="170" width="7.9" height="2.9" fill="#bce7fc"/>
+<rect x="297" y="172.5" width="112.9" height="2.9" fill="#bce7fc"/><rect x="409.5" y="172.5" width="135.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="175" width="115.4" height="2.9" fill="#bce7fc"/><rect x="412" y="175" width="132.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="177.5" width="115.4" height="2.9" fill="#bce7fc"/><rect x="412" y="177.5" width="132.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="180" width="112.9" height="2.9" fill="#bce7fc"/><rect x="409.5" y="180" width="135.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="182.5" width="112.9" height="2.9" fill="#bce7fc"/><rect x="409.5" y="182.5" width="135.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="185" width="110.4" height="2.9" fill="#bce7fc"/><rect x="407" y="185" width="137.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="187.5" width="110.4" height="2.9" fill="#bce7fc"/><rect x="407" y="187.5" width="137.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="190" width="110.4" height="2.9" fill="#bce7fc"/><rect x="407" y="190" width="137.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="192.5" width="107.9" height="2.9" fill="#bce7fc"/><rect x="404.5" y="192.5" width="140.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="195" width="107.9" height="2.9" fill="#bce7fc"/><rect x="404.5" y="195" width="140.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="197.5" width="105.4" height="2.9" fill="#bce7fc"/><rect x="402" y="197.5" width="142.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="200" width="105.4" height="2.9" fill="#bce7fc"/><rect x="402" y="200" width="142.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="202.5" width="105.4" height="2.9" fill="#bce7fc"/><rect x="402" y="202.5" width="142.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="205" width="105.4" height="2.9" fill="#bce7fc"/><rect x="402" y="205" width="142.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="207.5" width="105.4" height="2.9" fill="#bce7fc"/><rect x="402" y="207.5" width="142.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="210" width="107.9" height="2.9" fill="#bce7fc"/><rect x="404.5" y="210" width="140.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="212.5" width="107.9" height="2.9" fill="#bce7fc"/><rect x="404.5" y="212.5" width="140.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="215" width="107.9" height="2.9" fill="#bce7fc"/><rect x="404.5" y="215" width="140.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="217.5" width="110.4" height="2.9" fill="#bce7fc"/><rect x="407" y="217.5" width="137.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="220" width="110.4" height="2.9" fill="#bce7fc"/><rect x="407" y="220" width="137.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="222.5" width="110.4" height="2.9" fill="#bce7fc"/><rect x="407" y="222.5" width="137.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="225" width="110.4" height="2.9" fill="#bce7fc"/><rect x="407" y="225" width="137.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="227.5" width="105.4" height="2.9" fill="#bce7fc"/><rect x="402" y="227.5" width="142.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="230" width="100.4" height="2.9" fill="#bce7fc"/><rect x="397" y="230" width="147.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="232.5" width="97.9" height="2.9" fill="#bce7fc"/><rect x="394.5" y="232.5" width="150.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="235" width="92.9" height="2.9" fill="#bce7fc"/><rect x="389.5" y="235" width="155.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="237.5" width="92.9" height="2.9" fill="#bce7fc"/><rect x="389.5" y="237.5" width="155.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="240" width="90.4" height="2.9" fill="#bce7fc"/><rect x="387" y="240" width="157.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="242.5" width="90.4" height="2.9" fill="#bce7fc"/><rect x="387" y="242.5" width="157.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="245" width="87.9" height="2.9" fill="#bce7fc"/><rect x="384.5" y="245" width="160.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="247.5" width="87.9" height="2.9" fill="#bce7fc"/><rect x="384.5" y="247.5" width="160.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="250" width="87.9" height="2.9" fill="#bce7fc"/><rect x="384.5" y="250" width="160.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="252.5" width="85.4" height="2.9" fill="#bce7fc"/><rect x="382" y="252.5" width="162.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="255" width="85.4" height="2.9" fill="#bce7fc"/><rect x="382" y="255" width="162.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="257.5" width="85.4" height="2.9" fill="#bce7fc"/><rect x="382" y="257.5" width="162.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="260" width="82.9" height="2.9" fill="#bce7fc"/><rect x="379.5" y="260" width="165.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="262.5" width="82.9" height="2.9" fill="#bce7fc"/><rect x="379.5" y="262.5" width="165.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="265" width="80.4" height="2.9" fill="#bce7fc"/><rect x="377" y="265" width="167.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="267.5" width="80.4" height="2.9" fill="#bce7fc"/><rect x="377" y="267.5" width="167.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="270" width="80.4" height="2.9" fill="#bce7fc"/><rect x="377" y="270" width="167.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="272.5" width="77.9" height="2.9" fill="#bce7fc"/><rect x="374.5" y="272.5" width="170.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="275" width="77.9" height="2.9" fill="#bce7fc"/><rect x="374.5" y="275" width="170.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="277.5" width="77.9" height="2.9" fill="#bce7fc"/><rect x="374.5" y="277.5" width="170.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="280" width="75.4" height="2.9" fill="#bce7fc"/><rect x="372" y="280" width="172.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="282.5" width="75.4" height="2.9" fill="#bce7fc"/><rect x="372" y="282.5" width="172.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="285" width="72.9" height="2.9" fill="#bce7fc"/><rect x="369.5" y="285" width="175.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="287.5" width="72.9" height="2.9" fill="#bce7fc"/><rect x="369.5" y="287.5" width="175.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="290" width="72.9" height="2.9" fill="#bce7fc"/><rect x="369.5" y="290" width="175.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="292.5" width="70.4" height="2.9" fill="#bce7fc"/><rect x="367" y="292.5" width="177.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="295" width="70.4" height="2.9" fill="#bce7fc"/><rect x="367" y="295" width="177.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="297.5" width="70.4" height="2.9" fill="#bce7fc"/><rect x="367" y="297.5" width="177.9" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="300" width="67.9" height="2.9" fill="#bce7fc"/><rect x="364.5" y="300" width="180.4" height="2.9" fill="#fdee9c"/>
+<rect x="297" y="302.5" width="67.9" height="2.9" fill="#bce7fc"/><rect x="364.5" y="302.5" width="180.4" height="2.9" fill="#fdee9c"/>
+</g>
+<path d="M507 20v2.5M507 22.5v2.5M504.5 25h2.5M504.5 25v2.5M504.5 27.5v2.5M502 30h2.5M502 30v2.5M499.5 32.5h2.5M499.5 32.5v2.5M499.5 35v2.5M497 37.5h2.5M497 37.5v2.5M494.5 40h2.5M494.5 40v2.5M494.5 42.5v2.5M492 45h2.5M492 45v2.5M492 47.5v2.5M489.5 50h2.5M489.5 50v2.5M487 52.5h2.5M487 52.5v2.5M487 55v2.5M484.5 57.5h2.5M484.5 57.5v2.5M482 60h2.5M482 60v2.5M297 65h2.5M482 62.5v2.5M479.5 65h2.5M299.5 65v2.5M299.5 67.5h2.5M302 67.5h2.5M479.5 65v2.5M304.5 67.5v2.5M304.5 70h2.5M479.5 67.5v2.5M477 70h2.5M307 70v2.5M307 72.5h2.5M477 70v2.5M474.5 72.5h2.5M309.5 72.5v2.5M309.5 75h2.5M312 75h2.5M474.5 72.5v2.5M314.5 75v2.5M314.5 77.5h2.5M317 77.5h2.5M319.5 77.5h2.5M474.5 75v2.5M472 77.5h2.5M322 77.5v2.5M322 80h2.5M324.5 80h2.5M327 80h2.5M329.5 80h2.5M472 77.5v2.5M469.5 80h2.5M332 80v2.5M332 82.5h2.5M334.5 82.5h2.5M337 82.5h2.5M339.5 82.5h2.5M469.5 80v2.5M342 82.5v2.5M342 85h2.5M344.5 85h2.5M347 85h2.5M349.5 85h2.5M469.5 82.5v2.5M467 85h2.5M352 85v2.5M352 87.5h2.5M354.5 87.5h2.5M357 87.5h2.5M359.5 87.5h2.5M362 87.5h2.5M467 85v2.5M364.5 87.5v2.5M364.5 90h2.5M367 90h2.5M369.5 90h2.5M372 90h2.5M467 87.5v2.5M464.5 90h2.5M374.5 90v2.5M374.5 92.5h2.5M377 92.5h2.5M379.5 92.5h2.5M382 92.5h2.5M464.5 90v2.5M462 92.5h2.5M384.5 92.5v2.5M384.5 95h2.5M387 95h2.5M389.5 95h2.5M392 95h2.5M462 92.5v2.5M394.5 95v2.5M394.5 97.5h2.5M397 97.5h2.5M399.5 97.5h2.5M402 97.5h2.5M462 95v2.5M459.5 97.5h2.5M404.5 97.5v2.5M404.5 100h2.5M407 100h2.5M459.5 97.5v2.5M457 100h2.5M409.5 100v2.5M457 100v2.5M409.5 102.5v2.5M409.5 105h2.5M457 102.5v2.5M412 105v2.5M457 105v2.5M412 107.5v2.5M412 110h2.5M457 107.5v2.5M414.5 110v2.5M457 110v2.5M414.5 112.5v2.5M457 112.5v2.5M414.5 115v2.5M414.5 117.5h2.5M452 117.5h2.5M457 115v2.5M454.5 117.5h2.5M417 117.5v2.5M452 117.5v2.5M417 120v2.5M417 122.5h2.5M452 120v2.5M419.5 122.5v2.5M452 122.5v2.5M452 125h2.5M419.5 125v2.5M419.5 127.5h2.5M454.5 125v2.5M422 127.5v2.5M454.5 127.5v2.5M422 130v2.5M422 132.5h2.5M454.5 130v2.5M454.5 132.5h2.5M424.5 132.5v2.5M457 132.5v2.5M457 135h2.5M472 135h2.5M474.5 135h2.5M424.5 135v2.5M424.5 137.5h2.5M459.5 135v2.5M459.5 137.5h2.5M462 137.5h2.5M464.5 137.5h2.5M472 135v2.5M477 135v2.5M427 137.5v2.5M467 137.5v2.5M464.5 140h2.5M472 137.5v2.5M472 140h2.5M477 137.5v2.5M474.5 140h2.5M427 140v2.5M427 142.5h2.5M464.5 140v2.5M429.5 142.5v2.5M427 145h2.5M464.5 142.5v2.5M462 145h2.5M427 145v2.5M424.5 147.5h2.5M462 145v2.5M424.5 147.5v2.5M422 150h2.5M462 147.5v2.5M422 150v2.5M419.5 152.5h2.5M462 150v2.5M462 152.5h2.5M414.5 155h2.5M419.5 152.5v2.5M417 155h2.5M464.5 152.5v2.5M464.5 155h2.5M467 155h2.5M414.5 155v2.5M412 157.5h2.5M469.5 155v2.5M469.5 157.5h2.5M412 157.5v2.5M409.5 160h2.5M472 157.5v2.5M472 160h2.5M474.5 160h2.5M409.5 160v2.5M407 162.5h2.5M477 160v2.5M477 162.5h2.5M494.5 162.5h2.5M497 162.5h2.5M499.5 162.5h2.5M502 162.5h2.5M407 162.5v2.5M404.5 165h2.5M479.5 162.5v2.5M479.5 165h2.5M482 165h2.5M487 165h2.5M489.5 165h2.5M494.5 162.5v2.5M492 165h2.5M504.5 162.5v2.5M504.5 165h2.5M507 165h2.5M509.5 165h2.5M404.5 165v2.5M404.5 167.5h2.5M484.5 165v2.5M487 165v2.5M484.5 167.5h2.5M512 165v2.5M512 167.5h2.5M514.5 167.5h2.5M517 167.5h2.5M519.5 167.5h2.5M407 167.5v2.5M407 170h2.5M522 167.5v2.5M522 170h2.5M524.5 170h2.5M527 170h2.5M529.5 170h2.5M532 170h2.5M534.5 170h2.5M409.5 170v2.5M537 170v2.5M537 172.5h2.5M539.5 172.5h2.5M542 172.5h2.5M409.5 172.5v2.5M409.5 175h2.5M412 175v2.5M412 177.5v2.5M409.5 180h2.5M409.5 180v2.5M409.5 182.5v2.5M407 185h2.5M407 185v2.5M407 187.5v2.5M407 190v2.5M404.5 192.5h2.5M404.5 192.5v2.5M404.5 195v2.5M402 197.5h2.5M402 197.5v2.5M402 200v2.5M402 202.5v2.5M402 205v2.5M402 207.5v2.5M402 210h2.5M404.5 210v2.5M404.5 212.5v2.5M404.5 215v2.5M404.5 217.5h2.5M407 217.5v2.5M407 220v2.5M407 222.5v2.5M402 227.5h2.5M407 225v2.5M404.5 227.5h2.5M397 230h2.5M402 227.5v2.5M399.5 230h2.5M397 230v2.5M394.5 232.5h2.5M389.5 235h2.5M394.5 232.5v2.5M392 235h2.5M389.5 235v2.5M389.5 237.5v2.5M387 240h2.5M387 240v2.5M387 242.5v2.5M384.5 245h2.5M384.5 245v2.5M384.5 247.5v2.5M384.5 250v2.5M382 252.5h2.5M382 252.5v2.5M382 255v2.5M382 257.5v2.5M379.5 260h2.5M379.5 260v2.5M379.5 262.5v2.5M377 265h2.5M377 265v2.5M377 267.5v2.5M377 270v2.5M374.5 272.5h2.5M374.5 272.5v2.5M374.5 275v2.5M374.5 277.5v2.5M372 280h2.5M372 280v2.5M372 282.5v2.5M369.5 285h2.5M369.5 285v2.5M369.5 287.5v2.5M369.5 290v2.5M367 292.5h2.5M367 292.5v2.5M367 295v2.5M367 297.5v2.5M364.5 300h2.5M364.5 300v2.5M364.5 302.5v2.5" stroke="#141414" stroke-width="2" fill="none" stroke-linecap="square"/>
+<circle cx="435.2" cy="42.7" r="6.5" fill="#FFB86B" stroke="#141414" stroke-width="2"/>
+<circle cx="463.6" cy="69.3" r="6.5" fill="#FFB86B" stroke="#141414" stroke-width="2"/>
+<circle cx="392" cy="96" r="6.5" fill="#FFB86B" stroke="#141414" stroke-width="2"/>
+<circle cx="492.4" cy="201.8" r="6.5" fill="#FFB86B" stroke="#141414" stroke-width="2"/>
+<circle cx="435.2" cy="228.1" r="6.5" fill="#FFB86B" stroke="#141414" stroke-width="2"/>
+<circle cx="463.6" cy="254.7" r="6.5" fill="#FFB86B" stroke="#141414" stroke-width="2"/>
+<circle cx="492.4" cy="69.3" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<circle cx="520.9" cy="96" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<circle cx="348.8" cy="122.6" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<circle cx="406.8" cy="162.2" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<circle cx="320.7" cy="201.8" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<circle cx="378" cy="281" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<rect x="297" y="20" width="247" height="284.8" fill="none" stroke="#141414" stroke-width="2"/>
+<text x="420.4" y="324.8" font-size="12" text-anchor="middle">k = 3 regions</text>
+</svg>
+      <figcaption>Left: the 3 nearest neighbours of × (one orange, two blue) ⇒ blue. Right: the same vote at every location; the black line is the \(k = 3\) decision boundary.</figcaption>
+    </figure>
+    <p>Nearest neighbour gives <strong>non-linear</strong> decision boundaries in general. With the Euclidean distance the boundary is made of straight pieces (piecewise linear); it is a single straight line only in special cases, such as two training points. <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=17">KNN · Class 1 p.17</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=18">KNN · Class 1 p.18</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=8">Summary · KNN p.8</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="voronoi" data-short="k = 1: the Voronoi diagram">\(k = 1\): the Voronoi diagram</h2>
+    <p>With \(k = 1\) and the Euclidean distance, the decision regions can be drawn directly. Take two data points, join them, and draw the <strong>perpendicular bisector</strong> of the joining segment. Every location on one side is automatically closer to the point on that side. Do this for every pair of neighbouring points and the plane breaks into cells, one around each training point.</p>
+    <div class="box green" id="voronoi-def">
+      <span class="tag">Definition · Voronoi diagram</span>
+      <p>Each cell (a <strong>polyhedron</strong>: a polygon in 2D, a polyhedron in 3D) is the region of feature space that is in the nearest neighbourhood of one training instance. Colour each cell by its point's label and you have the 1NN classifier; the 1NN decision boundary is made of the cell edges that separate cells of different labels.</p>
+    </div>
+    <figure>
+<svg style="max-width:640px" viewBox="0 0 563 344" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Left: two points joined by a segment and its perpendicular bisector; every location on one side is closer to that point. Right: the cells of all twelve points, coloured by label; the 1-NN boundary is the cell edges between different colours">
+<rect x="1.5" y="1.5" width="560" height="341" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<defs><marker id="va" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs>
+<rect x="20" y="20" width="247" height="284.8" fill="#fff" stroke="#141414" stroke-width="2"/>
+<path d="M20 304.8L245.4 304.8L32.3 20L20 20Z" fill="#FFB86B" fill-opacity="0.45"/>
+<path d="M245.4 304.8L267 304.8L267 20L32.3 20Z" fill="#86D3FA" fill-opacity="0.45"/>
+<line x1="245.4" y1="304.8" x2="32.3" y2="20" stroke="#141414" stroke-width="3"/>
+<line x1="94.1" y1="205.7" x2="192.9" y2="131.4" stroke="#141414" stroke-width="1.6" stroke-dasharray="5 4"/>
+<circle cx="94.1" cy="205.7" r="7" fill="#FFB86B" stroke="#141414" stroke-width="2.2"/>
+<circle cx="192.9" cy="131.4" r="7" fill="#86D3FA" stroke="#141414" stroke-width="2.2"/>
+<text x="84.1" y="227.7" font-size="13" text-anchor="middle" font-style="italic">p</text>
+<text x="204.9" y="121.4" font-size="13" text-anchor="middle" font-style="italic">q</text>
+<text x="143.5" y="324.8" font-size="12" text-anchor="middle">join, then bisect at right angles</text>
+<rect x="20" y="20" width="247" height="284.8" fill="none" stroke="#141414" stroke-width="2"/>
+<rect x="297" y="20" width="247" height="284.8" fill="#fff"/>
+<path d="M352.8 20L480.6 20L478 25.4L426.9 80.1Z" fill="#FBE04B" fill-opacity="0.55" stroke="#141414" stroke-width="1" stroke-dasharray="4 3"/>
+<path d="M441.6 119.7L426.9 80.1L478 25.4L478 113.2L467.6 135.6Z" fill="#FBE04B" fill-opacity="0.55" stroke="#141414" stroke-width="1" stroke-dasharray="4 3"/>
+<path d="M315.3 20L352.8 20L426.9 80.1L441.6 119.7L384.6 132.4Z" fill="#FBE04B" fill-opacity="0.55" stroke="#141414" stroke-width="1" stroke-dasharray="4 3"/>
+<path d="M543.9 158.9L543.9 264.1L467.2 222.4L449.1 183L469.5 138.9Z" fill="#FBE04B" fill-opacity="0.55" stroke="#141414" stroke-width="1" stroke-dasharray="4 3"/>
+<path d="M376.4 221.9L378.3 213.6L449.1 183L467.2 222.4L421.7 270.9Z" fill="#FBE04B" fill-opacity="0.55" stroke="#141414" stroke-width="1" stroke-dasharray="4 3"/>
+<path d="M543.9 264.1L543.9 304.8L432.1 304.8L421.7 270.9L467.2 222.4Z" fill="#FBE04B" fill-opacity="0.55" stroke="#141414" stroke-width="1" stroke-dasharray="4 3"/>
+<path d="M480.6 20L543.9 20L543.9 42.9L478 113.2L478 25.4Z" fill="#86D3FA" fill-opacity="0.55" stroke="#141414" stroke-width="1" stroke-dasharray="4 3"/>
+<path d="M543.9 42.9L543.9 158.9L469.5 138.9L467.6 135.6L478 113.2Z" fill="#86D3FA" fill-opacity="0.55" stroke="#141414" stroke-width="1" stroke-dasharray="4 3"/>
+<path d="M297 20L315.3 20L384.6 132.4L358.5 170.6L297 148.8Z" fill="#86D3FA" fill-opacity="0.55" stroke="#141414" stroke-width="1" stroke-dasharray="4 3"/>
+<path d="M384.6 132.4L441.6 119.7L467.6 135.6L469.5 138.9L449.1 183L378.3 213.6L358.5 170.6Z" fill="#86D3FA" fill-opacity="0.55" stroke="#141414" stroke-width="1" stroke-dasharray="4 3"/>
+<path d="M297 279.3L297 148.8L358.5 170.6L378.3 213.6L376.4 221.9Z" fill="#86D3FA" fill-opacity="0.55" stroke="#141414" stroke-width="1" stroke-dasharray="4 3"/>
+<path d="M432.1 304.8L297 304.8L297 279.3L376.4 221.9L421.7 270.9Z" fill="#86D3FA" fill-opacity="0.55" stroke="#141414" stroke-width="1" stroke-dasharray="4 3"/>
+<line x1="480.6" y1="20" x2="478" y2="25.4" stroke="#141414" stroke-width="3"/>
+<line x1="478" y1="25.4" x2="478" y2="113.2" stroke="#141414" stroke-width="3"/>
+<line x1="478" y1="113.2" x2="467.6" y2="135.6" stroke="#141414" stroke-width="3"/>
+<line x1="467.6" y1="135.6" x2="441.6" y2="119.7" stroke="#141414" stroke-width="3"/>
+<line x1="441.6" y1="119.7" x2="384.6" y2="132.4" stroke="#141414" stroke-width="3"/>
+<line x1="384.6" y1="132.4" x2="315.3" y2="20" stroke="#141414" stroke-width="3"/>
+<line x1="449.1" y1="183" x2="469.5" y2="138.9" stroke="#141414" stroke-width="3"/>
+<line x1="469.5" y1="138.9" x2="543.9" y2="158.9" stroke="#141414" stroke-width="3"/>
+<line x1="376.4" y1="221.9" x2="378.3" y2="213.6" stroke="#141414" stroke-width="3"/>
+<line x1="378.3" y1="213.6" x2="449.1" y2="183" stroke="#141414" stroke-width="3"/>
+<line x1="421.7" y1="270.9" x2="376.4" y2="221.9" stroke="#141414" stroke-width="3"/>
+<line x1="432.1" y1="304.8" x2="421.7" y2="270.9" stroke="#141414" stroke-width="3"/>
+<circle cx="435.2" cy="42.7" r="6.5" fill="#FFB86B" stroke="#141414" stroke-width="2"/>
+<circle cx="463.6" cy="69.3" r="6.5" fill="#FFB86B" stroke="#141414" stroke-width="2"/>
+<circle cx="392" cy="96" r="6.5" fill="#FFB86B" stroke="#141414" stroke-width="2"/>
+<circle cx="492.4" cy="201.8" r="6.5" fill="#FFB86B" stroke="#141414" stroke-width="2"/>
+<circle cx="435.2" cy="228.1" r="6.5" fill="#FFB86B" stroke="#141414" stroke-width="2"/>
+<circle cx="463.6" cy="254.7" r="6.5" fill="#FFB86B" stroke="#141414" stroke-width="2"/>
+<circle cx="492.4" cy="69.3" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<circle cx="520.9" cy="96" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<circle cx="348.8" cy="122.6" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<circle cx="406.8" cy="162.2" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<circle cx="320.7" cy="201.8" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<circle cx="378" cy="281" r="6.5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<rect x="297" y="20" width="247" height="284.8" fill="none" stroke="#141414" stroke-width="2"/>
+<text x="420.4" y="324.8" font-size="12" text-anchor="middle">k = 1: Voronoi cells</text>
+</svg>
+      <figcaption>Left: join \(p\) and \(q\) and bisect at right angles; each side belongs to its point. Right: the cells of the same twelve points as above; thin dashed edges separate same-label cells, thick edges form the 1NN boundary.</figcaption>
+    </figure>
+    <p>The bisector construction is for the Euclidean distance. Under another distance the "equally far" set has another shape (see <a class="xref" href="#norm-boundary">the norm example</a>). <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=24">KNN · Class 2 p.24</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=25">KNN · Class 2 p.25</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=27">KNN · Class 2 p.27</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=12">Summary · KNN p.12</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=17">Combat · kNN &amp; Clust. p.17</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="choosing-k" data-short="Small k or large k?">Small \(k\) or large \(k\)?</h2>
+    <p>Which gives the more complex decision boundary, a small \(k\) or a large \(k\)? A small one. Suppose a single blue point sits among orange points. With \(k = 1\), any test point that falls near it is told "blue", so the boundary forms a small blue island around that one point. Every such point adds an island, and the boundary becomes jagged and complex. With \(k = 15\) or \(k = 100\), that lone point is out-voted by its neighbours, and the boundary becomes smooth.</p>
+    <figure>
+<svg style="max-width:640px" viewBox="0 0 563 318" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Schematic: the same overlapping two-class sample classified with k = 1 (jagged boundary with islands around single points) and with k = 100 (almost straight boundary that misses the bends of the dashed true boundary)">
+<rect x="1.5" y="1.5" width="560" height="315" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<clipPath id="k1clip"><rect x="20" y="34" width="250" height="250"/></clipPath><g clip-path="url(#k1clip)">
+<rect x="20" y="34" width="250" height="250" fill="#bce7fc"/><g fill="#fdee9c">
+<rect x="90.8" y="259.0" width="6.5" height="2.4"/>
+<rect x="84.6" y="256.9" width="10.7" height="2.4"/>
+<rect x="172.1" y="256.9" width="14.9" height="2.4"/>
+<rect x="78.3" y="254.8" width="17.0" height="2.4"/>
+<rect x="163.8" y="254.8" width="21.1" height="2.4"/>
+<rect x="72.1" y="252.8" width="23.2" height="2.4"/>
+<rect x="147.1" y="252.8" width="37.8" height="2.4"/>
+<rect x="70.0" y="250.7" width="25.3" height="2.4"/>
+<rect x="145.0" y="250.7" width="37.8" height="2.4"/>
+<rect x="70.0" y="248.6" width="23.2" height="2.4"/>
+<rect x="142.9" y="248.6" width="37.8" height="2.4"/>
+<rect x="70.0" y="246.5" width="23.2" height="2.4"/>
+<rect x="140.8" y="246.5" width="37.8" height="2.4"/>
+<rect x="72.1" y="244.4" width="19.1" height="2.4"/>
+<rect x="140.8" y="244.4" width="35.7" height="2.4"/>
+<rect x="78.3" y="242.3" width="12.8" height="2.4"/>
+<rect x="138.8" y="242.3" width="33.6" height="2.4"/>
+<rect x="84.6" y="240.2" width="4.5" height="2.4"/>
+<rect x="138.8" y="240.2" width="35.7" height="2.4"/>
+<rect x="138.8" y="238.2" width="35.7" height="2.4"/>
+<rect x="126.3" y="236.1" width="2.4" height="2.4"/>
+<rect x="138.8" y="236.1" width="27.4" height="2.4"/>
+<rect x="170.0" y="236.1" width="4.5" height="2.4"/>
+<rect x="117.9" y="234.0" width="10.7" height="2.4"/>
+<rect x="140.8" y="234.0" width="23.2" height="2.4"/>
+<rect x="170.0" y="234.0" width="4.5" height="2.4"/>
+<rect x="115.8" y="231.9" width="12.8" height="2.4"/>
+<rect x="142.9" y="231.9" width="21.1" height="2.4"/>
+<rect x="172.1" y="231.9" width="2.4" height="2.4"/>
+<rect x="113.8" y="229.8" width="14.9" height="2.4"/>
+<rect x="145.0" y="229.8" width="19.1" height="2.4"/>
+<rect x="172.1" y="229.8" width="4.5" height="2.4"/>
+<rect x="109.6" y="227.8" width="19.1" height="2.4"/>
+<rect x="147.1" y="227.8" width="17.0" height="2.4"/>
+<rect x="174.2" y="227.8" width="2.4" height="2.4"/>
+<rect x="67.9" y="225.7" width="14.9" height="2.4"/>
+<rect x="107.5" y="225.7" width="21.1" height="2.4"/>
+<rect x="149.2" y="225.7" width="14.9" height="2.4"/>
+<rect x="65.8" y="223.6" width="17.0" height="2.4"/>
+<rect x="107.5" y="223.6" width="21.1" height="2.4"/>
+<rect x="153.3" y="223.6" width="8.6" height="2.4"/>
+<rect x="65.8" y="221.5" width="17.0" height="2.4"/>
+<rect x="107.5" y="221.5" width="21.1" height="2.4"/>
+<rect x="155.4" y="221.5" width="6.5" height="2.4"/>
+<rect x="63.8" y="219.4" width="19.1" height="2.4"/>
+<rect x="109.6" y="219.4" width="19.1" height="2.4"/>
+<rect x="157.5" y="219.4" width="4.5" height="2.4"/>
+<rect x="61.7" y="217.3" width="21.1" height="2.4"/>
+<rect x="109.6" y="217.3" width="19.1" height="2.4"/>
+<rect x="157.5" y="217.3" width="10.7" height="2.4"/>
+<rect x="20.0" y="215.2" width="19.1" height="2.4"/>
+<rect x="61.7" y="215.2" width="21.1" height="2.4"/>
+<rect x="111.7" y="215.2" width="17.0" height="2.4"/>
+<rect x="157.5" y="215.2" width="14.9" height="2.4"/>
+<rect x="184.6" y="215.2" width="4.5" height="2.4"/>
+<rect x="20.0" y="213.2" width="17.0" height="2.4"/>
+<rect x="59.6" y="213.2" width="23.2" height="2.4"/>
+<rect x="111.7" y="213.2" width="17.0" height="2.4"/>
+<rect x="155.4" y="213.2" width="19.1" height="2.4"/>
+<rect x="176.2" y="213.2" width="17.0" height="2.4"/>
+<rect x="20.0" y="211.1" width="17.0" height="2.4"/>
+<rect x="59.6" y="211.1" width="23.2" height="2.4"/>
+<rect x="113.8" y="211.1" width="14.9" height="2.4"/>
+<rect x="153.3" y="211.1" width="42.0" height="2.4"/>
+<rect x="20.0" y="209.0" width="17.0" height="2.4"/>
+<rect x="63.8" y="209.0" width="19.1" height="2.4"/>
+<rect x="113.8" y="209.0" width="14.9" height="2.4"/>
+<rect x="153.3" y="209.0" width="44.0" height="2.4"/>
+<rect x="20.0" y="206.9" width="17.0" height="2.4"/>
+<rect x="70.0" y="206.9" width="12.8" height="2.4"/>
+<rect x="115.8" y="206.9" width="12.8" height="2.4"/>
+<rect x="151.2" y="206.9" width="50.3" height="2.4"/>
+<rect x="20.0" y="204.8" width="14.9" height="2.4"/>
+<rect x="76.2" y="204.8" width="6.5" height="2.4"/>
+<rect x="105.4" y="204.8" width="23.2" height="2.4"/>
+<rect x="149.2" y="204.8" width="52.4" height="2.4"/>
+<rect x="20.0" y="202.8" width="14.9" height="2.4"/>
+<rect x="53.3" y="202.8" width="2.4" height="2.4"/>
+<rect x="80.4" y="202.8" width="2.4" height="2.4"/>
+<rect x="105.4" y="202.8" width="23.2" height="2.4"/>
+<rect x="149.2" y="202.8" width="50.3" height="2.4"/>
+<rect x="20.0" y="200.7" width="14.9" height="2.4"/>
+<rect x="51.2" y="200.7" width="4.5" height="2.4"/>
+<rect x="80.4" y="200.7" width="6.5" height="2.4"/>
+<rect x="103.3" y="200.7" width="25.3" height="2.4"/>
+<rect x="147.1" y="200.7" width="52.4" height="2.4"/>
+<rect x="20.0" y="198.6" width="14.9" height="2.4"/>
+<rect x="49.2" y="198.6" width="8.6" height="2.4"/>
+<rect x="78.3" y="198.6" width="8.6" height="2.4"/>
+<rect x="103.3" y="198.6" width="25.3" height="2.4"/>
+<rect x="142.9" y="198.6" width="56.6" height="2.4"/>
+<rect x="20.0" y="196.5" width="12.8" height="2.4"/>
+<rect x="47.1" y="196.5" width="10.7" height="2.4"/>
+<rect x="76.2" y="196.5" width="10.7" height="2.4"/>
+<rect x="103.3" y="196.5" width="27.4" height="2.4"/>
+<rect x="136.7" y="196.5" width="17.0" height="2.4"/>
+<rect x="159.6" y="196.5" width="23.2" height="2.4"/>
+<rect x="20.0" y="194.4" width="17.0" height="2.4"/>
+<rect x="45.0" y="194.4" width="14.9" height="2.4"/>
+<rect x="74.2" y="194.4" width="10.7" height="2.4"/>
+<rect x="103.3" y="194.4" width="52.4" height="2.4"/>
+<rect x="20.0" y="192.3" width="39.9" height="2.4"/>
+<rect x="72.1" y="192.3" width="12.8" height="2.4"/>
+<rect x="101.2" y="192.3" width="54.5" height="2.4"/>
+<rect x="20.0" y="190.2" width="39.9" height="2.4"/>
+<rect x="70.0" y="190.2" width="12.8" height="2.4"/>
+<rect x="95.0" y="190.2" width="60.7" height="2.4"/>
+<rect x="20.0" y="188.2" width="42.0" height="2.4"/>
+<rect x="67.9" y="188.2" width="12.8" height="2.4"/>
+<rect x="95.0" y="188.2" width="62.8" height="2.4"/>
+<rect x="20.0" y="186.1" width="42.0" height="2.4"/>
+<rect x="65.8" y="186.1" width="14.9" height="2.4"/>
+<rect x="95.0" y="186.1" width="62.8" height="2.4"/>
+<rect x="20.0" y="184.0" width="58.6" height="2.4"/>
+<rect x="95.0" y="184.0" width="64.9" height="2.4"/>
+<rect x="20.0" y="181.9" width="56.6" height="2.4"/>
+<rect x="95.0" y="181.9" width="64.9" height="2.4"/>
+<rect x="195.0" y="181.9" width="4.5" height="2.4"/>
+<rect x="20.0" y="179.8" width="56.6" height="2.4"/>
+<rect x="95.0" y="179.8" width="64.9" height="2.4"/>
+<rect x="190.8" y="179.8" width="10.7" height="2.4"/>
+<rect x="20.0" y="177.8" width="54.5" height="2.4"/>
+<rect x="92.9" y="177.8" width="83.6" height="2.4"/>
+<rect x="188.8" y="177.8" width="14.9" height="2.4"/>
+<rect x="20.0" y="175.7" width="52.4" height="2.4"/>
+<rect x="78.3" y="175.7" width="100.3" height="2.4"/>
+<rect x="184.6" y="175.7" width="21.1" height="2.4"/>
+<rect x="20.0" y="173.6" width="46.1" height="2.4"/>
+<rect x="80.4" y="173.6" width="17.0" height="2.4"/>
+<rect x="109.6" y="173.6" width="71.1" height="2.4"/>
+<rect x="182.5" y="173.6" width="23.2" height="2.4"/>
+<rect x="20.0" y="171.5" width="46.1" height="2.4"/>
+<rect x="82.5" y="171.5" width="14.9" height="2.4"/>
+<rect x="111.7" y="171.5" width="96.1" height="2.4"/>
+<rect x="20.0" y="169.4" width="48.2" height="2.4"/>
+<rect x="84.6" y="169.4" width="12.8" height="2.4"/>
+<rect x="113.8" y="169.4" width="92.0" height="2.4"/>
+<rect x="20.0" y="167.3" width="50.3" height="2.4"/>
+<rect x="86.7" y="167.3" width="8.6" height="2.4"/>
+<rect x="113.8" y="167.3" width="92.0" height="2.4"/>
+<rect x="20.0" y="165.2" width="54.5" height="2.4"/>
+<rect x="88.8" y="165.2" width="6.5" height="2.4"/>
+<rect x="115.8" y="165.2" width="89.9" height="2.4"/>
+<rect x="20.0" y="163.2" width="56.6" height="2.4"/>
+<rect x="90.8" y="163.2" width="6.5" height="2.4"/>
+<rect x="113.8" y="163.2" width="92.0" height="2.4"/>
+<rect x="20.0" y="161.1" width="60.7" height="2.4"/>
+<rect x="88.8" y="161.1" width="10.7" height="2.4"/>
+<rect x="109.6" y="161.1" width="96.1" height="2.4"/>
+<rect x="20.0" y="159.0" width="62.8" height="2.4"/>
+<rect x="88.8" y="159.0" width="12.8" height="2.4"/>
+<rect x="103.3" y="159.0" width="100.3" height="2.4"/>
+<rect x="20.0" y="156.9" width="64.9" height="2.4"/>
+<rect x="88.8" y="156.9" width="112.8" height="2.4"/>
+<rect x="20.0" y="154.8" width="10.7" height="2.4"/>
+<rect x="38.8" y="154.8" width="44.0" height="2.4"/>
+<rect x="90.8" y="154.8" width="108.6" height="2.4"/>
+<rect x="20.0" y="152.8" width="2.4" height="2.4"/>
+<rect x="38.8" y="152.8" width="44.0" height="2.4"/>
+<rect x="92.9" y="152.8" width="106.6" height="2.4"/>
+<rect x="38.8" y="150.7" width="44.0" height="2.4"/>
+<rect x="92.9" y="150.7" width="110.7" height="2.4"/>
+<rect x="38.8" y="148.6" width="167.0" height="2.4"/>
+<rect x="38.8" y="146.5" width="171.1" height="2.4"/>
+<rect x="20.0" y="144.4" width="192.0" height="2.4"/>
+<rect x="20.0" y="142.3" width="194.1" height="2.4"/>
+<rect x="20.0" y="140.2" width="198.2" height="2.4"/>
+<rect x="20.0" y="138.2" width="196.1" height="2.4"/>
+<rect x="20.0" y="136.1" width="194.1" height="2.4"/>
+<rect x="20.0" y="134.0" width="192.0" height="2.4"/>
+<rect x="20.0" y="131.9" width="189.9" height="2.4"/>
+<rect x="20.0" y="129.8" width="187.8" height="2.4"/>
+<rect x="20.0" y="127.8" width="185.7" height="2.4"/>
+<rect x="20.0" y="125.7" width="181.6" height="2.4"/>
+<rect x="20.0" y="123.6" width="146.1" height="2.4"/>
+<rect x="167.9" y="123.6" width="31.6" height="2.4"/>
+<rect x="20.0" y="121.5" width="144.1" height="2.4"/>
+<rect x="172.1" y="121.5" width="27.4" height="2.4"/>
+<rect x="20.0" y="119.4" width="142.0" height="2.4"/>
+<rect x="176.2" y="119.4" width="23.2" height="2.4"/>
+<rect x="20.0" y="117.3" width="148.2" height="2.4"/>
+<rect x="178.3" y="117.3" width="21.1" height="2.4"/>
+<rect x="20.0" y="115.2" width="181.6" height="2.4"/>
+<rect x="20.0" y="113.2" width="181.6" height="2.4"/>
+<rect x="20.0" y="111.1" width="181.6" height="2.4"/>
+<rect x="20.0" y="109.0" width="179.5" height="2.4"/>
+<rect x="20.0" y="106.9" width="179.5" height="2.4"/>
+<rect x="20.0" y="104.8" width="179.5" height="2.4"/>
+<rect x="20.0" y="102.8" width="177.4" height="2.4"/>
+<rect x="20.0" y="100.7" width="177.4" height="2.4"/>
+<rect x="20.0" y="98.6" width="177.4" height="2.4"/>
+<rect x="20.0" y="96.5" width="175.3" height="2.4"/>
+<rect x="20.0" y="94.4" width="175.3" height="2.4"/>
+<rect x="20.0" y="92.3" width="177.4" height="2.4"/>
+<rect x="20.0" y="90.2" width="179.5" height="2.4"/>
+<rect x="20.0" y="88.2" width="179.5" height="2.4"/>
+<rect x="20.0" y="86.1" width="181.6" height="2.4"/>
+<rect x="20.0" y="84.0" width="181.6" height="2.4"/>
+<rect x="20.0" y="81.9" width="181.6" height="2.4"/>
+<rect x="20.0" y="79.8" width="181.6" height="2.4"/>
+<rect x="20.0" y="77.7" width="181.6" height="2.4"/>
+<rect x="20.0" y="75.7" width="183.6" height="2.4"/>
+<rect x="20.0" y="73.6" width="185.7" height="2.4"/>
+<rect x="20.0" y="71.5" width="192.0" height="2.4"/>
+<rect x="20.0" y="69.4" width="198.2" height="2.4"/>
+<rect x="20.0" y="67.3" width="198.2" height="2.4"/>
+<rect x="20.0" y="65.2" width="200.3" height="2.4"/>
+<rect x="20.0" y="63.2" width="200.3" height="2.4"/>
+<rect x="20.0" y="61.1" width="200.3" height="2.4"/>
+<rect x="20.0" y="59.0" width="196.1" height="2.4"/>
+<rect x="20.0" y="56.9" width="194.1" height="2.4"/>
+<rect x="20.0" y="54.8" width="189.9" height="2.4"/>
+<rect x="20.0" y="52.7" width="187.8" height="2.4"/>
+<rect x="20.0" y="50.7" width="185.7" height="2.4"/>
+<rect x="20.0" y="48.6" width="185.7" height="2.4"/>
+<rect x="20.0" y="46.5" width="185.7" height="2.4"/>
+<rect x="20.0" y="44.4" width="187.8" height="2.4"/>
+<rect x="20.0" y="42.3" width="187.8" height="2.4"/>
+<rect x="20.0" y="40.2" width="189.9" height="2.4"/>
+<rect x="20.0" y="38.2" width="189.9" height="2.4"/>
+<rect x="20.0" y="36.1" width="192.0" height="2.4"/>
+<rect x="20.0" y="34.0" width="192.0" height="2.4"/>
+</g>
+<path d="M91.9 261.1L90.8 260.0M94.0 261.1L91.9 261.1M96.0 261.1L94.0 261.1M97.1 260.0L96.0 261.1M85.6 259.0L84.6 258.0M87.7 259.0L85.6 259.0M89.8 259.0L87.7 259.0M90.8 260.0L89.8 259.0M96.0 259.0L95.0 258.0M97.1 260.0L96.0 259.0M173.1 259.0L172.1 258.0M175.2 259.0L173.1 259.0M177.3 259.0L175.2 259.0M179.4 259.0L177.3 259.0M181.5 259.0L179.4 259.0M183.5 259.0L181.5 259.0M185.6 259.0L183.5 259.0M186.7 258.0L185.6 259.0M79.4 256.9L78.3 255.9M81.5 256.9L79.4 256.9M83.5 256.9L81.5 256.9M84.6 258.0L83.5 256.9M95.0 258.0L95.0 255.9M164.8 256.9L163.8 255.9M166.9 256.9L164.8 256.9M169.0 256.9L166.9 256.9M171.0 256.9L169.0 256.9M172.1 258.0L171.0 256.9M185.6 256.9L184.6 255.9M186.7 258.0L185.6 256.9M73.1 254.8L72.1 253.8M75.2 254.8L73.1 254.8M77.3 254.8L75.2 254.8M78.3 255.9L77.3 254.8M95.0 255.9L95.0 253.8M148.1 254.8L147.1 253.8M150.2 254.8L148.1 254.8M152.3 254.8L150.2 254.8M154.4 254.8L152.3 254.8M156.5 254.8L154.4 254.8M158.5 254.8L156.5 254.8M160.6 254.8L158.5 254.8M162.7 254.8L160.6 254.8M163.8 255.9L162.7 254.8M184.6 255.9L184.6 253.8M71.0 252.8L70.0 251.7M72.1 253.8L71.0 252.8M95.0 253.8L95.0 251.7M146.0 252.8L145.0 251.7M147.1 253.8L146.0 252.8M183.5 252.8L182.5 251.7M184.6 253.8L183.5 252.8M70.0 251.7L70.0 249.6M94.0 250.7L92.9 249.6M95.0 251.7L94.0 250.7M144.0 250.7L142.9 249.6M145.0 251.7L144.0 250.7M181.5 250.7L180.4 249.6M182.5 251.7L181.5 250.7M70.0 249.6L70.0 247.5M92.9 249.6L92.9 247.5M141.9 248.6L140.8 247.5M142.9 249.6L141.9 248.6M179.4 248.6L178.3 247.5M180.4 249.6L179.4 248.6M70.0 247.5L71.0 246.5M72.1 245.5L71.0 246.5M91.9 246.5L90.8 245.5M92.9 247.5L91.9 246.5M140.8 247.5L140.8 245.5M177.3 246.5L176.2 245.5M178.3 247.5L177.3 246.5M72.1 245.5L73.1 244.4M75.2 244.4L73.1 244.4M77.3 244.4L75.2 244.4M78.3 243.4L77.3 244.4M90.8 245.5L90.8 243.4M139.8 244.4L138.8 243.4M140.8 245.5L139.8 244.4M173.1 244.4L172.1 243.4M175.2 244.4L173.1 244.4M176.2 245.5L175.2 244.4M78.3 243.4L79.4 242.3M81.5 242.3L79.4 242.3M83.5 242.3L81.5 242.3M84.6 241.3L83.5 242.3M89.8 242.3L88.8 241.3M90.8 243.4L89.8 242.3M138.8 243.4L138.8 241.3M172.1 243.4L173.1 242.3M174.2 241.3L173.1 242.3M84.6 241.3L85.6 240.2M87.7 240.2L85.6 240.2M88.8 241.3L87.7 240.2M138.8 241.3L138.8 239.2M174.2 241.3L174.2 239.2M127.3 238.2L126.2 237.1M128.3 237.1L127.3 238.2M138.8 239.2L138.8 237.1M166.9 238.2L165.8 237.1M169.0 238.2L166.9 238.2M170.0 237.1L169.0 238.2M174.2 239.2L174.2 237.1M119.0 236.1L117.9 235.0M121.0 236.1L119.0 236.1M123.1 236.1L121.0 236.1M125.2 236.1L123.1 236.1M126.2 237.1L125.2 236.1M128.3 237.1L128.3 235.0M138.8 237.1L139.8 236.1M140.8 235.0L139.8 236.1M164.8 236.1L163.8 235.0M165.8 237.1L164.8 236.1M170.0 237.1L170.0 235.0M174.2 237.1L174.2 235.0M116.9 234.0L115.8 233.0M117.9 235.0L116.9 234.0M128.3 235.0L128.3 233.0M140.8 235.0L141.9 234.0M142.9 233.0L141.9 234.0M163.8 235.0L163.8 233.0M170.0 235.0L171.0 234.0M172.1 233.0L171.0 234.0M174.2 235.0L174.2 233.0M114.8 231.9L113.8 230.9M115.8 233.0L114.8 231.9M128.3 233.0L128.3 230.9M142.9 233.0L144.0 231.9M145.0 230.9L144.0 231.9M163.8 233.0L163.8 230.9M172.1 233.0L172.1 230.9M174.2 233.0L175.2 231.9M176.2 230.9L175.2 231.9M110.6 229.8L109.6 228.8M112.7 229.8L110.6 229.8M113.8 230.9L112.7 229.8M128.3 230.9L128.3 228.8M145.0 230.9L146.0 229.8M147.1 228.8L146.0 229.8M163.8 230.9L163.8 228.8M172.1 230.9L173.1 229.8M174.2 228.8L173.1 229.8M176.2 230.9L176.2 228.8M69.0 227.8L67.9 226.7M71.0 227.8L69.0 227.8M73.1 227.8L71.0 227.8M75.2 227.8L73.1 227.8M77.3 227.8L75.2 227.8M79.4 227.8L77.3 227.8M81.5 227.8L79.4 227.8M82.5 226.7L81.5 227.8M108.5 227.8L107.5 226.7M109.6 228.8L108.5 227.8M128.3 228.8L128.3 226.7M147.1 228.8L148.1 227.8M149.2 226.7L148.1 227.8M163.8 228.8L163.8 226.7M174.2 228.8L175.2 227.8M176.2 228.8L175.2 227.8M66.9 225.7L65.8 224.6M67.9 226.7L66.9 225.7M82.5 226.7L82.5 224.6M107.5 226.7L107.5 224.6M128.3 226.7L128.3 224.6M149.2 226.7L150.2 225.7M152.3 225.7L150.2 225.7M153.3 224.6L152.3 225.7M162.7 225.7L161.7 224.6M163.8 226.7L162.7 225.7M65.8 224.6L65.8 222.5M82.5 224.6L82.5 222.5M107.5 224.6L107.5 222.5M128.3 224.6L128.3 222.5M153.3 224.6L154.4 223.6M155.4 222.5L154.4 223.6M161.7 224.6L161.7 222.5M64.8 221.5L63.8 220.5M65.8 222.5L64.8 221.5M82.5 222.5L82.5 220.5M107.5 222.5L108.5 221.5M109.6 220.5L108.5 221.5M128.3 222.5L128.3 220.5M155.4 222.5L156.5 221.5M157.5 220.5L156.5 221.5M161.7 222.5L161.7 220.5M62.7 219.4L61.7 218.4M63.8 220.5L62.7 219.4M82.5 220.5L82.5 218.4M109.6 220.5L109.6 218.4M128.3 220.5L128.3 218.4M157.5 220.5L157.5 218.4M161.7 220.5L162.7 219.4M164.8 219.4L162.7 219.4M166.9 219.4L164.8 219.4M167.9 218.4L166.9 219.4M23.1 217.3L21.0 217.3M25.2 217.3L23.1 217.3M27.3 217.3L25.2 217.3M29.4 217.3L27.3 217.3M31.5 217.3L29.4 217.3M33.5 217.3L31.5 217.3M35.6 217.3L33.5 217.3M37.7 217.3L35.6 217.3M38.8 216.3L37.7 217.3M61.7 218.4L61.7 216.3M82.5 218.4L82.5 216.3M109.6 218.4L110.6 217.3M111.7 216.3L110.6 217.3M128.3 218.4L128.3 216.3M157.5 218.4L157.5 216.3M167.9 218.4L169.0 217.3M171.0 217.3L169.0 217.3M172.1 216.3L171.0 217.3M185.6 217.3L184.6 216.3M187.7 217.3L185.6 217.3M188.8 216.3L187.7 217.3M37.7 215.2L36.7 214.2M38.8 216.3L37.7 215.2M60.6 215.2L59.6 214.2M61.7 216.3L60.6 215.2M82.5 216.3L82.5 214.2M111.7 216.3L111.7 214.2M128.3 216.3L128.3 214.2M156.5 215.2L155.4 214.2M157.5 216.3L156.5 215.2M172.1 216.3L173.1 215.2M174.2 214.2L173.1 215.2M177.3 215.2L176.2 214.2M179.4 215.2L177.3 215.2M181.5 215.2L179.4 215.2M183.5 215.2L181.5 215.2M184.6 216.3L183.5 215.2M188.8 216.3L189.8 215.2M191.9 215.2L189.8 215.2M192.9 214.2L191.9 215.2M36.7 214.2L36.7 212.1M59.6 214.2L59.6 212.1M82.5 214.2L82.5 212.1M111.7 214.2L112.7 213.2M113.8 212.1L112.7 213.2M128.3 214.2L128.3 212.1M154.4 213.2L153.3 212.1M155.4 214.2L154.4 213.2M174.2 214.2L175.2 213.2M176.2 214.2L175.2 213.2M192.9 214.2L194.0 213.2M195.0 212.1L194.0 213.2M36.7 212.1L36.7 210.0M59.6 212.1L60.6 211.1M62.7 211.1L60.6 211.1M63.8 210.0L62.7 211.1M82.5 212.1L82.5 210.0M113.8 212.1L113.8 210.0M128.3 212.1L128.3 210.0M153.3 212.1L153.3 210.0M195.0 212.1L196.0 211.1M197.1 210.0L196.0 211.1M36.7 210.0L36.7 208.0M63.8 210.0L64.8 209.0M66.9 209.0L64.8 209.0M69.0 209.0L66.9 209.0M70.0 208.0L69.0 209.0M82.5 210.0L82.5 208.0M113.8 210.0L114.8 209.0M115.8 208.0L114.8 209.0M128.3 210.0L128.3 208.0M152.3 209.0L151.2 208.0M153.3 210.0L152.3 209.0M197.1 210.0L198.1 209.0M200.2 209.0L198.1 209.0M201.2 208.0L200.2 209.0M35.6 206.9L34.6 205.9M36.7 208.0L35.6 206.9M70.0 208.0L71.0 206.9M73.1 206.9L71.0 206.9M75.2 206.9L73.1 206.9M76.2 205.9L75.2 206.9M82.5 208.0L82.5 205.9M106.5 206.9L105.4 205.9M108.5 206.9L106.5 206.9M110.6 206.9L108.5 206.9M112.7 206.9L110.6 206.9M114.8 206.9L112.7 206.9M115.8 208.0L114.8 206.9M128.3 208.0L128.3 205.9M150.2 206.9L149.2 205.9M151.2 208.0L150.2 206.9M201.2 208.0L201.2 205.9M34.6 205.9L34.6 203.8M54.4 204.8L53.3 203.8M55.4 203.8L54.4 204.8M76.2 205.9L77.3 204.8M79.4 204.8L77.3 204.8M80.4 203.8L79.4 204.8M82.5 205.9L82.5 203.8M105.4 205.9L105.4 203.8M128.3 205.9L128.3 203.8M149.2 205.9L149.2 203.8M200.2 204.8L199.2 203.8M201.2 205.9L200.2 204.8M34.6 203.8L34.6 201.7M52.3 202.8L51.2 201.7M53.3 203.8L52.3 202.8M55.4 203.8L55.4 201.7M80.4 203.8L80.4 201.7M82.5 203.8L83.5 202.8M85.6 202.8L83.5 202.8M86.7 201.7L85.6 202.8M104.4 202.8L103.3 201.7M105.4 203.8L104.4 202.8M128.3 203.8L128.3 201.7M148.1 202.8L147.1 201.7M149.2 203.8L148.1 202.8M199.2 203.8L199.2 201.7M34.6 201.7L34.6 199.6M50.2 200.7L49.2 199.6M51.2 201.7L50.2 200.7M55.4 201.7L56.5 200.7M57.5 199.6L56.5 200.7M79.4 200.7L78.3 199.6M80.4 201.7L79.4 200.7M86.7 201.7L86.7 199.6M103.3 201.7L103.3 199.6M128.3 201.7L128.3 199.6M144.0 200.7L142.9 199.6M146.0 200.7L144.0 200.7M147.1 201.7L146.0 200.7M199.2 201.7L199.2 199.6M33.5 198.6L32.5 197.5M34.6 199.6L33.5 198.6M48.1 198.6L47.1 197.5M49.2 199.6L48.1 198.6M57.5 199.6L57.5 197.5M77.3 198.6L76.2 197.5M78.3 199.6L77.3 198.6M86.7 199.6L86.7 197.5M103.3 199.6L103.3 197.5M128.3 199.6L129.4 198.6M130.4 197.5L129.4 198.6M137.7 198.6L136.7 197.5M139.8 198.6L137.7 198.6M141.9 198.6L139.8 198.6M142.9 199.6L141.9 198.6M154.4 198.6L153.3 197.5M156.5 198.6L154.4 198.6M158.5 198.6L156.5 198.6M159.6 197.5L158.5 198.6M183.5 198.6L182.5 197.5M185.6 198.6L183.5 198.6M187.7 198.6L185.6 198.6M189.8 198.6L187.7 198.6M191.9 198.6L189.8 198.6M194.0 198.6L191.9 198.6M196.0 198.6L194.0 198.6M198.1 198.6L196.0 198.6M199.2 199.6L198.1 198.6M32.5 197.5L33.5 196.5M35.6 196.5L33.5 196.5M36.7 195.5L35.6 196.5M46.0 196.5L45.0 195.5M47.1 197.5L46.0 196.5M57.5 197.5L58.5 196.5M59.6 195.5L58.5 196.5M75.2 196.5L74.2 195.5M76.2 197.5L75.2 196.5M85.6 196.5L84.6 195.5M86.7 197.5L85.6 196.5M103.3 197.5L103.3 195.5M130.4 197.5L131.5 196.5M133.5 196.5L131.5 196.5M135.6 196.5L133.5 196.5M136.7 197.5L135.6 196.5M153.3 197.5L154.4 196.5M155.4 195.5L154.4 196.5M159.6 197.5L160.6 196.5M162.7 196.5L160.6 196.5M164.8 196.5L162.7 196.5M166.9 196.5L164.8 196.5M169.0 196.5L166.9 196.5M171.0 196.5L169.0 196.5M173.1 196.5L171.0 196.5M175.2 196.5L173.1 196.5M177.3 196.5L175.2 196.5M179.4 196.5L177.3 196.5M181.5 196.5L179.4 196.5M182.5 197.5L181.5 196.5M36.7 195.5L37.7 194.4M39.8 194.4L37.7 194.4M41.9 194.4L39.8 194.4M44.0 194.4L41.9 194.4M45.0 195.5L44.0 194.4M59.6 195.5L59.6 193.4M73.1 194.4L72.1 193.4M74.2 195.5L73.1 194.4M84.6 195.5L84.6 193.4M102.3 194.4L101.2 193.4M103.3 195.5L102.3 194.4M155.4 195.5L155.4 193.4M59.6 193.4L59.6 191.3M71.0 192.3L70.0 191.3M72.1 193.4L71.0 192.3M83.5 192.3L82.5 191.3M84.6 193.4L83.5 192.3M96.0 192.3L95.0 191.3M98.1 192.3L96.0 192.3M100.2 192.3L98.1 192.3M101.2 193.4L100.2 192.3M155.4 193.4L155.4 191.3M59.6 191.3L60.6 190.2M61.7 189.2L60.6 190.2M69.0 190.2L67.9 189.2M70.0 191.3L69.0 190.2M81.5 190.2L80.4 189.2M82.5 191.3L81.5 190.2M95.0 191.3L95.0 189.2M155.4 191.3L156.5 190.2M157.5 189.2L156.5 190.2M61.7 189.2L61.7 187.1M66.9 188.2L65.8 187.1M67.9 189.2L66.9 188.2M80.4 189.2L80.4 187.1M95.0 189.2L95.0 187.1M157.5 189.2L157.5 187.1M61.7 187.1L62.7 186.1M64.8 186.1L62.7 186.1M65.8 187.1L64.8 186.1M79.4 186.1L78.3 185.0M80.4 187.1L79.4 186.1M95.0 187.1L95.0 185.0M157.5 187.1L158.5 186.1M159.6 185.0L158.5 186.1M77.3 184.0L76.2 183.0M78.3 185.0L77.3 184.0M95.0 185.0L95.0 183.0M159.6 185.0L159.6 183.0M196.0 184.0L195.0 183.0M198.1 184.0L196.0 184.0M199.2 183.0L198.1 184.0M76.2 183.0L76.2 180.9M95.0 183.0L95.0 180.9M159.6 183.0L159.6 180.9M191.9 181.9L190.8 180.9M194.0 181.9L191.9 181.9M195.0 183.0L194.0 181.9M199.2 183.0L200.2 181.9M201.2 180.9L200.2 181.9M75.2 179.8L74.2 178.8M76.2 180.9L75.2 179.8M94.0 179.8L92.9 178.8M95.0 180.9L94.0 179.8M159.6 180.9L160.6 179.8M162.7 179.8L160.6 179.8M164.8 179.8L162.7 179.8M166.9 179.8L164.8 179.8M169.0 179.8L166.9 179.8M171.0 179.8L169.0 179.8M173.1 179.8L171.0 179.8M175.2 179.8L173.1 179.8M176.2 178.8L175.2 179.8M189.8 179.8L188.8 178.8M190.8 180.9L189.8 179.8M201.2 180.9L202.3 179.8M203.3 178.8L202.3 179.8M73.1 177.8L72.1 176.7M74.2 178.8L73.1 177.8M79.4 177.8L78.3 176.7M81.5 177.8L79.4 177.8M83.5 177.8L81.5 177.8M85.6 177.8L83.5 177.8M87.7 177.8L85.6 177.8M89.8 177.8L87.7 177.8M91.9 177.8L89.8 177.8M92.9 178.8L91.9 177.8M176.2 178.8L177.3 177.8M178.3 176.7L177.3 177.8M185.6 177.8L184.6 176.7M187.7 177.8L185.6 177.8M188.8 178.8L187.7 177.8M203.3 178.8L204.4 177.8M205.4 176.7L204.4 177.8M66.9 175.7L65.8 174.6M69.0 175.7L66.9 175.7M71.0 175.7L69.0 175.7M72.1 176.7L71.0 175.7M78.3 176.7L79.4 175.7M80.4 174.6L79.4 175.7M98.1 175.7L97.1 174.6M100.2 175.7L98.1 175.7M102.3 175.7L100.2 175.7M104.4 175.7L102.3 175.7M106.5 175.7L104.4 175.7M108.5 175.7L106.5 175.7M109.6 174.6L108.5 175.7M178.3 176.7L179.4 175.7M180.4 174.6L179.4 175.7M183.5 175.7L182.5 174.6M184.6 176.7L183.5 175.7M205.4 176.7L205.4 174.6M65.8 174.6L65.8 172.5M80.4 174.6L81.5 173.6M82.5 172.5L81.5 173.6M97.1 174.6L97.1 172.5M109.6 174.6L110.6 173.6M111.7 172.5L110.6 173.6M180.4 174.6L181.5 173.6M182.5 174.6L181.5 173.6M205.4 174.6L206.5 173.6M207.5 172.5L206.5 173.6M65.8 172.5L66.9 171.5M67.9 170.5L66.9 171.5M82.5 172.5L83.5 171.5M84.6 170.5L83.5 171.5M97.1 172.5L97.1 170.5M111.7 172.5L112.7 171.5M113.8 170.5L112.7 171.5M206.5 171.5L205.4 170.5M207.5 172.5L206.5 171.5M67.9 170.5L69.0 169.4M70.0 168.4L69.0 169.4M84.6 170.5L85.6 169.4M86.7 168.4L85.6 169.4M96.0 169.4L95.0 168.4M97.1 170.5L96.0 169.4M113.8 170.5L113.8 168.4M205.4 170.5L205.4 168.4M70.0 168.4L71.0 167.3M73.1 167.3L71.0 167.3M74.2 166.3L73.1 167.3M86.7 168.4L87.7 167.3M88.8 166.3L87.7 167.3M95.0 168.4L95.0 166.3M113.8 168.4L114.8 167.3M115.8 166.3L114.8 167.3M205.4 168.4L205.4 166.3M74.2 166.3L75.2 165.2M76.2 164.2L75.2 165.2M88.8 166.3L89.8 165.2M90.8 164.2L89.8 165.2M95.0 166.3L96.0 165.2M97.1 164.2L96.0 165.2M114.8 165.2L113.8 164.2M115.8 166.3L114.8 165.2M205.4 166.3L205.4 164.2M76.2 164.2L77.3 163.2M79.4 163.2L77.3 163.2M80.4 162.1L79.4 163.2M89.8 163.2L88.8 162.1M90.8 164.2L89.8 163.2M97.1 164.2L98.1 163.2M99.2 162.1L98.1 163.2M110.6 163.2L109.6 162.1M112.7 163.2L110.6 163.2M113.8 164.2L112.7 163.2M205.4 164.2L205.4 162.1M80.4 162.1L81.5 161.1M82.5 160.0L81.5 161.1M88.8 162.1L88.8 160.0M99.2 162.1L100.2 161.1M101.2 160.0L100.2 161.1M104.4 161.1L103.3 160.0M106.5 161.1L104.4 161.1M108.5 161.1L106.5 161.1M109.6 162.1L108.5 161.1M204.4 161.1L203.3 160.0M205.4 162.1L204.4 161.1M82.5 160.0L83.5 159.0M84.6 158.0L83.5 159.0M88.8 160.0L88.8 158.0M101.2 160.0L102.3 159.0M103.3 160.0L102.3 159.0M202.3 159.0L201.2 158.0M203.3 160.0L202.3 159.0M31.5 156.9L30.4 155.9M33.5 156.9L31.5 156.9M35.6 156.9L33.5 156.9M37.7 156.9L35.6 156.9M38.8 155.9L37.7 156.9M83.5 156.9L82.5 155.9M84.6 158.0L83.5 156.9M88.8 158.0L89.8 156.9M90.8 155.9L89.8 156.9M200.2 156.9L199.2 155.9M201.2 158.0L200.2 156.9M23.1 154.8L22.1 153.8M25.2 154.8L23.1 154.8M27.3 154.8L25.2 154.8M29.4 154.8L27.3 154.8M30.4 155.9L29.4 154.8M38.8 155.9L38.8 153.8M82.5 155.9L82.5 153.8M90.8 155.9L91.9 154.8M92.9 153.8L91.9 154.8M199.2 155.9L199.2 153.8M22.1 153.8L21.0 152.8M38.8 153.8L38.8 151.7M82.5 153.8L82.5 151.7M92.9 153.8L92.9 151.7M199.2 153.8L200.2 152.8M202.3 152.8L200.2 152.8M203.3 151.7L202.3 152.8M38.8 151.7L38.8 149.6M82.5 151.7L83.5 150.7M85.6 150.7L83.5 150.7M87.7 150.7L85.6 150.7M89.8 150.7L87.7 150.7M91.9 150.7L89.8 150.7M92.9 151.7L91.9 150.7M203.3 151.7L204.4 150.7M205.4 149.6L204.4 150.7M38.8 149.6L38.8 147.5M205.4 149.6L206.5 148.6M208.5 148.6L206.5 148.6M209.6 147.5L208.5 148.6M23.1 146.5L21.0 146.5M25.2 146.5L23.1 146.5M27.3 146.5L25.2 146.5M29.4 146.5L27.3 146.5M31.5 146.5L29.4 146.5M33.5 146.5L31.5 146.5M35.6 146.5L33.5 146.5M37.7 146.5L35.6 146.5M38.8 147.5L37.7 146.5M209.6 147.5L210.6 146.5M211.7 145.5L210.6 146.5M211.7 145.5L212.7 144.4M213.8 143.4L212.7 144.4M213.8 143.4L214.8 142.3M216.9 142.3L214.8 142.3M217.9 141.3L216.9 142.3M216.9 140.2L215.8 139.2M217.9 141.3L216.9 140.2M214.8 138.2L213.8 137.1M215.8 139.2L214.8 138.2M212.7 136.1L211.7 135.0M213.8 137.1L212.7 136.1M210.6 134.0L209.6 133.0M211.7 135.0L210.6 134.0M208.5 131.9L207.5 130.9M209.6 133.0L208.5 131.9M206.5 129.8L205.4 128.8M207.5 130.9L206.5 129.8M202.3 127.7L201.2 126.7M204.4 127.7L202.3 127.7M205.4 128.8L204.4 127.7M166.9 125.7L165.8 124.6M167.9 124.6L166.9 125.7M200.2 125.7L199.2 124.6M201.2 126.7L200.2 125.7M164.8 123.6L163.8 122.5M165.8 124.6L164.8 123.6M167.9 124.6L169.0 123.6M171.0 123.6L169.0 123.6M172.1 122.5L171.0 123.6M199.2 124.6L199.2 122.5M162.7 121.5L161.7 120.5M163.8 122.5L162.7 121.5M172.1 122.5L173.1 121.5M175.2 121.5L173.1 121.5M176.2 120.5L175.2 121.5M199.2 122.5L199.2 120.5M161.7 120.5L162.7 119.4M164.8 119.4L162.7 119.4M166.9 119.4L164.8 119.4M167.9 118.4L166.9 119.4M176.2 120.5L177.3 119.4M178.3 118.4L177.3 119.4M199.2 120.5L199.2 118.4M167.9 118.4L169.0 117.3M171.0 117.3L169.0 117.3M173.1 117.3L171.0 117.3M175.2 117.3L173.1 117.3M177.3 117.3L175.2 117.3M178.3 118.4L177.3 117.3M199.2 118.4L200.2 117.3M201.2 116.3L200.2 117.3M201.2 116.3L201.2 114.2M201.2 114.2L201.2 112.1M200.2 111.1L199.2 110.0M201.2 112.1L200.2 111.1M199.2 110.0L199.2 108.0M199.2 108.0L199.2 105.9M198.1 104.8L197.1 103.8M199.2 105.9L198.1 104.8M197.1 103.8L197.1 101.7M197.1 101.7L197.1 99.6M196.0 98.6L195.0 97.5M197.1 99.6L196.0 98.6M195.0 97.5L195.0 95.5M195.0 95.5L196.0 94.4M197.1 93.4L196.0 94.4M197.1 93.4L198.1 92.3M199.2 91.3L198.1 92.3M199.2 91.3L199.2 89.2M199.2 89.2L200.2 88.2M201.2 87.1L200.2 88.2M201.2 87.1L201.2 85.0M201.2 85.0L201.2 83.0M201.2 83.0L201.2 80.9M201.2 80.9L201.2 78.8M201.2 78.8L202.3 77.7M203.3 76.7L202.3 77.7M203.3 76.7L204.4 75.7M205.4 74.6L204.4 75.7M205.4 74.6L206.5 73.6M208.5 73.6L206.5 73.6M210.6 73.6L208.5 73.6M211.7 72.5L210.6 73.6M211.7 72.5L212.7 71.5M214.8 71.5L212.7 71.5M216.9 71.5L214.8 71.5M217.9 70.5L216.9 71.5M217.9 70.5L217.9 68.4M217.9 68.4L219.0 67.3M220.0 66.3L219.0 67.3M220.0 66.3L220.0 64.2M220.0 64.2L220.0 62.1M216.9 61.1L215.8 60.0M219.0 61.1L216.9 61.1M220.0 62.1L219.0 61.1M214.8 59.0L213.8 58.0M215.8 60.0L214.8 59.0M210.6 56.9L209.6 55.9M212.7 56.9L210.6 56.9M213.8 58.0L212.7 56.9M208.5 54.8L207.5 53.8M209.6 55.9L208.5 54.8M206.5 52.7L205.4 51.7M207.5 53.8L206.5 52.7M205.4 51.7L205.4 49.6M205.4 49.6L205.4 47.5M205.4 47.5L206.5 46.5M207.5 45.5L206.5 46.5M207.5 45.5L207.5 43.4M207.5 43.4L208.5 42.3M209.6 41.3L208.5 42.3M209.6 41.3L209.6 39.2M209.6 39.2L210.6 38.2M211.7 37.1L210.6 38.2M211.7 37.1L211.7 35.0" fill="none" stroke="#141414" stroke-width="1.6" stroke-linecap="round"/>
+<polyline points="20.0,209.0 21.6,208.5 23.1,208.1 24.7,207.6 26.3,207.1 27.9,206.7 29.4,206.2 31.0,205.7 32.6,205.3 34.2,204.8 35.7,204.4 37.3,203.9 38.9,203.5 40.4,203.0 42.0,202.6 43.6,202.2 45.2,201.8 46.7,201.4 48.3,201.0 49.9,200.6 51.4,200.2 53.0,199.8 54.6,199.4 56.2,199.1 57.7,198.7 59.3,198.4 60.9,198.1 62.5,197.8 64.0,197.5 65.6,197.2 67.2,196.9 68.7,196.7 70.3,196.4 71.9,196.2 73.5,196.0 75.0,195.9 76.6,195.7 78.2,195.6 79.7,195.5 81.3,195.4 82.9,195.4 84.5,195.4 86.0,195.4 87.6,195.5 89.2,195.7 90.8,195.9 92.3,196.1 93.9,196.4 95.5,196.8 97.0,197.2 98.6,197.7 100.2,198.3 101.8,199.0 103.3,199.7 104.9,200.5 106.5,201.4 108.1,202.3 109.6,203.3 111.2,204.4 112.8,205.6 114.3,206.8 115.9,208.0 117.5,209.3 119.1,210.6 120.6,211.9 122.2,213.2 123.8,214.5 125.3,215.8 126.9,217.0 128.5,218.2 130.1,219.2 131.6,220.2 133.2,221.2 134.8,222.0 136.4,222.6 137.9,223.2 139.5,223.6 141.1,223.9 142.6,224.1 144.2,224.1 145.8,224.0 147.4,223.8 148.9,223.5 150.5,223.1 152.1,222.5 153.6,221.9 155.2,221.2 156.8,220.4 158.4,219.6 159.9,218.7 161.5,217.8 163.1,216.8 164.7,215.8 166.2,214.8 167.8,213.7 169.4,212.5 170.9,211.3 172.5,210.0 174.1,208.6 175.7,207.1 177.2,205.4 178.8,203.5 180.4,201.3 181.9,198.9 183.5,196.2 185.1,193.0 186.7,189.4 188.2,185.3 189.8,180.7 191.4,175.4 193.0,169.4 194.5,162.8 196.1,155.6 197.7,147.7 199.2,139.2 200.8,130.2 202.4,120.8 204.0,111.1 205.5,101.4 207.1,91.7 208.7,82.2 210.3,73.1 211.8,64.4 213.4,56.3 215.0,48.9 216.5,42.2 218.1,36.1" fill="none" stroke="#7b3fa0" stroke-width="2.2" stroke-dasharray="7 5"/>
+<circle cx="174.4" cy="65.7" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="209.8" cy="223.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="98.0" cy="71.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="28.7" cy="83.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="214.8" cy="166.5" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="98.7" cy="211.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="87.4" cy="171.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="146.1" cy="146.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="261.4" cy="90.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="173.7" cy="44.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="78.1" cy="238.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="171.4" cy="266.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="35.9" cy="155.5" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="137.1" cy="61.0" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="175.4" cy="155.7" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="144.3" cy="218.3" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="30.3" cy="231.3" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="190.1" cy="229.4" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="114.3" cy="275.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="222.6" cy="240.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="90.4" cy="69.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="147.3" cy="77.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="177.8" cy="102.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="49.0" cy="149.3" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="146.8" cy="71.7" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="112.4" cy="135.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="41.4" cy="185.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="103.4" cy="241.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="219.3" cy="187.3" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="257.5" cy="137.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="169.7" cy="126.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="186.5" cy="241.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="131.0" cy="220.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="122.1" cy="253.8" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="254.9" cy="226.0" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="185.4" cy="205.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="232.9" cy="120.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="58.4" cy="77.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="249.6" cy="64.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="161.4" cy="242.3" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="72.7" cy="58.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="157.3" cy="234.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="235.3" cy="125.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="161.4" cy="188.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="124.1" cy="220.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="36.4" cy="70.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="137.4" cy="147.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="103.2" cy="99.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="33.4" cy="189.0" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="34.6" cy="247.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="254.8" cy="121.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="128.1" cy="153.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="232.6" cy="195.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="166.2" cy="115.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="111.0" cy="154.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="207.3" cy="62.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="63.0" cy="57.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="28.7" cy="99.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="218.0" cy="244.4" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="125.9" cy="84.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="30.9" cy="128.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="213.9" cy="155.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="198.1" cy="223.3" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="74.2" cy="191.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="69.7" cy="195.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="250.3" cy="141.8" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="107.4" cy="212.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="251.2" cy="172.0" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="257.9" cy="155.4" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="150.0" cy="65.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="202.1" cy="140.0" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="127.8" cy="70.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="124.2" cy="59.7" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="43.6" cy="175.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="149.6" cy="53.0" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="86.5" cy="87.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="186.5" cy="108.0" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="175.5" cy="48.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="105.7" cy="182.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="75.2" cy="264.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="77.5" cy="61.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="224.9" cy="250.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="169.4" cy="163.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="167.3" cy="121.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="99.6" cy="50.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="137.0" cy="128.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="176.8" cy="233.3" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="42.0" cy="179.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="207.0" cy="84.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="199.0" cy="249.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="242.1" cy="88.0" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="233.8" cy="153.5" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="242.7" cy="265.5" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="34.6" cy="271.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="86.9" cy="218.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="71.6" cy="143.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="36.7" cy="137.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="66.5" cy="117.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="32.5" cy="203.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="248.0" cy="150.0" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="218.2" cy="121.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="171.0" cy="231.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="162.5" cy="267.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="215.9" cy="50.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="228.2" cy="264.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="107.1" cy="201.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="54.0" cy="129.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="214.9" cy="202.8" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="230.3" cy="89.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="57.8" cy="96.3" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="234.9" cy="230.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="162.3" cy="126.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="170.7" cy="253.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="182.9" cy="128.0" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="221.1" cy="87.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="104.4" cy="106.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="231.3" cy="66.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="65.5" cy="270.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="180.4" cy="226.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="160.0" cy="54.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="116.6" cy="217.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="134.8" cy="122.0" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="51.3" cy="187.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="58.9" cy="120.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="222.7" cy="187.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="114.9" cy="149.7" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="78.0" cy="218.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="105.0" cy="169.0" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="46.7" cy="99.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="163.6" cy="206.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="45.7" cy="97.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="58.3" cy="245.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="58.2" cy="257.4" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="240.5" cy="213.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="99.5" cy="80.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="173.2" cy="232.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="129.7" cy="68.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="115.7" cy="109.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="50.2" cy="105.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="210.0" cy="82.4" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="185.9" cy="189.4" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="42.6" cy="154.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="205.5" cy="231.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="90.1" cy="150.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="203.4" cy="65.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="57.0" cy="233.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="215.4" cy="125.0" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="196.9" cy="42.3" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="248.2" cy="78.4" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="210.1" cy="183.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="178.2" cy="233.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="206.0" cy="98.4" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="197.0" cy="172.0" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="116.4" cy="177.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="35.3" cy="78.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="155.0" cy="185.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="156.3" cy="106.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="117.1" cy="81.3" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="243.6" cy="185.5" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="59.9" cy="97.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="260.8" cy="241.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="195.0" cy="82.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="243.8" cy="247.5" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="49.1" cy="44.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="54.9" cy="235.0" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="162.6" cy="171.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="203.8" cy="231.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="242.4" cy="225.5" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="208.2" cy="260.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="138.7" cy="268.8" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="101.2" cy="203.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="196.6" cy="169.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="40.8" cy="42.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="236.3" cy="61.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="85.4" cy="183.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="80.9" cy="247.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="35.3" cy="158.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="56.4" cy="235.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="229.7" cy="162.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="70.7" cy="119.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="90.0" cy="152.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="94.0" cy="155.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="175.2" cy="150.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="120.5" cy="90.7" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="232.8" cy="234.3" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="59.5" cy="249.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="257.7" cy="55.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="81.7" cy="48.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="76.3" cy="157.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="144.4" cy="61.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="37.0" cy="202.4" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="168.5" cy="260.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="83.1" cy="167.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="234.5" cy="97.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="222.3" cy="97.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="193.8" cy="76.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="187.6" cy="103.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="98.4" cy="237.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="205.3" cy="237.5" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="243.6" cy="136.3" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+</g><rect x="20" y="34" width="250" height="250" fill="none" stroke="#141414" stroke-width="2"/><text x="145.0" y="24" font-size="14" text-anchor="middle" font-weight="700">k = 1</text>
+<clipPath id="k100clip"><rect x="293" y="34" width="250" height="250"/></clipPath><g clip-path="url(#k100clip)">
+<rect x="293" y="34" width="250" height="250" fill="#bce7fc"/><g fill="#fdee9c">
+<rect x="293.0" y="281.9" width="21.1" height="2.4"/>
+<rect x="293.0" y="279.8" width="23.2" height="2.4"/>
+<rect x="293.0" y="277.8" width="25.3" height="2.4"/>
+<rect x="293.0" y="275.7" width="27.4" height="2.4"/>
+<rect x="293.0" y="273.6" width="29.5" height="2.4"/>
+<rect x="293.0" y="271.5" width="31.6" height="2.4"/>
+<rect x="293.0" y="269.4" width="33.6" height="2.4"/>
+<rect x="293.0" y="267.3" width="35.7" height="2.4"/>
+<rect x="293.0" y="265.2" width="37.8" height="2.4"/>
+<rect x="293.0" y="263.2" width="39.9" height="2.4"/>
+<rect x="293.0" y="261.1" width="42.0" height="2.4"/>
+<rect x="293.0" y="259.0" width="46.1" height="2.4"/>
+<rect x="293.0" y="256.9" width="48.2" height="2.4"/>
+<rect x="293.0" y="254.8" width="50.3" height="2.4"/>
+<rect x="293.0" y="252.8" width="52.4" height="2.4"/>
+<rect x="293.0" y="250.7" width="54.5" height="2.4"/>
+<rect x="293.0" y="248.6" width="58.6" height="2.4"/>
+<rect x="293.0" y="246.5" width="58.6" height="2.4"/>
+<rect x="293.0" y="244.4" width="60.7" height="2.4"/>
+<rect x="293.0" y="242.3" width="62.8" height="2.4"/>
+<rect x="293.0" y="240.2" width="64.9" height="2.4"/>
+<rect x="293.0" y="238.2" width="67.0" height="2.4"/>
+<rect x="293.0" y="236.1" width="69.0" height="2.4"/>
+<rect x="293.0" y="234.0" width="71.1" height="2.4"/>
+<rect x="293.0" y="231.9" width="71.1" height="2.4"/>
+<rect x="293.0" y="229.8" width="75.3" height="2.4"/>
+<rect x="293.0" y="227.8" width="77.4" height="2.4"/>
+<rect x="293.0" y="225.7" width="79.5" height="2.4"/>
+<rect x="293.0" y="223.6" width="79.5" height="2.4"/>
+<rect x="293.0" y="221.5" width="81.5" height="2.4"/>
+<rect x="293.0" y="219.4" width="83.6" height="2.4"/>
+<rect x="293.0" y="217.3" width="85.7" height="2.4"/>
+<rect x="293.0" y="215.2" width="89.9" height="2.4"/>
+<rect x="293.0" y="213.2" width="92.0" height="2.4"/>
+<rect x="293.0" y="211.1" width="92.0" height="2.4"/>
+<rect x="293.0" y="209.0" width="92.0" height="2.4"/>
+<rect x="293.0" y="206.9" width="92.0" height="2.4"/>
+<rect x="388.8" y="206.9" width="2.4" height="2.4"/>
+<rect x="293.0" y="204.8" width="100.3" height="2.4"/>
+<rect x="293.0" y="202.8" width="100.3" height="2.4"/>
+<rect x="293.0" y="200.7" width="102.4" height="2.4"/>
+<rect x="293.0" y="198.6" width="102.4" height="2.4"/>
+<rect x="397.2" y="198.6" width="2.4" height="2.4"/>
+<rect x="293.0" y="196.5" width="106.6" height="2.4"/>
+<rect x="293.0" y="194.4" width="112.8" height="2.4"/>
+<rect x="293.0" y="192.3" width="112.8" height="2.4"/>
+<rect x="293.0" y="190.2" width="114.9" height="2.4"/>
+<rect x="293.0" y="188.2" width="121.1" height="2.4"/>
+<rect x="293.0" y="186.1" width="121.1" height="2.4"/>
+<rect x="293.0" y="184.0" width="121.1" height="2.4"/>
+<rect x="293.0" y="181.9" width="123.2" height="2.4"/>
+<rect x="293.0" y="179.8" width="125.3" height="2.4"/>
+<rect x="293.0" y="177.8" width="125.3" height="2.4"/>
+<rect x="293.0" y="175.7" width="129.5" height="2.4"/>
+<rect x="293.0" y="173.6" width="129.5" height="2.4"/>
+<rect x="293.0" y="171.5" width="129.5" height="2.4"/>
+<rect x="293.0" y="169.4" width="133.6" height="2.4"/>
+<rect x="293.0" y="167.3" width="135.7" height="2.4"/>
+<rect x="293.0" y="165.2" width="137.8" height="2.4"/>
+<rect x="293.0" y="163.2" width="144.1" height="2.4"/>
+<rect x="293.0" y="161.1" width="144.1" height="2.4"/>
+<rect x="293.0" y="159.0" width="146.1" height="2.4"/>
+<rect x="293.0" y="156.9" width="146.1" height="2.4"/>
+<rect x="293.0" y="154.8" width="146.1" height="2.4"/>
+<rect x="293.0" y="152.8" width="146.1" height="2.4"/>
+<rect x="293.0" y="150.7" width="152.4" height="2.4"/>
+<rect x="451.3" y="150.7" width="2.4" height="2.4"/>
+<rect x="293.0" y="148.6" width="162.8" height="2.4"/>
+<rect x="293.0" y="146.5" width="162.8" height="2.4"/>
+<rect x="293.0" y="144.4" width="164.9" height="2.4"/>
+<rect x="293.0" y="142.3" width="167.0" height="2.4"/>
+<rect x="293.0" y="140.2" width="171.1" height="2.4"/>
+<rect x="293.0" y="138.2" width="169.1" height="2.4"/>
+<rect x="293.0" y="136.1" width="173.2" height="2.4"/>
+<rect x="293.0" y="134.0" width="175.3" height="2.4"/>
+<rect x="293.0" y="131.9" width="175.3" height="2.4"/>
+<rect x="293.0" y="129.8" width="181.6" height="2.4"/>
+<rect x="293.0" y="127.8" width="187.8" height="2.4"/>
+<rect x="293.0" y="125.7" width="189.9" height="2.4"/>
+<rect x="293.0" y="123.6" width="192.0" height="2.4"/>
+<rect x="293.0" y="121.5" width="194.1" height="2.4"/>
+<rect x="293.0" y="119.4" width="196.1" height="2.4"/>
+<rect x="293.0" y="117.3" width="198.2" height="2.4"/>
+<rect x="293.0" y="115.2" width="198.2" height="2.4"/>
+<rect x="293.0" y="113.2" width="200.3" height="2.4"/>
+<rect x="293.0" y="111.1" width="200.3" height="2.4"/>
+<rect x="293.0" y="109.0" width="202.4" height="2.4"/>
+<rect x="293.0" y="106.9" width="204.5" height="2.4"/>
+<rect x="293.0" y="104.8" width="206.6" height="2.4"/>
+<rect x="293.0" y="102.8" width="208.6" height="2.4"/>
+<rect x="293.0" y="100.7" width="212.8" height="2.4"/>
+<rect x="293.0" y="98.6" width="217.0" height="2.4"/>
+<rect x="293.0" y="96.5" width="221.1" height="2.4"/>
+<rect x="293.0" y="94.4" width="223.2" height="2.4"/>
+<rect x="293.0" y="92.3" width="225.3" height="2.4"/>
+<rect x="293.0" y="90.2" width="227.4" height="2.4"/>
+<rect x="293.0" y="88.2" width="229.5" height="2.4"/>
+<rect x="293.0" y="86.1" width="233.6" height="2.4"/>
+<rect x="293.0" y="84.0" width="235.7" height="2.4"/>
+<rect x="293.0" y="81.9" width="239.9" height="2.4"/>
+<rect x="293.0" y="79.8" width="242.0" height="2.4"/>
+<rect x="293.0" y="77.7" width="244.1" height="2.4"/>
+<rect x="293.0" y="75.7" width="248.2" height="2.4"/>
+<rect x="293.0" y="73.6" width="250.3" height="2.4"/>
+<rect x="293.0" y="71.5" width="250.3" height="2.4"/>
+<rect x="293.0" y="69.4" width="250.3" height="2.4"/>
+<rect x="293.0" y="67.3" width="250.3" height="2.4"/>
+<rect x="293.0" y="65.2" width="250.3" height="2.4"/>
+<rect x="293.0" y="63.2" width="250.3" height="2.4"/>
+<rect x="293.0" y="61.1" width="250.3" height="2.4"/>
+<rect x="293.0" y="59.0" width="250.3" height="2.4"/>
+<rect x="293.0" y="56.9" width="250.3" height="2.4"/>
+<rect x="293.0" y="54.8" width="250.3" height="2.4"/>
+<rect x="293.0" y="52.7" width="250.3" height="2.4"/>
+<rect x="293.0" y="50.7" width="250.3" height="2.4"/>
+<rect x="293.0" y="48.6" width="250.3" height="2.4"/>
+<rect x="293.0" y="46.5" width="250.3" height="2.4"/>
+<rect x="293.0" y="44.4" width="250.3" height="2.4"/>
+<rect x="293.0" y="42.3" width="250.3" height="2.4"/>
+<rect x="293.0" y="40.2" width="250.3" height="2.4"/>
+<rect x="293.0" y="38.2" width="250.3" height="2.4"/>
+<rect x="293.0" y="36.1" width="250.3" height="2.4"/>
+<rect x="293.0" y="34.0" width="250.3" height="2.4"/>
+</g>
+<path d="M313.8 283.0L314.9 281.9M315.9 280.9L314.9 281.9M315.9 280.9L317.0 279.8M318.0 278.8L317.0 279.8M318.0 278.8L319.0 277.8M320.1 276.7L319.0 277.8M320.1 276.7L321.1 275.7M322.2 274.6L321.1 275.7M322.2 274.6L323.2 273.6M324.2 272.5L323.2 273.6M324.2 272.5L325.3 271.5M326.3 270.5L325.3 271.5M326.3 270.5L327.4 269.4M328.4 268.4L327.4 269.4M328.4 268.4L329.5 267.3M330.5 266.3L329.5 267.3M330.5 266.3L331.5 265.2M332.6 264.2L331.5 265.2M332.6 264.2L333.6 263.2M334.7 262.1L333.6 263.2M334.7 262.1L335.7 261.1M337.8 261.1L335.7 261.1M338.8 260.0L337.8 261.1M338.8 260.0L339.9 259.0M340.9 258.0L339.9 259.0M340.9 258.0L342.0 256.9M343.0 255.9L342.0 256.9M343.0 255.9L344.0 254.8M345.1 253.8L344.0 254.8M345.1 253.8L346.1 252.8M347.2 251.7L346.1 252.8M347.2 251.7L348.2 250.7M350.3 250.7L348.2 250.7M351.3 249.6L350.3 250.7M351.3 249.6L351.3 247.5M351.3 247.5L352.4 246.5M353.4 245.5L352.4 246.5M353.4 245.5L354.5 244.4M355.5 243.4L354.5 244.4M355.5 243.4L356.5 242.3M357.6 241.3L356.5 242.3M357.6 241.3L358.6 240.2M359.7 239.2L358.6 240.2M359.7 239.2L360.7 238.2M361.8 237.1L360.7 238.2M361.8 237.1L362.8 236.1M363.8 235.0L362.8 236.1M363.8 235.0L363.8 233.0M363.8 233.0L364.9 231.9M367.0 231.9L364.9 231.9M368.0 230.9L367.0 231.9M368.0 230.9L369.0 229.8M370.1 228.8L369.0 229.8M370.1 228.8L371.1 227.8M372.2 226.7L371.1 227.8M372.2 226.7L372.2 224.6M372.2 224.6L373.2 223.6M374.2 222.5L373.2 223.6M374.2 222.5L375.3 221.5M376.3 220.5L375.3 221.5M376.3 220.5L377.4 219.4M378.4 218.4L377.4 219.4M378.4 218.4L379.5 217.3M381.5 217.3L379.5 217.3M382.6 216.3L381.5 217.3M382.6 216.3L383.6 215.2M384.7 214.2L383.6 215.2M384.7 214.2L384.7 212.1M384.7 212.1L384.7 210.0M384.7 210.0L384.7 208.0M389.9 209.0L388.8 208.0M390.9 208.0L389.9 209.0M384.7 208.0L385.7 206.9M387.8 206.9L385.7 206.9M388.8 208.0L387.8 206.9M390.9 208.0L392.0 206.9M393.0 205.9L392.0 206.9M393.0 205.9L393.0 203.8M393.0 203.8L394.0 202.8M395.1 201.7L394.0 202.8M395.1 201.7L395.1 199.6M398.2 200.7L397.2 199.6M399.2 199.6L398.2 200.7M395.1 199.6L396.1 198.6M397.2 199.6L396.1 198.6M399.2 199.6L399.2 197.5M399.2 197.5L400.3 196.5M402.4 196.5L400.3 196.5M404.5 196.5L402.4 196.5M405.5 195.5L404.5 196.5M405.5 195.5L405.5 193.4M405.5 193.4L406.5 192.3M407.6 191.3L406.5 192.3M407.6 191.3L408.6 190.2M410.7 190.2L408.6 190.2M412.8 190.2L410.7 190.2M413.8 189.2L412.8 190.2M413.8 189.2L413.8 187.1M413.8 187.1L413.8 185.0M413.8 185.0L414.9 184.0M415.9 183.0L414.9 184.0M415.9 183.0L417.0 181.9M418.0 180.9L417.0 181.9M418.0 180.9L418.0 178.8M418.0 178.8L419.0 177.8M421.1 177.8L419.0 177.8M422.2 176.7L421.1 177.8M422.2 176.7L422.2 174.6M422.2 174.6L422.2 172.5M422.2 172.5L423.2 171.5M425.3 171.5L423.2 171.5M426.3 170.5L425.3 171.5M426.3 170.5L427.4 169.4M428.4 168.4L427.4 169.4M428.4 168.4L429.5 167.3M430.5 166.3L429.5 167.3M430.5 166.3L431.5 165.2M433.6 165.2L431.5 165.2M435.7 165.2L433.6 165.2M436.8 164.2L435.7 165.2M436.8 164.2L436.8 162.1M436.8 162.1L437.8 161.1M438.8 160.0L437.8 161.1M438.8 160.0L438.8 158.0M438.8 158.0L438.8 155.9M438.8 155.9L438.8 153.8M438.8 153.8L439.9 152.8M442.0 152.8L439.9 152.8M444.0 152.8L442.0 152.8M445.1 151.7L444.0 152.8M452.4 152.8L451.3 151.7M453.4 151.7L452.4 152.8M445.1 151.7L446.1 150.7M448.2 150.7L446.1 150.7M450.3 150.7L448.2 150.7M451.3 151.7L450.3 150.7M453.4 151.7L454.5 150.7M455.5 149.6L454.5 150.7M455.5 149.6L455.5 147.5M455.5 147.5L456.5 146.5M457.6 145.5L456.5 146.5M457.6 145.5L458.6 144.4M459.7 143.4L458.6 144.4M459.7 143.4L460.7 142.3M462.8 142.3L460.7 142.3M463.8 141.3L462.8 142.3M462.8 140.2L461.8 139.2M463.8 141.3L462.8 140.2M461.8 139.2L462.8 138.2M464.9 138.2L462.8 138.2M465.9 137.1L464.9 138.2M465.9 137.1L467.0 136.1M468.0 135.0L467.0 136.1M468.0 135.0L468.0 133.0M468.0 133.0L469.0 131.9M471.1 131.9L469.0 131.9M473.2 131.9L471.1 131.9M474.2 130.9L473.2 131.9M474.2 130.9L475.3 129.8M477.4 129.8L475.3 129.8M479.5 129.8L477.4 129.8M480.5 128.8L479.5 129.8M480.5 128.8L481.5 127.7M482.6 126.7L481.5 127.7M482.6 126.7L483.6 125.7M484.7 124.6L483.6 125.7M484.7 124.6L485.7 123.6M486.8 122.5L485.7 123.6M486.8 122.5L487.8 121.5M488.8 120.5L487.8 121.5M488.8 120.5L489.9 119.4M490.9 118.4L489.9 119.4M490.9 118.4L490.9 116.3M490.9 116.3L492.0 115.2M493.0 114.2L492.0 115.2M493.0 114.2L493.0 112.1M493.0 112.1L494.0 111.1M495.1 110.0L494.0 111.1M495.1 110.0L496.1 109.0M497.2 108.0L496.1 109.0M497.2 108.0L498.2 106.9M499.2 105.9L498.2 106.9M499.2 105.9L500.3 104.8M501.3 103.8L500.3 104.8M501.3 103.8L502.4 102.7M504.5 102.7L502.4 102.7M505.5 101.7L504.5 102.7M505.5 101.7L506.5 100.7M508.6 100.7L506.5 100.7M509.7 99.6L508.6 100.7M509.7 99.6L510.7 98.6M512.8 98.6L510.7 98.6M513.8 97.5L512.8 98.6M513.8 97.5L514.9 96.5M515.9 95.5L514.9 96.5M515.9 95.5L517.0 94.4M518.0 93.4L517.0 94.4M518.0 93.4L519.0 92.3M520.1 91.3L519.0 92.3M520.1 91.3L521.1 90.2M522.2 89.2L521.1 90.2M522.2 89.2L523.2 88.2M525.3 88.2L523.2 88.2M526.3 87.1L525.3 88.2M526.3 87.1L527.4 86.1M528.4 85.0L527.4 86.1M528.4 85.0L529.5 84.0M531.5 84.0L529.5 84.0M532.6 83.0L531.5 84.0M532.6 83.0L533.6 81.9M534.7 80.9L533.6 81.9M534.7 80.9L535.7 79.8M536.8 78.8L535.7 79.8M536.8 78.8L537.8 77.7M539.9 77.7L537.8 77.7M540.9 76.7L539.9 77.7M540.9 76.7L542.0 75.7" fill="none" stroke="#141414" stroke-width="1.6" stroke-linecap="round"/>
+<polyline points="293.0,209.0 294.6,208.5 296.1,208.1 297.7,207.6 299.3,207.1 300.9,206.7 302.4,206.2 304.0,205.7 305.6,205.3 307.2,204.8 308.7,204.4 310.3,203.9 311.9,203.5 313.4,203.0 315.0,202.6 316.6,202.2 318.2,201.8 319.7,201.4 321.3,201.0 322.9,200.6 324.4,200.2 326.0,199.8 327.6,199.4 329.2,199.1 330.7,198.7 332.3,198.4 333.9,198.1 335.5,197.8 337.0,197.5 338.6,197.2 340.2,196.9 341.7,196.7 343.3,196.4 344.9,196.2 346.5,196.0 348.0,195.9 349.6,195.7 351.2,195.6 352.7,195.5 354.3,195.4 355.9,195.4 357.5,195.4 359.0,195.4 360.6,195.5 362.2,195.7 363.8,195.9 365.3,196.1 366.9,196.4 368.5,196.8 370.0,197.2 371.6,197.7 373.2,198.3 374.8,199.0 376.3,199.7 377.9,200.5 379.5,201.4 381.1,202.3 382.6,203.3 384.2,204.4 385.8,205.6 387.3,206.8 388.9,208.0 390.5,209.3 392.1,210.6 393.6,211.9 395.2,213.2 396.8,214.5 398.3,215.8 399.9,217.0 401.5,218.2 403.1,219.2 404.6,220.2 406.2,221.2 407.8,222.0 409.4,222.6 410.9,223.2 412.5,223.6 414.1,223.9 415.6,224.1 417.2,224.1 418.8,224.0 420.4,223.8 421.9,223.5 423.5,223.1 425.1,222.5 426.6,221.9 428.2,221.2 429.8,220.4 431.4,219.6 432.9,218.7 434.5,217.8 436.1,216.8 437.7,215.8 439.2,214.8 440.8,213.7 442.4,212.5 443.9,211.3 445.5,210.0 447.1,208.6 448.7,207.1 450.2,205.4 451.8,203.5 453.4,201.3 454.9,198.9 456.5,196.2 458.1,193.0 459.7,189.4 461.2,185.3 462.8,180.7 464.4,175.4 466.0,169.4 467.5,162.8 469.1,155.6 470.7,147.7 472.2,139.2 473.8,130.2 475.4,120.8 477.0,111.1 478.5,101.4 480.1,91.7 481.7,82.2 483.3,73.1 484.8,64.4 486.4,56.3 488.0,48.9 489.5,42.2 491.1,36.1" fill="none" stroke="#7b3fa0" stroke-width="2.2" stroke-dasharray="7 5"/>
+<circle cx="447.4" cy="65.7" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="482.8" cy="223.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="371.0" cy="71.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="301.7" cy="83.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="487.8" cy="166.5" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="371.7" cy="211.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="360.4" cy="171.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="419.1" cy="146.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="534.4" cy="90.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="446.7" cy="44.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="351.1" cy="238.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="444.4" cy="266.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="308.9" cy="155.5" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="410.1" cy="61.0" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="448.4" cy="155.7" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="417.3" cy="218.3" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="303.3" cy="231.3" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="463.1" cy="229.4" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="387.3" cy="275.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="495.6" cy="240.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="363.4" cy="69.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="420.3" cy="77.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="450.8" cy="102.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="322.0" cy="149.3" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="419.8" cy="71.7" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="385.4" cy="135.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="314.4" cy="185.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="376.4" cy="241.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="492.3" cy="187.3" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="530.5" cy="137.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="442.7" cy="126.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="459.5" cy="241.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="404.0" cy="220.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="395.1" cy="253.8" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="527.9" cy="226.0" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="458.4" cy="205.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="505.9" cy="120.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="331.4" cy="77.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="522.6" cy="64.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="434.4" cy="242.3" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="345.7" cy="58.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="430.3" cy="234.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="508.3" cy="125.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="434.4" cy="188.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="397.1" cy="220.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="309.4" cy="70.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="410.4" cy="147.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="376.2" cy="99.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="306.4" cy="189.0" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="307.6" cy="247.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="527.8" cy="121.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="401.1" cy="153.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="505.6" cy="195.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="439.2" cy="115.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="384.0" cy="154.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="480.3" cy="62.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="336.0" cy="57.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="301.7" cy="99.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="491.0" cy="244.4" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="398.9" cy="84.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="303.9" cy="128.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="486.9" cy="155.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="471.1" cy="223.3" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="347.2" cy="191.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="342.7" cy="195.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="523.3" cy="141.8" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="380.4" cy="212.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="524.2" cy="172.0" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="530.9" cy="155.4" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="423.0" cy="65.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="475.1" cy="140.0" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="400.8" cy="70.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="397.2" cy="59.7" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="316.6" cy="175.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="422.6" cy="53.0" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="359.5" cy="87.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="459.5" cy="108.0" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="448.5" cy="48.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="378.7" cy="182.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="348.2" cy="264.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="350.5" cy="61.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="497.9" cy="250.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="442.4" cy="163.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="440.3" cy="121.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="372.6" cy="50.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="410.0" cy="128.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="449.8" cy="233.3" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="315.0" cy="179.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="480.0" cy="84.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="472.0" cy="249.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="515.1" cy="88.0" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="506.8" cy="153.5" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="515.7" cy="265.5" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="307.6" cy="271.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="359.9" cy="218.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="344.6" cy="143.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="309.7" cy="137.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="339.5" cy="117.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="305.5" cy="203.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="521.0" cy="150.0" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="491.2" cy="121.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="444.0" cy="231.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="435.5" cy="267.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="488.9" cy="50.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="501.2" cy="264.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="380.1" cy="201.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="327.0" cy="129.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="487.9" cy="202.8" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="503.3" cy="89.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="330.8" cy="96.3" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="507.9" cy="230.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="435.3" cy="126.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="443.7" cy="253.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="455.9" cy="128.0" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="494.1" cy="87.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="377.4" cy="106.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="504.3" cy="66.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="338.5" cy="270.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="453.4" cy="226.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="433.0" cy="54.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="389.6" cy="217.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="407.8" cy="122.0" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="324.3" cy="187.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="331.9" cy="120.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="495.7" cy="187.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="387.9" cy="149.7" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="351.0" cy="218.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="378.0" cy="169.0" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="319.7" cy="99.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="436.6" cy="206.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="318.7" cy="97.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="331.3" cy="245.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="331.2" cy="257.4" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="513.5" cy="213.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="372.5" cy="80.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="446.2" cy="232.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="402.7" cy="68.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="388.7" cy="109.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="323.2" cy="105.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="483.0" cy="82.4" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="458.9" cy="189.4" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="315.6" cy="154.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="478.5" cy="231.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="363.1" cy="150.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="476.4" cy="65.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="330.0" cy="233.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="488.4" cy="125.0" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="469.9" cy="42.3" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="521.2" cy="78.4" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="483.1" cy="183.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="451.2" cy="233.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="479.0" cy="98.4" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="470.0" cy="172.0" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="389.4" cy="177.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="308.3" cy="78.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="428.0" cy="185.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="429.3" cy="106.9" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="390.1" cy="81.3" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="516.6" cy="185.5" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="332.9" cy="97.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="533.8" cy="241.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="468.0" cy="82.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="516.8" cy="247.5" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="322.1" cy="44.4" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="327.9" cy="235.0" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="435.6" cy="171.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="476.8" cy="231.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="515.4" cy="225.5" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="481.2" cy="260.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="411.7" cy="268.8" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="374.2" cy="203.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="469.6" cy="169.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="313.8" cy="42.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="509.3" cy="61.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="358.4" cy="183.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="353.9" cy="247.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="308.3" cy="158.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="329.4" cy="235.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="502.7" cy="162.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="343.7" cy="119.1" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="363.0" cy="152.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="367.0" cy="155.2" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="448.2" cy="150.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="393.5" cy="90.7" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="505.8" cy="234.3" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="332.5" cy="249.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="530.7" cy="55.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="354.7" cy="48.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="349.3" cy="157.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="417.4" cy="61.5" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="310.0" cy="202.4" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="441.5" cy="260.9" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="356.1" cy="167.2" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="507.5" cy="97.7" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="495.3" cy="97.6" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="466.8" cy="76.8" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="460.6" cy="103.6" r="3.2" fill="#FFB86B" stroke="#141414" stroke-width="1"/>
+<circle cx="371.4" cy="237.1" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="478.3" cy="237.5" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+<circle cx="516.6" cy="136.3" r="3.2" fill="#86D3FA" stroke="#141414" stroke-width="1"/>
+</g><rect x="293" y="34" width="250" height="250" fill="none" stroke="#141414" stroke-width="2"/><text x="418.0" y="24" font-size="14" text-anchor="middle" font-weight="700">k = 100</text>
+</svg>
+      <figcaption>A schematic: the same overlapping sample, classified with \(k = 1\) and with \(k = 100\). Dashed: the true boundary between the two classes, the one the sample was drawn around. \(k = 1\) follows every single point, islands included: overfitting. \(k = 100\) is smooth, but so smooth that it is almost a straight line and cannot follow the bends of the dashed curve: underfitting. <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=22">KNN · Class 1 p.22</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=23">KNN · Class 2 p.23</a></figcaption>
+    </figure>
+    <div class="grid2">
+      <div class="box pink" id="small-k">
+        <span class="tag">Small k (k ↓↓)</span>
+        <p>Complex decision boundary ⇒ bias ↓, variance ↑ ⇒ tends to <strong>overfit</strong>. A small \(k\) depends on one or two points, so it can be very sensitive to noise.</p>
+      </div>
+      <div class="box blue" id="large-k">
+        <span class="tag">Large k (k ↑↑)</span>
+        <p>Smooth decision boundary ⇒ complexity ↓ ⇒ bias ↑, variance ↓ ⇒ tends to <strong>underfit</strong>. A very large \(k\) reaches far enough to pull points from other classes into the neighbourhood.</p>
+      </div>
+    </div>
+    <p>This is the <a class="xref" href="ch02.html#bv-curve">bias–variance trade-off</a> again, with \(k\) as the knob. These arrows are the usual trends on noisy, overlapping classes like these, not laws for every dataset (if every training point had the same label, every \(k\) would give the same perfect answer). <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=20">KNN · Class 1 p.20</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=21">KNN · Class 1 p.21</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=22">KNN · Class 1 p.22</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/01%20-%20Class%201.pdf#page=23">KNN · Class 1 p.23</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=9">Summary · KNN p.9</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=18">Combat · kNN &amp; Clust. p.18</a></p>
+
+    <h3 id="best-k" data-short="Best K from validation error">Choosing the best \(K\): validation error</h3>
+    <div class="box yellow" id="hyperparameter">
+      <span class="tag">Rule</span>
+      <p>\(K\) is a <strong>hyperparameter</strong>. To choose it by performance, use the <strong>validation error</strong>, never the training or the test error: try several \(K\), compute the validation (or <a class="xref" href="ch07.html#kfold">cross-validation</a>) error of each, and pick the \(K\) where it is lowest.</p>
+    </div>
+    <div class="work">
+      <div class="step"><div>Training error at \(K = 1\) is 0</div><span class="why">each training point is its own nearest neighbour, at distance 0, so it gets its own label back</span></div>
+      <div class="step"><div>Training error tends to rise as \(K\) grows</div><span class="why">a typical trend, not a rule for every step: it can fall between two values of \(K\)</span></div>
+      <div class="step"><div>Validation error: typically high for small \(K\), falls, then rises again</div><span class="why">overfitting on the left, underfitting on the right</span></div>
+      <div class="step"><div>Best \(K\) = minimum of the validation curve</div><span class="why">training error cannot choose \(K\): \(K = 1\) always has the lowest training error (other \(K\) can tie), whatever happens on new data</span></div>
+    </div>
+    <figure>
+<svg style="max-width:480px" viewBox="0 0 470 280" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Error against K: training error is 0 at K = 1 and tends to rise; validation error is high for small K, falls to a minimum, then rises; the best K is at the minimum of the validation error">
+<rect x="1.5" y="1.5" width="467" height="277" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<defs><marker id="ea" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs>
+<line x1="60" y1="250" x2="440" y2="250" stroke="#141414" stroke-width="2" marker-end="url(#ea)"/>
+<line x1="60" y1="250" x2="60" y2="30" stroke="#141414" stroke-width="2" marker-end="url(#ea)"/>
+<text x="440" y="270" font-size="13" text-anchor="end" font-style="italic">K</text>
+<text x="52" y="38" font-size="12" text-anchor="end">error</text>
+<text x="66" y="268" font-size="11" text-anchor="middle">1</text>
+<path d="M66 246L72 239.8L78 233.9L84 228.3L90 222.9L96 217.9L102 213.1L108 208.6L114 204.3L120 200.3L126 196.4L132 192.7L138 189.3L144 186L150 182.9L156 179.9L162 177.1L168 174.5L174 171.9L180 169.6L186 167.3L192 165.2L198 163.1L204 161.2L210 159.4L216 157.6L222 156L228 154.4L234 153L240 151.6L246 150.2L252 149L258 147.8L264 146.6L270 145.6L276 144.6L282 143.6L288 142.7L294 141.8L300 141L306 140.2L312 139.5L318 138.8L324 138.1L330 137.5L336 136.9L342 136.3L348 135.8L354 135.3L360 134.8L366 134.3L372 133.9L378 133.5L384 133.1L390 132.7L396 132.4L402 132.1L408 131.7L414 131.4L420 131.2L426 130.9" fill="none" stroke="#1f6fb2" stroke-width="3"/>
+<path d="M66 50L72 63.2L78 74.9L84 85.2L90 94.3L96 102.3L102 109.3L108 115.5L114 120.9L120 125.5L126 129.6L132 133L138 136L144 138.5L150 140.6L156 142.3L162 143.6L168 144.7L174 145.4L180 145.9L186 146.1L192 146.2L198 146L204 145.6L210 145.1L216 144.4L222 143.6L228 142.6L234 141.5L240 140.2L246 138.9L252 137.4L258 135.8L264 134.2L270 132.4L276 130.5L282 128.6L288 126.6L294 124.5L300 122.3L306 120L312 117.6L318 115.2L324 112.7L330 110.1L336 107.5L342 104.8L348 102L354 99.2L360 96.2L366 93.3L372 90.2L378 87.1L384 83.9L390 80.7L396 77.4L402 74L408 70.6L414 67.1L420 63.5L426 59.9" fill="none" stroke="#c2185b" stroke-width="3"/>
+<line x1="192" y1="250" x2="192" y2="146.2" stroke="#141414" stroke-width="1.6" stroke-dasharray="5 4"/>
+<circle cx="192" cy="146.2" r="4" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<rect x="158" y="256" width="68" height="20" fill="#FBE04B" stroke="#141414" stroke-width="1.5"/><text x="192" y="270" font-size="12" text-anchor="middle">best K</text>
+<text x="430" y="52" font-size="12" text-anchor="end" fill="#c2185b">validation</text>
+<text x="430" y="112" font-size="12" text-anchor="end" fill="#1f6fb2">training</text>
+<text x="94" y="244" font-size="11" text-anchor="start" fill="#1f6fb2">0 at K = 1</text>
+<text x="150" y="46" font-size="12" text-anchor="middle">small K: overfit</text>
+<text x="150" y="62" font-size="11" text-anchor="middle">bias ↓ var ↑</text>
+<text x="300" y="46" font-size="12" text-anchor="middle">large K: underfit</text>
+<text x="300" y="62" font-size="11" text-anchor="middle">bias ↑ var ↓</text>
+</svg>
+      <figcaption>Typical shapes of the two error curves against \(K\).</figcaption>
+    </figure>
+    <div class="box green" id="train-zero">
+      <span class="tag">Result · 1NN training error</span>
+      <p>The 1NN training error is 0 <strong>provided</strong> each training point counts as its own neighbour and no two training points sit at the same location with different labels. This holds for any distance where a point is at distance 0 only from itself (Euclidean, Manhattan). So the 1NN training error is never worse than that of any other \(k\); it need not be strictly better, since a larger \(k\) can also reach 0.</p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=23">KNN · Class 2 p.23</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=9">Summary · KNN p.9</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=10">Summary · KNN p.10</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=15">Summary · KNN p.15</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="cost" data-short="Computational cost: a lazy learner">Computational cost: kNN is a lazy learner</h2>
+    <p>Compare with linear regression. Take a table with house area \(x_1\), number of bedrooms \(x_2\) and house price \(y\). Training does the computation: it fits a function by minimizing \(\sum \varepsilon_i^2\), say price \(= 3\times\) area \(+ 2\times\) bedrooms (in general \(\hat y = w_0^* + w_1^* x_1 + w_2^* x_2\)). The \(w^*\) must be known before the test point arrives. Testing a new point then needs almost no computation: just plug in \(x_1, x_2\). Once the parameters are found you can throw the dataset away. (With the normal equation, training costs \(O(nd^2 + d^3)\) and a test costs \(O(d)\).)</p>
+    <p>Does kNN do anything like this before the test point comes? Nothing. The whole story begins only when the test point arrives. In the plain (brute-force) version, training only stores the data: <strong>0</strong> computations, no fitting. All the work happens at test time:</p>
+    <div class="chain">
+      <span>query \(x_q\)</span><span class="op">\(O(d)\) each</span>
+      <span>distances \(d_1, \dots, d_n\): \(O(nd)\)</span><span class="op">sort</span>
+      <span>\(O(n\log n)\)</span><span class="op">take</span>
+      <span>\(k\) smallest</span><span class="op">predict</span>
+      <span>vote / \(\dfrac{y_1 + y_2 + y_3}{3}\)</span>
+    </div>
+    <div class="work">
+      <div class="step"><div>One Euclidean (or Manhattan) distance in \(d\) dimensions: \(O(d)\)</div><span class="why">2D: \((x_2-x_1)^2 + (y_2-y_1)^2\); 3D adds \((z_2-z_1)^2\); \(d\) squares in \(d\) dimensions</span></div>
+      <div class="step"><div>Distances to all \(N\) points: \(O(ND)\)</div><span class="why">the same work for each of the \(N\) training points</span></div>
+      <div class="step"><div>Sort the distances: \(O(N\log N)\)</div><span class="why">naïve algorithm: rank the whole list</span></div>
+      <div class="step"><div>Or keep only the \(k\) smallest: \(O(N\log k)\)</div><span class="why">we need only the top \(k\): scan the list keeping a heap (priority queue) of the \(k\) smallest so far; for \(k = 1\) this is just a scan for the minimum, \(O(N)\)</span></div>
+    </div>
+    <div class="box yellow" id="cost-rule">
+      <span class="tag">Computational cost (naïve, per query)</span>
+      <ul>
+        <li>Training time: 0 computations: nothing is fitted, the data are just stored (apart from preprocessing such as the feature means and standard deviations for <a class="xref" href="#standardize">standardizing</a>).</li>
+        <li>Test time: \(O(ND) + O(N\log N)\). This must be done <strong>for each query</strong>, which is very expensive by the standards of a learning algorithm.</li>
+        <li>The entire training set must be kept and read again for every query, because every test point is compared with it. That takes space too.</li>
+        <li>So the time to classify a test point <strong>grows with the training-set size \(N\)</strong>. It grows a little faster than \(N\) itself: for fixed \(D\), \(N\log N\) is not proportional to \(N\) (doubling \(N\) from 16 to 32 multiplies \(N\log_2 N\) by 2.5, not 2).</li>
+        <li>A lot of research has gone into algorithms and data structures for efficient nearest neighbours in high dimensions and large datasets.</li>
+      </ul>
+    </div>
+    <p>That is why kNN is called a <strong>lazy</strong> algorithm: it doesn't train, it wakes up only when the test point arrives. Then it says, "Right, now I have to do the work and predict." <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=16">KNN · Class 2 p.16</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=17">KNN · Class 2 p.17</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=11">Summary · KNN p.11</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=19">Combat · kNN &amp; Clust. p.19</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=20">Combat · kNN &amp; Clust. p.20</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="distance" data-short="Distance measures">Measuring similarity: distance measures</h2>
+    <p>The similarity in kNN is measured by a distance, and you can use whichever one you want. The common choices, for \(x = (a_1, a_2)\) and \(x' = (b_1, b_2)\):</p>
+    <div class="grid2">
+      <div class="box blue"><span class="tag">Euclidean (L₂)</span><p>\[\sqrt{(a_1 - b_1)^2 + (a_2 - b_2)^2}\]</p></div>
+      <div class="box orange"><span class="tag">Manhattan (L₁)</span><p>\[|a_1 - b_1| + |a_2 - b_2| = |\Delta x| + |\Delta y|\]From \((0,0)\) to \((a, b)\) it is \(|a| + |b|\).</p></div>
+    </div>
+    <div class="box purple"><span class="tag">Cosine similarity</span><p>\[\cos\theta = \frac{\vec x_1\cdot\vec x_2}{\lVert x_1\rVert\,\lVert x_2\rVert}\]It compares the directions of two (non-zero) vectors: vectors pointing the same way are "similar". Here larger means more similar, so the nearest neighbours are the points with the <em>largest</em> cosine.</p></div>
+    <figure>
+<svg style="max-width:560px" viewBox="0 0 560 200" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Unit circle under Euclidean distance is a circle; under Manhattan distance a diamond; the Manhattan distance from the origin to (a,b) is |a|+|b|">
+<rect x="1.5" y="1.5" width="557" height="197" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<defs><marker id="ua" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs>
+<line x1="26" y1="95" x2="168" y2="95" stroke="#141414" stroke-width="1.6" marker-end="url(#ua)"/><line x1="95" y1="164" x2="95" y2="22" stroke="#141414" stroke-width="1.6" marker-end="url(#ua)"/>
+<circle cx="95" cy="95" r="55" fill="#86D3FA" fill-opacity="0.5" stroke="#141414" stroke-width="2.5"/>
+<text x="95" y="185" font-size="12" text-anchor="middle">L₂: x₁² + x₂² = 1</text>
+<line x1="211" y1="95" x2="353" y2="95" stroke="#141414" stroke-width="1.6" marker-end="url(#ua)"/><line x1="280" y1="164" x2="280" y2="22" stroke="#141414" stroke-width="1.6" marker-end="url(#ua)"/>
+<path d="M335 95L280 40L225 95L280 150Z" fill="#FFB86B" fill-opacity="0.6" stroke="#141414" stroke-width="2.5"/>
+<text x="280" y="185" font-size="12" text-anchor="middle">L₁: |x₁| + |x₂| = 1</text>
+<line x1="420" y1="150" x2="540" y2="150" stroke="#141414" stroke-width="1.6" marker-end="url(#ua)"/><line x1="430" y1="160" x2="430" y2="20" stroke="#141414" stroke-width="1.6" marker-end="url(#ua)"/>
+<line x1="430" y1="150" x2="515" y2="55" stroke="#6b6457" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M430 150H515V55" fill="none" stroke="#c2185b" stroke-width="3"/>
+<circle cx="430" cy="150" r="4" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="515" cy="55" r="4" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<text x="472" y="166" font-size="12" text-anchor="middle">|a|</text>
+<text x="522" y="105" font-size="12" text-anchor="start">|b|</text>
+<text x="515" y="47" font-size="11" text-anchor="middle">(a, b)</text>
+<text x="480" y="185" font-size="12" text-anchor="middle">L₁ = |a| + |b|</text>
+</svg>
+      <figcaption>The set of points at distance 1 from the origin has a different shape for each norm: a circle for L₂, a diamond for L₁.</figcaption>
+    </figure>
+    <p>Since the "unit circle" has a different shape for each norm, which training point is nearest, and hence the prediction, can change with the distance measure. <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=30">KNN · Class 2 p.30</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=31">KNN · Class 2 p.31</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=13">Summary · KNN p.13</a></p>
+
+    <h3 id="norm-boundary" data-short="Does the norm matter for 1NN?">Does the norm matter for 1NN?</h3>
+    <p>A common belief: "1NN only looks at the single closest point, so it does not care about the similarity measure; its decision boundary is the same for every norm." This is wrong. Which point is "closest" is decided by the norm. Take two training points \(A = (0, 0)\) labelled +, \(B = (2, 1)\) labelled −, and the test point \(Q = (0.2, 3)\).</p>
+    <table class="rel">
+      <tr><th>norm</th><th>\(d(Q, A)\)</th><th>\(d(Q, B)\)</th><th>1NN label of \(Q\)</th></tr>
+      <tr><td>L₂</td><td>\(\sqrt{0.2^2 + 3^2} \approx 3.01\)</td><td class="ok">\(\sqrt{1.8^2 + 2^2} \approx 2.69\)</td><td>− (closer to B)</td></tr>
+      <tr><td>L₁</td><td class="ok">\(0.2 + 3 = 3.2\)</td><td>\(1.8 + 2 = 3.8\)</td><td>+ (closer to A)</td></tr>
+    </table>
+    <div class="work">
+      <div class="step"><div>\[x_1^2 + x_2^2 = (x_1 - 2)^2 + (x_2 - 1)^2 \;\Rightarrow\; 2x_1 + x_2 = 2.5\]</div><span class="why">L₂ boundary: the perpendicular bisector of AB, a straight line</span></div>
+      <div class="step"><div>\[|x_1| + |x_2| = |x_1 - 2| + |x_2 - 1|\]</div><span class="why">L₁ boundary: \(x_1 = 0.5\) for \(x_2 \ge 1\); \(x_1 + x_2 = 1.5\) for \(0 \le x_2 \le 1\); \(x_1 = 1.5\) for \(x_2 \le 0\)</span></div>
+    </div>
+    <div class="box blue" id="linear-means-affine">
+      <span class="tag">Rule · why the L₂ boundary is a straight line, and what "linear" means</span>
+      <p>The same cancellation works for any two centres. Compare the squared distances of \(x\) to \(\mu_r\) and \(\mu_g\) (two class means, or two training points):</p>
+      <div class="work">
+        <div class="step"><div>\[f(x)=\|x-\mu_r\|^2-\|x-\mu_g\|^2\]</div><span class="why">positive ⇒ \(x\) is closer to \(\mu_g\)</span></div>
+        <div class="step"><div>\[=\big(x^Tx-2\mu_r^Tx+\|\mu_r\|^2\big)-\big(x^Tx-2\mu_g^Tx+\|\mu_g\|^2\big)\]</div><span class="why">expand both squares</span></div>
+        <div class="step"><div>\[=\underbrace{2(\mu_g-\mu_r)^T}_{w^T}x+\underbrace{\|\mu_r\|^2-\|\mu_g\|^2}_{b}\]</div><span class="why">\(x^Tx\) cancels: no squared term is left</span></div>
+      </div>
+      <p>So \(f(x)=w^Tx+b\), and the boundary \(f(x)=0\) is a straight line (a hyperplane in more dimensions). In machine learning a score of the form \(w^Tx+b\) is called <b>linear</b>: a linear model, a linear classifier, a linear decision boundary. This is the same use of the word as in linear regression \(\hat y=w_0+w_1x\) (<a class="xref" href="ch01.html#no-intercept">ch01</a>). Strictly, in linear algebra, \(w^Tx+b\) with \(b\neq 0\) is <i>affine</i>, not a linear map, because \(f(0)=b\neq0\).</p>
+      <p>In an exam option, "\(f\) is a linear function of \(x\)" about such a score is meant in the ML sense, so it is true. But an option that needs \(f(0)=0\) (for example "\(f(0)=0\) for every pair of means", or "\(f(cx)=c\,f(x)\)") is false whenever \(\|\mu_r\|\neq\|\mu_g\|\).</p>
+    </div>
+    <figure>
+<svg style="max-width:620px" viewBox="0 0 600 330" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Same two training points A=(0,0) plus and B=(2,1) minus and test point Q=(0.2,3). Euclidean: straight boundary 2x1+x2=2.5, Q on B's side. Manhattan: bent boundary, Q on A's side">
+<rect x="1.5" y="1.5" width="597" height="327" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<path d="M20 279L178 279L48.5 20L20 20Z" fill="#C3F07A" fill-opacity="0.55"/>
+<path d="M178 279L247.9 279L247.9 20L48.5 20Z" fill="#F6A8D6" fill-opacity="0.55"/>
+<line x1="48.5" y1="20" x2="178" y2="279" stroke="#141414" stroke-width="3"/>
+<text x="30.4" y="293" font-size="10" text-anchor="middle">-1</text>
+<text x="82.2" y="293" font-size="10" text-anchor="middle">0</text>
+<text x="133.9" y="293" font-size="10" text-anchor="middle">1</text>
+<text x="185.7" y="293" font-size="10" text-anchor="middle">2</text>
+<text x="237.5" y="293" font-size="10" text-anchor="middle">3</text>
+<text x="16" y="272.6" font-size="10" text-anchor="end">-1</text>
+<text x="16" y="220.8" font-size="10" text-anchor="end">0</text>
+<text x="16" y="169" font-size="10" text-anchor="end">1</text>
+<text x="16" y="117.2" font-size="10" text-anchor="end">2</text>
+<text x="16" y="65.4" font-size="10" text-anchor="end">3</text>
+<line x1="20" y1="216.8" x2="247.9" y2="216.8" stroke="#6b6457" stroke-width="1"/>
+<line x1="82.2" y1="279" x2="82.2" y2="20" stroke="#6b6457" stroke-width="1"/>
+<path d="M92.5 61.4L82.2 216.8M92.5 61.4L185.7 165" stroke="#141414" stroke-width="1.6" stroke-dasharray="5 4" fill="none"/>
+<text x="81.3" y="139.1" font-size="11" text-anchor="end">3.01</text>
+<text x="147.1" y="109.2" font-size="11" text-anchor="start" font-weight="700">2.69</text>
+<circle cx="82.2" cy="216.8" r="9" fill="#C3F07A" stroke="#141414" stroke-width="1.8"/>
+<path d="M77.2 216.8H87.2M82.2 211.8V221.8" stroke="#141414" stroke-width="2.2"/>
+<circle cx="185.7" cy="165" r="9" fill="#F6A8D6" stroke="#141414" stroke-width="1.8"/>
+<path d="M180.7 165H190.7" stroke="#141414" stroke-width="2.4"/>
+<path d="M92.5 52.4L94.9 58.2L101.1 58.7L96.4 62.7L97.8 68.7L92.5 65.5L87.2 68.7L88.7 62.7L84 58.7L90.1 58.2Z" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/>
+<text x="94.2" y="232.8" font-size="12" text-anchor="start" font-weight="700">A</text>
+<text x="197.7" y="181" font-size="12" text-anchor="start" font-weight="700">B</text>
+<text x="104.5" y="55.4" font-size="12" text-anchor="start" font-weight="700">Q</text>
+<rect x="20" y="20" width="227.9" height="259" fill="none" stroke="#141414" stroke-width="2"/>
+<text x="133.9" y="315" font-size="12" text-anchor="middle">Euclidean (L₂): Q → B, label −</text>
+<path d="M315 20L403.1 20L403.1 165L454.8 216.8L454.8 279L315 279Z" fill="#C3F07A" fill-opacity="0.55"/>
+<path d="M542.9 20L403.1 20L403.1 165L454.8 216.8L454.8 279L542.9 279Z" fill="#F6A8D6" fill-opacity="0.55"/>
+<path d="M403.1 20L403.1 165L454.8 216.8L454.8 279" fill="none" stroke="#141414" stroke-width="3"/>
+<text x="325.4" y="293" font-size="10" text-anchor="middle">-1</text>
+<text x="377.2" y="293" font-size="10" text-anchor="middle">0</text>
+<text x="428.9" y="293" font-size="10" text-anchor="middle">1</text>
+<text x="480.7" y="293" font-size="10" text-anchor="middle">2</text>
+<text x="532.5" y="293" font-size="10" text-anchor="middle">3</text>
+<text x="311" y="272.6" font-size="10" text-anchor="end">-1</text>
+<text x="311" y="220.8" font-size="10" text-anchor="end">0</text>
+<text x="311" y="169" font-size="10" text-anchor="end">1</text>
+<text x="311" y="117.2" font-size="10" text-anchor="end">2</text>
+<text x="311" y="65.4" font-size="10" text-anchor="end">3</text>
+<line x1="315" y1="216.8" x2="542.9" y2="216.8" stroke="#6b6457" stroke-width="1"/>
+<line x1="377.2" y1="279" x2="377.2" y2="20" stroke="#6b6457" stroke-width="1"/>
+<path d="M387.5 61.4L377.2 61.4L377.2 216.8M387.5 61.4L480.7 61.4L480.7 165" stroke="#141414" stroke-width="1.6" stroke-dasharray="5 4" fill="none"/>
+<text x="371.2" y="149.1" font-size="11" text-anchor="end" font-weight="700">3.2</text>
+<text x="486.7" y="117.2" font-size="11" text-anchor="start">3.8</text>
+<circle cx="377.2" cy="216.8" r="9" fill="#C3F07A" stroke="#141414" stroke-width="1.8"/>
+<path d="M372.2 216.8H382.2M377.2 211.8V221.8" stroke="#141414" stroke-width="2.2"/>
+<circle cx="480.7" cy="165" r="9" fill="#F6A8D6" stroke="#141414" stroke-width="1.8"/>
+<path d="M475.7 165H485.7" stroke="#141414" stroke-width="2.4"/>
+<path d="M387.5 52.4L389.9 58.2L396.1 58.7L391.4 62.7L392.8 68.7L387.5 65.5L382.2 68.7L383.7 62.7L379 58.7L385.1 58.2Z" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/>
+<text x="389.2" y="232.8" font-size="12" text-anchor="start" font-weight="700">A</text>
+<text x="492.7" y="181" font-size="12" text-anchor="start" font-weight="700">B</text>
+<text x="399.5" y="55.4" font-size="12" text-anchor="start" font-weight="700">Q</text>
+<rect x="315" y="20" width="227.9" height="259" fill="none" stroke="#141414" stroke-width="2"/>
+<text x="428.9" y="315" font-size="12" text-anchor="middle">Manhattan (L₁): Q → A, label +</text>
+</svg>
+      <figcaption>Same two training points, same test point, same \(k = 1\). Only the norm changed, and both the boundary and the label of \(Q\) changed.</figcaption>
+    </figure>
+    <div class="box green" id="norm-result">
+      <span class="tag">Result</span>
+      <p>Changing the distance measure <strong>can</strong> change the 1NN decision boundary and the prediction; it need not in every case. For the four points \((\pm1, \pm1)\) of <a class="xref" href="ch08-q.html#ch08-q14">this question</a>, L₁ and L₂ give the same boundary (the two axes). So "choosing different norms does not affect the decision boundary of 1NN" is <strong>false</strong>.</p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=17">Summary · KNN p.17</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=18">Summary · KNN p.18</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=35">KNN · Class 2 p.35</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="grid-method" data-short="1NN on a grid: round each coordinate">1NN on a regular grid: round each coordinate</h2>
+    <p>Suppose the training set is every point \((4a, 3b)\) with \(a, b\) integers: \((4, 3), (4, 6), (8, 3), (8, 6), (12, 3), \dots\), infinitely many, each labelled + if \(x_1 \gt x_2\), else −. Which training point is nearest to \((5.52, 2.41)\) under the Euclidean distance?</p>
+    <div class="box yellow" id="round-method">
+      <span class="tag">Method</span>
+      <p>The points are multiples of 4 in \(x_1\) and of 3 in \(x_2\). Divide \(x_1\) by 4 and \(x_2\) by 3, round each to the <strong>nearest</strong> integer, and multiply back.</p>
+      <p>\(5.52/4 = 1.38 \to 1 \to 4\) and \(2.41/3 = 0.80 \to 1 \to 3\): the nearest training point is \((4, 3)\); \(4 \gt 3\), so the label is +.</p>
+      <p>Why it works: the squared Euclidean distance is a sum of one term per coordinate, \((x_1 - 4a)^2 + (x_2 - 3b)^2\), and \(a, b\) can be chosen separately, so each term is made smallest on its own. Each training point owns the \(4\times3\) rectangle around it. (A query exactly on a rectangle edge, e.g. \(x_1/4\) ending in .5, is equally close to two training points: a tie.)</p>
+    </div>
+    <figure>
+<svg style="max-width:480px" viewBox="0 0 470 330" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Training points at (4a, 3b); each sits at the centre of a 4 by 3 rectangle that is its 1-NN region, green when 4a > 3b, pink otherwise; test points A to D">
+<rect x="1.5" y="1.5" width="467" height="327" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<rect x="30" y="243" width="88" height="66" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="30" y="177" width="88" height="66" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="30" y="111" width="88" height="66" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="30" y="45" width="88" height="66" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="30" y="12" width="88" height="33" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="118" y="243" width="88" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="118" y="177" width="88" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="118" y="111" width="88" height="66" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="118" y="45" width="88" height="66" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="118" y="12" width="88" height="33" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="206" y="243" width="88" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="206" y="177" width="88" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="206" y="111" width="88" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="206" y="45" width="88" height="66" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="206" y="12" width="88" height="33" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="294" y="243" width="88" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="294" y="177" width="88" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="294" y="111" width="88" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="294" y="45" width="88" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="294" y="12" width="88" height="33" fill="#F6A8D6" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="382" y="243" width="44" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="382" y="177" width="44" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="382" y="111" width="44" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="382" y="45" width="44" height="66" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/><rect x="382" y="12" width="44" height="33" fill="#C3F07A" fill-opacity="0.6" stroke="#6b6457" stroke-width="0.8"/>
+<circle cx="74" cy="276" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="74" cy="210" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="74" cy="144" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="74" cy="78" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="162" cy="276" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="162" cy="210" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="162" cy="144" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="162" cy="78" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="250" cy="276" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="250" cy="210" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="250" cy="144" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="250" cy="78" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="338" cy="276" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="338" cy="210" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="338" cy="144" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<circle cx="338" cy="78" r="3" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<text x="74" y="323" font-size="10" text-anchor="middle">0</text>
+<text x="162" y="323" font-size="10" text-anchor="middle">4</text>
+<text x="250" y="323" font-size="10" text-anchor="middle">8</text>
+<text x="338" y="323" font-size="10" text-anchor="middle">12</text>
+<text x="26" y="280" font-size="10" text-anchor="end">0</text>
+<text x="26" y="214" font-size="10" text-anchor="end">3</text>
+<text x="26" y="148" font-size="10" text-anchor="end">6</text>
+<text x="26" y="82" font-size="10" text-anchor="end">9</text>
+<line x1="41" y1="309" x2="338" y2="12" stroke="#141414" stroke-width="1.5" stroke-dasharray="2 4"/>
+<text x="342" y="26" font-size="11" text-anchor="start">x₁ = x₂</text>
+<path d="M195.4 215L197.6 220.1L203 220.5L198.9 224.1L200.1 229.5L195.4 226.6L190.7 229.5L192 224.1L187.8 220.5L193.3 220.1Z" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/>
+<text x="205.4" y="217" font-size="12" text-anchor="start" font-weight="700">A</text>
+<path d="M260.3 139.5L262.5 144.6L267.9 145L263.8 148.6L265 154L260.3 151.1L255.6 154L256.9 148.6L252.7 145L258.2 144.6Z" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/>
+<text x="270.3" y="141.5" font-size="12" text-anchor="start" font-weight="700">B</text>
+<path d="M228 88.3L230.1 93.3L235.6 93.8L231.4 97.4L232.7 102.7L228 99.9L223.3 102.7L224.6 97.4L220.4 93.8L225.9 93.3Z" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/>
+<text x="218" y="110.3" font-size="12" text-anchor="end" font-weight="700">C</text>
+<path d="M221.4 72.6L223.5 77.7L229 78.2L224.8 81.8L226.1 87.1L221.4 84.2L216.7 87.1L218 81.8L213.8 78.2L219.3 77.7Z" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/>
+<text x="211.4" y="74.6" font-size="12" text-anchor="end" font-weight="700">D</text>
+<rect x="30" y="12" width="396" height="297" fill="none" stroke="#141414" stroke-width="2"/>
+<text x="430" y="325" font-size="12" text-anchor="end" font-style="italic">x₁</text>
+<text x="26" y="22" font-size="12" text-anchor="end" font-style="italic">x₂</text>
+</svg>
+      <figcaption>Each training point \((4a, 3b)\) sits at the centre of its 1NN cell, a \(4\times 3\) rectangle: green when \(4a \gt 3b\), pink otherwise. A and B fall in green cells, C and D in pink.</figcaption>
+    </figure>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p>Rounding, not dropping the decimals: \(2.41/3 = 0.80\) goes to 1 (so \(x_2 = 3\)), not to 0. And the learned boundary is not the line \(x_1 = x_2\), nor the line \(3x_1 - 4x_2 = 0\) through \((4, 3)\) and \((8, 6)\): it is the staircase of rectangle edges. The line \(3x_1 - 4x_2 = 0\) gives the right labels for the four test points of this question but fails at \((5, 4.4)\): \(3(5) - 4(4.4) = -2.6 \lt 0\) says −, yet its nearest training point is \((4, 3)\) (distance 1.72, against 1.89 to \((4, 6)\)), so 1NN says +. When in doubt, find the nearest training point directly.</p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20k-Nearest%20Neighbors%20%28kNN%29%20and%20Clustering%20anno.pdf#page=14">Combat · kNN &amp; Clust. p.14</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=19">Summary · KNN p.19</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=20">Summary · KNN p.20</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=36">KNN · Class 2 p.36</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="normalization" data-short="Normalization">Normalization: put the features on the same scale</h2>
+    <p>Suppose \(x_1\) takes values in 1–10 but \(x_2\) takes values in 10,000–50,000. For the query \(x_1 = 5,\ x_2 = 25{,}000\) and a training point \((7, 35{,}000)\):</p>
+    \[d = \sqrt{(5 - 7)^2 + (25{,}000 - 35{,}000)^2} = \sqrt{4 + 10^8} \approx 10{,}000.0002\]
+    <p>The difference in \(x_1\) barely matters: the feature with the larger scale decides the distance, and so the similarity, on its own.</p>
+    <div class="box yellow" id="standardize">
+      <span class="tag">Method · normalize each feature</span>
+      <p>For each feature (column) \(j\), compute its mean \(\mu_j = \frac{1}{n}\sum_i x_{ij}\) and standard deviation \(\sigma_j\), and replace every value by</p>
+      \[\tilde x_j = \frac{x_j - \mu_j}{\sigma_j}\]
+      <p>Each feature then has zero mean and unit variance (a constant feature has \(\sigma_j = 0\) and is simply dropped). Compute \(\mu_j\) and \(\sigma_j\) on the training data only, and apply the same numbers to every validation and test point. E.g. the 1st value of \(x_1\) becomes \(\frac{(\text{1st value of } x_1) - \mu_1}{\sigma_1}\). Because kNN is based on distance, standardize the features; it usually improves its performance.</p>
+    </div>
+    <div class="box pink" id="standardize-trap">
+      <span class="tag">Trap</span>
+      <p>Standardizing is <strong>not always</strong> good. Putting all features on the same scale amounts to assuming they are all equally important, which may not be the case. If that assumption is wrong, it can hurt the model.</p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=37">KNN · Class 2 p.37</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=38">KNN · Class 2 p.38</a> <a class="src" href="../../TAAI%20Notes/07%20-%20KNN/02%20-%20Class%202.pdf#page=39">KNN · Class 2 p.39</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/07%20-%20KNN.pdf#page=20">Summary · KNN p.20</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="traps">Traps</h2>
+    <div class="box pink">
+      <span class="tag">Trap list</span>
+      <ul>
+        <li>"Lazy" means virtually nothing happens at <strong>training</strong> time (the data are only stored), not testing time. All the work (<a class="xref" href="#cost">distances + sorting</a>) is at test time.</li>
+        <li>\(k\) is the number of <strong>neighbours</strong>, not the number of classes.</li>
+        <li>As \(k\) increases the model tends towards <strong>underfitting</strong>; overfitting is the small-\(k\) side. Typically 5NN has <strong>higher</strong> bias than 1NN and is more robust to a single outlier (its neighbours out-vote it).</li>
+        <li>The 1NN training error is 0 (with <a class="xref" href="#train-zero">its conditions</a>), so it is never worse than the 5NN training error, but not necessarily strictly better. The <strong>test</strong> error has no such rule; 1NN often overfits.</li>
+        <li>Training error usually rises with \(k\) but not at every step; never choose \(k\) by training error.</li>
+        <li>LOOCV leaves the point out of its own neighbours; the <a class="xref" href="#ex-loocv">training error keeps it in</a>.</li>
+        <li>Test time grows with \(N\): \(O(ND) + O(N\log N)\) grows faster than \(N\), so with a full sort "grows with \(N\)" is right and "proportional to \(N\)" is not. \(O(N\log k)\) is for keeping only the \(k\) smallest, not a full sort (for a fixed \(k\) that version does grow in proportion to \(N\)).</li>
+        <li>A different norm <a class="xref" href="#norm-boundary">can change</a> the 1NN boundary.</li>
+        <li>The bisector picture of the <a class="xref" href="#voronoi">Voronoi diagram</a> is for Euclidean distance.</li>
+        <li>Odd \(k\) prevents vote ties only for <a class="xref" href="#odd-k">two classes</a>.</li>
+        <li>Standardizing features <a class="xref" href="#standardize-trap">does not always</a> improve accuracy.</li>
+      </ul>
+    </div>
+
+    <div class="pager">
+      <a href="ch07.html"><small>← Previous</small>Resampling methods</a>
+      <a href="ch08-q.html"><small>Practice →</small>Questions for this chapter</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script defer src="../assets/site.js?v=1"></script>
+</body>
+</html>

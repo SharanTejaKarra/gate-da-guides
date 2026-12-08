@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisit list · Machine Learning</title>
+<link rel="stylesheet" href="assets/style.css?v=1">
+<script src="assets/chapters.js?v=1"></script>
+</head>
+<body data-ch="" data-root="./">
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span>Machine Learning</a>
+  <nav class="crumbs"><a href="index.html">Map</a> / <span>Revisit list</span></nav>
+  <span class="spacer"></span>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Your marks</span>
+    <h1>Revisit <span class="hl">list.</span></h1>
+    <p class="lede">Every question you marked <em>missed</em> or <em>revisit</em>, newest first. Marks are saved in this browser (Chrome), so they stay put between sessions.</p>
+    <div id="revisit-list"></div>
+    <p style="margin-top:3rem"><button onclick="if(confirm('Clear every mark?')){localStorage.removeItem('mlguide.q');location.reload()}" class="pill" style="font-family:var(--mono);border:2px solid #141414;background:#fff;padding:.3rem .7rem;cursor:pointer">Clear all marks</button></p>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script src="assets/site.js?v=1"></script>
+</body>
+</html>

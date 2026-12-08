@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dimensionality reduction: PCA &amp; LDA · Machine Learning</title>
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/style.css?v=1">
+<script src="../assets/chapters.js?v=1"></script>
+<script defer src="../assets/katex/katex.min.js"></script>
+<script defer src="../assets/katex/contrib/auto-render.min.js"></script>
+</head>
+<body data-ch="ch12" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>Machine Learning</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <span>12 · Dimensionality reduction: PCA &amp; LDA</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch12-q.html">Practice →</a>
+  <a class="pill" href="../revision.html">Revision sheet</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 12 · Introduction · PCA I–VII · LDA I–IV · Combat: PCA &amp; LDA</span>
+    <h1>Dimensionality reduction: <span class="hl">keep the variance, keep the classes apart.</span></h1>
+    <p class="lede">High-dimensional data carries important information and also redundant, noisy features. PCA finds new axes along which the data varies the most: the eigenvectors of the covariance matrix with the largest eigenvalues. It ignores labels. LDA uses the labels: it looks for the direction that pushes the projected class means apart while keeping each class tight, which comes out as an eigenproblem of \(S_W^{-1}S_B\).</p>
+
+    <!-- ================================================================ -->
+    <h2 id="why">Why reduce dimensions?</h2>
+    <p>Our data is a table: each row is a data point, the columns are the input features \(x_1, x_2, \ldots, x_d\) (and, for supervised problems, an output \(y\)). Each data point lives in \(\mathbb R^d\). These \(d\) features are the <strong>dimensions</strong> of the data. More dimensions bring more information, but not all of it is useful:</p>
+    <div class="grid2">
+      <div class="box green"><span class="tag">High-dimensional data</span><p>Contains <strong>important</strong> information.</p><p>Also contains <strong>redundant / irrelevant</strong> features.</p></div>
+      <div class="box yellow"><span class="tag">Lower-dimensional representation</span><p><strong>Keep</strong> the important stuff.</p><p><strong>Discard</strong> what is less relevant. Suppose 500 features \(x_1, \ldots, x_{500}\) are represented by just two new features.</p></div>
+    </div>
+    <p>Why bother discarding? Suppose some features only add noise. When we train by minimising \(\sum e_i^2\) over the whole data set (<a class="xref" href="ch01.html#least-squares">least squares</a>), we also fit weights for those noisy dimensions, so the model fits the noise too, and those irrelevant features end up playing a role in the prediction. When the discarded features really are irrelevant to the task, removing them gives:</p>
+    <ul>
+      <li>training time ↓</li>
+      <li>less overfitting (we no longer fit the noise)</li>
+      <li>usually, better generalisation.</li>
+    </ul>
+    <div class="box yellow" id="pca-bias-variance"><span class="tag">Result</span>
+      <p><strong>Bias and variance.</strong> Dropping dimensions gives a simpler, more restricted model. That tends to <strong>lower the variance</strong> (less fitting of noisy, unreliable features, so less overfitting). It does not, in general, lower the <a class="xref" href="ch02.html#bv-curve">bias</a>, and often raises it: PCA helps against overfitting, not against underfitting.</p>
+      <p><strong>The training loss cannot go down.</strong> In least squares with a bias term, a linear model on the PCA coordinates is still a linear model on the original features, only restricted to fewer directions. Minimising \(\lVert Y - Xw\rVert^2\) over a smaller set of models cannot beat the minimum over all of them, so the <em>training</em> error stays the same or grows. Only the <em>test</em> error can improve.</p>
+      <p><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/11%20-%20Dimensionality%20Reduction%20-%20Notes%20updated.pdf#page=14">Summary · Dim. Red. p.14</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/11%20-%20Dimensionality%20Reduction%20-%20Notes%20updated.pdf#page=32">Summary · Dim. Red. p.32</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20PCA%2C%20LDA%20%26%20Perceptron%20anno.pdf#page=62">Combat · PCA &amp; LDA p.62</a></p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/01%20-%20Introduction.pdf#page=1">Dim. Red. · Intro p.1</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20PCA%2C%20LDA%20%26%20Perceptron%20anno.pdf#page=10">Combat · PCA &amp; LDA p.10</a></p>
+
+    <h3 id="curse">Reason 1: the curse of dimensionality</h3>
+    <p>As the number of features grows, the data becomes sparse: the points move farther and farther apart. Look at how the squared distance between two points grows, one positive term per feature:</p>
+    \[(x_2 - x_1)^2 \;\longrightarrow\; (x_2 - x_1)^2 + (y_2 - y_1)^2 \;\longrightarrow\; (x_2 - x_1)^2 + (y_2 - y_1)^2 + (z_2 - z_1)^2 \;\longrightarrow\; \cdots\]
+    <p>(the distance itself is the square root of this sum). Take, say, 1000 random data points, first in 1D and then in more and more dimensions, and for a query point compute the minimum and the maximum distance to the others. For points spread out at random, independently, over all the dimensions (each new feature adds its own fresh spread), the <strong>relative gap</strong> shrinks towards 0 as \(d\) grows:</p>
+    \[\text{relative gap} = \frac{\text{max distance} - \text{min distance}}{\text{min distance}} \;\longrightarrow\; 0 .\]
+    <div class="beside">
+      <div>
+        <p>So the nearest and the farthest point become almost equally far away. If one point is closer than another by only a tiny bit, "closer" is not a reliable basis for a prediction.</p>
+        <div class="box yellow"><span class="tag">Result</span><p>As the number of such independent dimensions increases, the sense of <strong>relative distance and neighbourhood vanishes</strong>. Distance-based methods suffer: <a class="xref" href="ch08.html#vote">kNN</a>, <a class="xref" href="ch10.html#kmeans-algo">k-means cluster assignment</a> and clustering in general. And in high dimensions we typically need much more data, to make up for the sparseness.</p></div>
+      </div>
+      <figure>
+<svg style="max-width:520px" viewBox="0 0 520 270" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Relative gap between the farthest and the nearest neighbour falls towards zero as the number of dimensions grows">
+<defs><marker id="ah-curse" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker><marker id="ahg-curse" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2f8f2f"/></marker><marker id="ahp-curse" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c2185b"/></marker></defs>
+<rect x="1.5" y="1.5" width="517" height="267" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="70" y1="225" x2="495" y2="225" stroke="#141414" stroke-width="2" marker-end="url(#ah-curse)"/>
+<line x1="70" y1="225" x2="70" y2="30" stroke="#141414" stroke-width="2" marker-end="url(#ah-curse)"/>
+<polyline points="85,47 117.5,132.5 150,162.9 182.5,178 215,186.9 247.5,192.8 280,196.8 312.5,199.8 345,202.1 377.5,203.9 410,205.3 442.5,206.5 475,207.4" fill="none" stroke="#1f5fa8" stroke-width="2"/>
+<text x="85" y="52" font-size="14" text-anchor="middle" fill="#1f5fa8">✱</text>
+<text x="117.5" y="137.5" font-size="14" text-anchor="middle" fill="#1f5fa8">✱</text>
+<text x="150" y="167.9" font-size="14" text-anchor="middle" fill="#1f5fa8">✱</text>
+<text x="182.5" y="183" font-size="14" text-anchor="middle" fill="#1f5fa8">✱</text>
+<text x="215" y="191.9" font-size="14" text-anchor="middle" fill="#1f5fa8">✱</text>
+<text x="247.5" y="197.8" font-size="14" text-anchor="middle" fill="#1f5fa8">✱</text>
+<text x="280" y="201.8" font-size="14" text-anchor="middle" fill="#1f5fa8">✱</text>
+<text x="312.5" y="204.8" font-size="14" text-anchor="middle" fill="#1f5fa8">✱</text>
+<text x="345" y="207.1" font-size="14" text-anchor="middle" fill="#1f5fa8">✱</text>
+<text x="377.5" y="208.9" font-size="14" text-anchor="middle" fill="#1f5fa8">✱</text>
+<text x="410" y="210.3" font-size="14" text-anchor="middle" fill="#1f5fa8">✱</text>
+<text x="442.5" y="211.5" font-size="14" text-anchor="middle" fill="#1f5fa8">✱</text>
+<text x="475" y="212.4" font-size="14" text-anchor="middle" fill="#1f5fa8">✱</text>
+<text x="490" y="247" font-size="12" text-anchor="end" fill="#141414">number of dimensions d →</text>
+<text x="60" y="223" font-size="11" text-anchor="end" fill="#141414">0</text>
+<text x="28" y="127.5" font-size="12" text-anchor="middle" transform="rotate(-90 28 127.5)">relative gap (max − min) / min</text>
+<rect x="260.2" y="56" width="139.6" height="19" fill="#FBE04B" stroke="#141414" stroke-width="1.5"/>
+<text x="330" y="70" font-size="12" text-anchor="middle" fill="#141414">nearest ≈ farthest</text>
+</svg>
+        <figcaption>Schematic: the relative gap between the farthest and the nearest neighbour collapses as \(d\) grows.</figcaption>
+      </figure>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/01%20-%20Introduction.pdf#page=2">Dim. Red. · Intro p.2</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/11%20-%20Dimensionality%20Reduction%20-%20Notes%20updated.pdf#page=2">Summary · Dim. Red. p.2</a></p>
+
+    <h3 id="redundancy">Reason 2: highly correlated features</h3>
+    <table class="rel">
+      <tr><th>X</th><td>1</td><td>0.5</td><td>0.25</td><td>0.35</td><td>0.45</td><td>0.57</td><td>0.62</td></tr>
+      <tr><th>Y</th><td class="hi">1</td><td class="hi">0</td><td class="hi">1</td><td class="hi">1.5</td><td class="hi">1</td><td class="hi">2</td><td class="hi">1.1</td></tr>
+      <tr><th>Z</th><td class="hi">1</td><td class="hi">0</td><td class="hi">1.1</td><td class="hi">1.5</td><td class="hi">1</td><td class="hi">2.1</td><td class="hi">1.1</td></tr>
+    </table>
+    <p>\(Z\) is almost a copy of \(Y\), with a tiny bit of noise added: \(Y\) and \(Z\) are <strong>highly correlated</strong>. Keeping both adds hardly any new information, and if we minimise \(\sum e_i^2\) on both we start fitting that small noise. So when we reduce dimensions we usually discard (nearly) redundant, correlated features. That is safe when the small difference between them is only noise, and not something the task needs. <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/01%20-%20Introduction.pdf#page=3">Dim. Red. · Intro p.3</a></p>
+
+    <h3 id="selection-extraction">Two ways to reduce: feature selection and feature extraction</h3>
+    <div class="grid2">
+      <div class="box blue"><span class="tag">Feature selection</span><p>Keep a <strong>subset</strong> of the existing features \(x_1, \ldots, x_d\): keep the important ones, discard the rest.</p><p>Example: <a class="xref" href="ch02.html#lasso">\(L_1\) regularisation</a>, which pushes some weights to exactly zero (typically those of the less useful features), so those features lose their role in the prediction.</p></div>
+      <div class="box purple"><span class="tag">Feature extraction</span><p>Construct a <strong>new</strong> set of features, each a function of the old ones, \(f(x_1, x_2, \ldots, x_d)\), for example a linear combination.</p><p>Example: <strong>PCA</strong> (linear combinations). That is the rest of this chapter.</p></div>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/01%20-%20Introduction.pdf#page=4">Dim. Red. · Intro p.4</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="pca-idea">PCA: variance = information</h2>
+    <p><strong>Goal:</strong> take high-dimensional data, and describe it compactly using a small number of dimensions. PCA is <strong>unsupervised</strong>: we are not solving a specific prediction task and we never look at the labels. We look only at the data and its dimensions, to select a few important features and compress the data by ignoring components that aren't meaningful.</p>
+    <div class="beside">
+      <div>
+        <p>In PCA we assume that <mark>variance = information</mark>. The distance between data points is what tells them apart. If, along some direction, all the points land in the same place, that direction carries no information at all.</p>
+        <ul>
+          <li>Large variance along a direction: the points are spread out along it, so it captures the differences among observations.</li>
+          <li>Small variance along a direction: all points are nearly identical along it, so it carries little useful information, possibly only noise.</li>
+        </ul>
+      </div>
+      <figure>
+<svg style="max-width:500px" viewBox="0 0 500 330" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="An elongated cloud of points with the direction of maximum variance along it and a poor direction across it">
+<defs><marker id="ah-cloud" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker><marker id="ahg-cloud" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2f8f2f"/></marker><marker id="ahp-cloud" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c2185b"/></marker></defs>
+<rect x="1.5" y="1.5" width="497" height="327" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="69.5" y1="277" x2="470.2" y2="277" stroke="#141414" stroke-width="2" marker-end="url(#ah-cloud)"/>
+<line x1="69.5" y1="277" x2="69.5" y2="34" stroke="#141414" stroke-width="2" marker-end="url(#ah-cloud)"/>
+<text x="470.2" y="297" font-size="13" text-anchor="end" fill="#141414" font-style="italic">x₁</text>
+<text x="77.5" y="38.5" font-size="13" text-anchor="start" fill="#141414" font-style="italic">x₂</text>
+<line x1="104.2" y1="250" x2="434.3" y2="74.5" stroke="#2f8f2f" stroke-width="3" marker-end="url(#ahg-cloud)"/>
+<line x1="316.3" y1="246.3" x2="213.7" y2="82.7" stroke="#c2185b" stroke-width="2.5" stroke-dasharray="7 5"/>
+<circle cx="410.8" cy="121.5" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="295.1" cy="156.1" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="237.6" cy="182" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="138.3" cy="235" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="189" cy="160" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="281.6" cy="160.5" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="251.4" cy="180.8" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="200.5" cy="204.1" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="297.1" cy="150.7" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="327.1" cy="134.2" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="256.7" cy="148" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="302.8" cy="151.2" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="250" cy="165.2" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="389.5" cy="101.9" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="243.2" cy="162.6" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="210.6" cy="197.4" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="317.3" cy="128.8" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="266.6" cy="154.6" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="79" cy="249.6" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="214.7" cy="213.8" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="278.1" cy="148.1" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="243.6" cy="190.4" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="267" cy="164.2" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="349.5" cy="109.5" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="270.2" cy="146.7" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="257.8" cy="180.8" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="298.4" cy="138.9" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="256.3" cy="179.7" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="295.4" cy="182" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="305.7" cy="136.2" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="160.6" cy="219.2" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="199" cy="189.4" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="141.7" cy="242.4" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="302.7" cy="128.8" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="131.2" cy="242.4" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="289.7" cy="159.6" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="373.5" cy="122.9" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="294.2" cy="163.2" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="354.4" cy="117.3" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="252.3" cy="194.5" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="367" cy="100.1" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="305.6" cy="127.5" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="291.2" cy="159.2" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="219.3" cy="199.6" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="361.2" cy="133.1" r="4" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="315.8" y="46.4" width="201.4" height="17.4" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<text x="416.5" y="59.2" font-size="11" text-anchor="middle" fill="#141414">direction of maximum variance</text>
+<rect x="94.4" y="46.4" width="175" height="17.4" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<text x="181.9" y="59.2" font-size="11" text-anchor="middle" fill="#141414">not the direction we want</text>
+</svg>
+        <figcaption>The data roughly lies along a line. A new feature \(F_1\) along the green direction keeps almost all the variability; only the small perpendicular spread (noise) is ignored.</figcaption>
+      </figure>
+    </div>
+    <p>If we know the position of a point on that line (1D), we can approximately recover the original 2D point. In general, when data lies on or near a low-dimensional linear subspace, the axes of that subspace are an effective representation: 2D data near a line (\(D = 2 \to d = 1\)), or 3D data lying in a plane (\(D = 3 \to d = 2\), two new features \(F_1, F_2\) along the plane).</p>
+    <figure>
+<svg style="max-width:380px" viewBox="0 0 380 250" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Points in three dimensions lying near a tilted plane; two new axes F1 and F2 run along the plane">
+<defs><marker id="ah-plane" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker><marker id="ahp-plane" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c2185b"/></marker></defs>
+<rect x="1.5" y="1.5" width="377" height="247" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="70" y1="215" x2="350" y2="215" stroke="#141414" stroke-width="1.5" marker-end="url(#ah-plane)"/>
+<line x1="70" y1="215" x2="70" y2="20" stroke="#141414" stroke-width="1.5" marker-end="url(#ah-plane)"/>
+<line x1="70" y1="215" x2="20" y2="245" stroke="#141414" stroke-width="1.5"/>
+<text x="345" y="232" font-size="13" text-anchor="end" font-style="italic" fill="#141414">x₁</text>
+<text x="80" y="30" font-size="13" font-style="italic" fill="#141414">x₃</text>
+<text x="30" y="236" font-size="13" font-style="italic" fill="#141414">x₂</text>
+<polygon points="110.0,190.0 300.0,150.0 340.0,30.0 150.0,70.0" fill="#86D3FA" fill-opacity="0.35" stroke="#1f5fa8" stroke-width="1.5"/>
+<circle cx="150.0" cy="151.7" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="224.5" cy="147.5" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="210.2" cy="142.4" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="159.7" cy="132.9" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="216.8" cy="100.4" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="290.6" cy="115.7" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="249.4" cy="124.4" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="293.8" cy="112.9" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="290.4" cy="94.1" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="252.8" cy="151.2" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="191.2" cy="154.6" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="284.0" cy="125.3" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="200.9" cy="95.5" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="191.2" cy="87.0" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="264.9" cy="68.4" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="279.0" cy="67.4" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="277.3" cy="112.3" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="175.2" cy="103.6" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="276.7" cy="117.8" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="212.8" cy="104.1" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="182.3" cy="96.0" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="249.8" cy="59.2" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="269.9" cy="135.0" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="248.3" cy="88.6" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="280.6" cy="69.3" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<circle cx="190.2" cy="157.3" r="3.2" fill="#FFFBEF" stroke="#141414" stroke-width="1.3"/>
+<line x1="110.0" y1="190.0" x2="214.5" y2="168.0" stroke="#c2185b" stroke-width="3" marker-end="url(#ahp-plane)"/>
+<text x="218.5" y="184.0" font-size="14" font-weight="700" fill="#c2185b">F₁</text>
+<line x1="110.0" y1="190.0" x2="138.0" y2="106.0" stroke="#c2185b" stroke-width="3" marker-end="url(#ahp-plane)"/>
+<text x="124.0" y="106.0" font-size="14" font-weight="700" fill="#c2185b">F₂</text>
+<rect x="270" y="14" width="96" height="19" fill="#FBE04B" stroke="#141414" stroke-width="1.5"/>
+<text x="318" y="28" font-size="12" text-anchor="middle" fill="#141414">D = 3, d = 2</text>
+</svg>
+      <figcaption>3D data lying near a tilted plane. Two new axes \(F_1, F_2\) along the plane describe each point with two numbers; neither is one of the original axes.</figcaption>
+    </figure>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/02%20-%20PCA%20I.pdf#page=4">Dim. Red. · PCA I p.4</a></p>
+    <div class="box green"><span class="tag">Definition</span><p><strong>PCA (principal component analysis)</strong> transforms high-dimensional data into a smaller number of new variables, the <strong>principal components</strong>, while preserving as much variance (information) as possible.</p></div>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/02%20-%20PCA%20I.pdf#page=3">Dim. Red. · PCA I p.3</a> <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/02%20-%20PCA%20I.pdf#page=5">Dim. Red. · PCA I p.5</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="projection">Tool: projecting a point onto a direction</h2>
+    <div class="beside">
+      <div>
+        <p>This is the <a class="xref" href="../../../taai-la/Guide/ch/ch06.html#onto-line">projection onto a line</a> from linear algebra. The projection of \(\vec b\) onto \(\vec a\) is some multiple \(\hat x\,\vec a\). The error \(\vec b - \hat x\vec a\) is perpendicular to \(\vec a\):</p>
+        <div class="work">
+          <div class="step"><div>\(a^T(b - \hat x a) = 0\)</div><span class="why">error ⟂ \(a\)</span></div>
+          <div class="step"><div>\(a^Tb = \hat x\, a^Ta \;\Rightarrow\; \hat x = \dfrac{a^Tb}{a^Ta}\)</div><span class="why">solve for the scalar</span></div>
+          <div class="step"><div>\(\operatorname{proj}_a b = \left(\dfrac{a^Tb}{a^Ta}\right) a\)</div><span class="why">for a unit vector, \(a^Ta = 1\): \((a^Tb)\,a\)</span></div>
+        </div>
+      </div>
+      <figure>
+<svg style="max-width:460px" viewBox="0 0 460 260" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Projection of b onto a: the error b minus x-hat a is perpendicular to a">
+<defs><marker id="ah-proj" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker><marker id="ahg-proj" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2f8f2f"/></marker><marker id="ahp-proj" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c2185b"/></marker></defs>
+<rect x="1.5" y="1.5" width="457" height="257" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="40" y1="225" x2="420" y2="115" stroke="#E0A800" stroke-width="3" marker-end="url(#ah-proj)"/>
+<line x1="40" y1="225" x2="210" y2="35" stroke="#1f5fa8" stroke-width="3" marker-end="url(#ah-proj)"/>
+<line x1="40" y1="225" x2="247.6" y2="164.9" stroke="#141414" stroke-width="5"/>
+<line x1="210" y1="35" x2="247.6" y2="164.9" stroke="#141414" stroke-width="2" stroke-dasharray="6 4"/>
+<polyline points="236.1,168.2 232.7,156.7 244.3,153.4" fill="none" stroke="#141414" stroke-width="1.5"/>
+<rect x="401.1" y="129.8" width="17.8" height="20.6" fill="#FBE04B" stroke="#141414" stroke-width="1.5"/>
+<text x="410" y="145" font-size="13" text-anchor="middle" fill="#141414">a</text>
+<rect x="187.1" y="13.8" width="17.8" height="20.6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<text x="196" y="29" font-size="13" text-anchor="middle" fill="#141414">b</text>
+<rect x="75" y="209.9" width="168.4" height="19" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<text x="159.2" y="223.9" font-size="12" text-anchor="middle" fill="#141414">x̂ a  (the projection)</text>
+<rect x="251.4" y="80" width="110.8" height="19" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<text x="306.8" y="94" font-size="12" text-anchor="middle" fill="#141414">b − x̂ a  ⟂  a</text>
+</svg>
+      </figure>
+    </div>
+    <p>In PCA we project every data point \(x^i\) onto a <strong>unit</strong> direction \(P_1\) (\(P_1^TP_1 = 1\)). The direction we project <em>onto</em> comes first:</p>
+    \[\left(\frac{P_1^Tx^i}{P_1^TP_1}\right)P_1 = (P_1^Tx^i)\,P_1 = z^i P_1, \qquad z^i = P_1^Tx^i \ \text{(a scalar)}.\]
+    <div class="beside">
+      <figure>
+<svg style="max-width:500px" viewBox="0 0 500 330" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Points projected onto the unit direction P1; the coordinate of each point along P1 is z = P1 transpose x; P2 is perpendicular to P1">
+<defs><marker id="ah-pcax" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker><marker id="ahg-pcax" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2f8f2f"/></marker><marker id="ahp-pcax" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c2185b"/></marker></defs>
+<rect x="1.5" y="1.5" width="497" height="327" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="73.7" y1="274.2" x2="475.4" y2="274.2" stroke="#141414" stroke-width="2" marker-end="url(#ah-pcax)"/>
+<line x1="73.7" y1="274.2" x2="73.7" y2="33.6" stroke="#141414" stroke-width="2" marker-end="url(#ah-pcax)"/>
+<text x="475.4" y="294.2" font-size="13" text-anchor="end" fill="#141414" font-style="italic">x₁</text>
+<text x="81.7" y="37.9" font-size="13" text-anchor="start" fill="#141414" font-style="italic">x₂</text>
+<line x1="73.7" y1="274.2" x2="418.6" y2="73" stroke="#2f8f2f" stroke-width="3" marker-end="url(#ahg-pcax)"/>
+<line x1="73.7" y1="274.2" x2="8.6" y2="184.1" stroke="#c2185b" stroke-width="3" marker-end="url(#ahp-pcax)"/>
+<text x="413.9" y="62.6" font-size="14" text-anchor="end" fill="#2f8f2f" font-weight="700">P₁</text>
+<text x="16.2" y="184.1" font-size="14" text-anchor="start" fill="#c2185b" font-weight="700">P₂</text>
+<line x1="120.8" y1="268.6" x2="109.7" y2="253.2" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="120.8" cy="268.6" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<line x1="106.7" y1="256.2" x2="112.7" y2="250.2" stroke="#2f8f2f" stroke-width="2"/>
+<line x1="141.4" y1="240.5" x2="138.4" y2="236.4" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="141.4" cy="240.5" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<line x1="135.4" y1="239.4" x2="141.4" y2="233.4" stroke="#2f8f2f" stroke-width="2"/>
+<line x1="67.5" y1="280.9" x2="65.9" y2="278.8" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="67.5" cy="280.9" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<line x1="62.9" y1="281.8" x2="68.9" y2="275.8" stroke="#2f8f2f" stroke-width="2"/>
+<line x1="161.8" y1="208.2" x2="169.2" y2="218.5" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="161.8" cy="208.2" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<line x1="166.2" y1="221.5" x2="172.2" y2="215.5" stroke="#2f8f2f" stroke-width="2"/>
+<line x1="303.5" y1="117.3" x2="315.1" y2="133.4" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="303.5" cy="117.3" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<line x1="312.1" y1="136.4" x2="318.1" y2="130.4" stroke="#2f8f2f" stroke-width="2"/>
+<line x1="301.1" y1="142.4" x2="300.6" y2="141.8" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="301.1" cy="142.4" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<line x1="297.6" y1="144.8" x2="303.6" y2="138.8" stroke="#2f8f2f" stroke-width="2"/>
+<line x1="295.1" y1="120.3" x2="307.7" y2="137.7" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="295.1" cy="120.3" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<line x1="304.7" y1="140.7" x2="310.7" y2="134.7" stroke="#2f8f2f" stroke-width="2"/>
+<line x1="187.3" y1="198" x2="192.3" y2="205" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="187.3" cy="198" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<line x1="189.3" y1="208" x2="195.3" y2="202" stroke="#2f8f2f" stroke-width="2"/>
+<line x1="226.9" y1="161.2" x2="238.9" y2="177.8" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="226.9" cy="161.2" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<line x1="235.9" y1="180.8" x2="241.9" y2="174.8" stroke="#2f8f2f" stroke-width="2"/>
+<line x1="180.9" y1="216.6" x2="178.4" y2="213.1" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="180.9" cy="216.6" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<line x1="175.4" y1="216.1" x2="181.4" y2="210.1" stroke="#2f8f2f" stroke-width="2"/>
+<line x1="267.6" y1="156.8" x2="269.8" y2="159.8" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="267.6" cy="156.8" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<line x1="266.8" y1="162.8" x2="272.8" y2="156.8" stroke="#2f8f2f" stroke-width="2"/>
+<line x1="114.2" y1="244.7" x2="117.2" y2="248.8" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="114.2" cy="244.7" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<line x1="114.2" y1="251.8" x2="120.2" y2="245.8" stroke="#2f8f2f" stroke-width="2"/>
+<line x1="235.1" y1="184" x2="233.1" y2="181.2" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="235.1" cy="184" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<line x1="230.1" y1="184.2" x2="236.1" y2="178.2" stroke="#2f8f2f" stroke-width="2"/>
+<line x1="228.5" y1="180.3" x2="230.3" y2="182.8" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="228.5" cy="180.3" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<line x1="227.3" y1="185.8" x2="233.3" y2="179.8" stroke="#2f8f2f" stroke-width="2"/>
+<line x1="73.7" y1="274.2" x2="169.4" y2="162" stroke="#141414" stroke-width="2" marker-end="url(#ah-pcax)"/>
+<line x1="169.4" y1="162" x2="198" y2="201.7" stroke="#141414" stroke-width="2.5"/>
+<circle cx="169.4" cy="162" r="6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<text x="159.8" y="153.4" font-size="14" text-anchor="end" fill="#141414" font-style="italic">xⁱ</text>
+<circle cx="198" cy="201.7" r="6" fill="#FBE04B" stroke="#141414" stroke-width="1.5"/>
+<rect x="213.2" y="217.7" width="139.6" height="19" fill="#FBE04B" stroke="#141414" stroke-width="1.5"/>
+<text x="283" y="231.7" font-size="12" text-anchor="middle" fill="#141414">zⁱ P₁,  zⁱ = P₁ᵀxⁱ</text>
+</svg>
+      </figure>
+      <div>
+        <p>The scalar \(z^i\) is the signed length of \(x^i\) along \(P_1\) (negative when \(x^i\) points away from \(P_1\)). The extra \(P_1\) in \(z^iP_1\) only tells you the direction; for the variance along \(P_1\) we need only the component \(z^i\).</p>
+        <div class="box blue" id="pc-words"><span class="tag">Three words, never mix them</span>
+          <p><strong>Principal component</strong>: a <em>direction</em>, a unit vector \(P_j\) (an eigenvector of the covariance matrix, as we are about to see).</p>
+          <p><strong>Principal coordinate</strong>: a <em>number</em>, \(P_j^Tx\) for a point \(x\), its coordinate along \(P_j\).</p>
+          <p><strong>Vector projection</strong>: a <em>point</em> back in \(\mathbb R^d\), \((P_j^Tx)\,P_j\).</p>
+        </div>
+        <div class="box pink" id="centred-raw"><span class="tag">Trap</span><p><strong>From the mean or from the origin?</strong> PCA finds its directions from the centred data, so the standard principal coordinate is \(P_j^T(x - \mu)\), and the reconstruction from \(k\) components is \(\hat x = \mu + \sum_{j\le k}\big(P_j^T(x - \mu)\big)P_j\). Some questions ask instead for the projection of the <em>original</em> points onto the line through the origin, \(P_j^Tx\) and \((P_j^Tx)P_j\). The two coordinates differ by the constant \(P_j^T\mu\) (zero for centred data); the directions and the variances are the same. Answer what the question asks.</p></div>
+      </div>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/03%20-%20PCA%20II.pdf#page=6">Dim. Red. · PCA II p.6</a> <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/03%20-%20PCA%20II.pdf#page=7">Dim. Red. · PCA II p.7</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="variance-along" data-short="Variance along P₁ = P₁ᵀCP₁">The variance along \(P_1\) is \(P_1^TCP_1\)</h2>
+    <p>We want the direction \(P_1\) along which the projected data has <strong>maximum variability</strong>. So first write the variance of the \(n\) numbers \(z^1, \ldots, z^n\), exactly as for any random variable, \(\frac1n\sum(z^i - \bar z)^2\). The course uses \(\frac1n\); with \(\frac1{n-1}\) you get the unbiased version, and nothing below changes except that constant.</p>
+    <div class="work">
+      <div class="step"><div>\[\bar z = \frac1n\sum_{i=1}^n z^i = \frac1n\sum_{i=1}^n P_1^Tx^i = P_1^T\,\frac{x^1 + x^2 + \cdots + x^n}{n} = P_1^T\mu\]</div><span class="why">the mean of the projections is the projection of the mean \(\mu\)</span></div>
+      <div class="step"><div>\[\operatorname{var}(P_1) = \frac1n\sum_{i=1}^n\left(P_1^Tx^i - P_1^T\mu\right)^2 = \frac1n\sum_{i=1}^n\left(P_1^T(x^i - \mu)\right)^2\]</div><span class="why">definition of variance, with \(z^i = P_1^Tx^i\)</span></div>
+      <div class="step"><div>\[= \frac1n\sum_{i=1}^n \left(P_1^T(x^i - \mu)\right)\left(P_1^T(x^i - \mu)\right)^T\]</div><span class="why">a scalar squared: \((a^Tb)^2 = (a^Tb)(a^Tb)^T\)</span></div>
+      <div class="step"><div>\[= \frac1n\sum_{i=1}^n P_1^T(x^i - \mu)(x^i - \mu)^TP_1\]</div><span class="why">\((P_1^Tv)^T = v^TP_1\)</span></div>
+      <div class="step"><div>\[= P_1^T\underbrace{\left[\frac1n\sum_{i=1}^n(x^i - \mu)(x^i - \mu)^T\right]}_{C,\ \text{covariance matrix}}P_1 = P_1^TCP_1\]</div><span class="why">\(P_1\) is the same for every point, so it comes out of the sum</span></div>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/03%20-%20PCA%20II.pdf#page=8">Dim. Red. · PCA II p.8</a> <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/03%20-%20PCA%20II.pdf#page=10">Dim. Red. · PCA II p.10</a></p>
+
+    <h3 id="centering">Mean-centring and \(C = X_c^TX_c/n\)</h3>
+    <p>The sum of outer products has a matrix form. Write the data as the <strong>design matrix</strong> \(X\) (\(n\times d\)): each data point is a <strong>row</strong>. Find the mean of each column (add the column, divide by \(n\)): that is the mean vector \(\mu\) (or \(\bar x\)). Subtract that column's mean from every entry of the column. The result is the <strong>centred design matrix</strong> \(X_c\) (also written \(\dot X\)): this is <mark>mean-centring the data</mark>. Then</p>
+    \[\sum_{i=1}^n(x^i - \mu)(x^i - \mu)^T = X_c^TX_c, \qquad C = \frac{X_c^TX_c}{n}\ (d\times d), \qquad \operatorname{var}(P_1) = P_1^T\left(\frac{X_c^TX_c}{n}\right)P_1 = P_1^TCP_1 .\]
+    <p>The covariance matrix can be written in two ways: as the table of \(\operatorname{cov}(x_j, x_k)\) (variances on the diagonal), or as \(X_c^TX_c/n\). It is always symmetric.</p>
+    <div class="box pink"><span class="tag">Trap</span><p>\(X^TX\) is the scatter (and \(X^TX/n\) the covariance) <strong>only for centred data</strong>. If a question says "observe that \(X\) is not centred", subtract the mean first. Raw \(X^TX\) on uncentred data gives a different matrix and, in general, different directions.</p></div>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/03%20-%20PCA%20II.pdf#page=12">Dim. Red. · PCA II p.12</a> <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/03%20-%20PCA%20II.pdf#page=13">Dim. Red. · PCA II p.13</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="first-pc">First principal component: the top eigenvector of \(C\)</h2>
+    <p>We want to maximise \(P_1^TCP_1\). Without a constraint this is an <strong>unbounded</strong> problem: replace \(P_1\) by \(\alpha P_1\) and the objective gets multiplied by \(\alpha^2\), so any direction with positive variance (\(P_1^TCP_1 \gt 0\); one exists unless all the points coincide) can be pushed to \(\infty\) by letting \(\alpha \to \infty\). We want only a <em>direction</em>, so we fix the length:</p>
+    \[\max_{P_1}\ P_1^TCP_1 \quad\text{subject to}\quad P_1^TP_1 = 1 .\]
+    <div class="box blue"><span class="tag">Method</span><p><strong>Lagrangian.</strong> To minimise \(f(x)\) subject to \(h(x) = c\), form \(\mathcal L = f(x) + \lambda\,(h(x) - c)\) and set \(\nabla_x\mathcal L = 0\) (together with the constraint). With two constraints, add \(\lambda_1(h_1(x) - c_1) + \lambda_2(h_2(x) - c_2)\). To <strong>maximise</strong> \(f\), minimise \(-f\): use \(\mathcal L = -f(x) + \lambda_1(h_1(x) - c_1) + \cdots\)</p></div>
+    <div class="work">
+      <div class="step"><div>\[\mathcal L = -P_1^TCP_1 + \alpha\,(P_1^TP_1 - 1)\]</div><span class="why">maximisation, so \(-f\); constraint moved to one side</span></div>
+      <div class="step"><div>\[\nabla_{P_1}\mathcal L = -(C + C^T)P_1 + 2\alpha P_1 = -2CP_1 + 2\alpha P_1 = 0\]</div><span class="why">\(\nabla_x(x^TAx) = (A + A^T)x\); \(C\) is symmetric</span></div>
+      <div class="step"><div>\[\boxed{CP_1 = \alpha P_1}\]</div><span class="why">the <a class="xref" href="../../../taai-la/Guide/ch/ch07.html#definition">eigenvalue equation</a> \(Ax = \lambda x\)</span></div>
+      <div class="step"><div>\[P_1^TCP_1 = P_1^T(\alpha P_1) = \alpha\,P_1^TP_1 = \alpha\]</div><span class="why">at a unit eigenvector, the variance <em>is</em> its eigenvalue</span></div>
+    </div>
+    <div class="box green" id="first-pc-result"><span class="tag">Result</span><p>The stationary directions are the unit eigenvectors of the covariance matrix \(C\), and the variance along each one equals its eigenvalue. To make the variance largest, take the <strong>largest eigenvalue</strong> \(\lambda_{\max}\): the first principal component \(P_1\) is the unit eigenvector \(\hat e_{\max}\) of \(C\) for \(\lambda_{\max}\), and the maximum variance is \(\lambda_{\max}\).</p></div>
+    <div class="box yellow"><span class="tag">Exam tip</span><p><strong>Divide by \(n\) or not?</strong> It depends on how you define variance. For the <em>directions</em> it makes no difference: \(X_c^TX_c\) and \(X_c^TX_c/n\) have the same eigenvectors, and their eigenvalues differ by the factor \(n\). It matters only when a question wants the actual value of the variance; then use the definition it states (the course's is \(\frac1n\)).</p></div>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/03%20-%20PCA%20II.pdf#page=14">Dim. Red. · PCA II p.14</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20PCA%2C%20LDA%20%26%20Perceptron%20anno.pdf#page=29">Combat · PCA &amp; LDA p.29</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="second-pc">Second principal component: orthogonal to the first</h2>
+    <p>Unless the data lies exactly on a line, one direction cannot hold all of the variance. We want a second direction \(P_2\) that captures as much as possible of what is <em>left</em>. Two conditions: \(P_2\) is a unit vector, and whatever variance it captures must not overlap with the variance already captured along \(P_1\). If \(P_2\) had a component along \(P_1\), part of its variability would show up along \(P_1\) again. So \(P_2\) must be <strong>orthogonal</strong> to \(P_1\). Because \(P_1\) is an eigenvector of \(C\), this also makes the new features <strong>uncorrelated</strong>: their covariance is \(P_2^TCP_1 = \lambda_1P_2^TP_1 = 0\).</p>
+    \[\max\ P_2^TCP_2 \quad\text{subject to}\quad P_2^TP_2 = 1,\quad P_2^T\hat e_{\max} = 0 \quad (P_1 = \hat e_{\max}).\]
+    <div class="work">
+      <div class="step"><div>\[\mathcal L = -P_2^TCP_2 + \alpha\,(P_2^TP_2 - 1) + \beta\,(P_2^T\hat e_{\max})\]</div><span class="why">one multiplier per constraint</span></div>
+      <div class="step"><div>\[\nabla_{P_2}\mathcal L = -2CP_2 + 2\alpha P_2 + \beta\,\hat e_{\max} = 0 \;\Rightarrow\; 2CP_2 = 2\alpha P_2 + \beta\,\hat e_{\max}\]</div><span class="why">same derivative rule as before</span></div>
+      <div class="step"><div>\[2\hat e_{\max}^TCP_2 = 2\alpha\underbrace{\hat e_{\max}^TP_2}_{0} + \beta\underbrace{\hat e_{\max}^T\hat e_{\max}}_{1} \;\Rightarrow\; 2\hat e_{\max}^TCP_2 = \beta\]</div><span class="why">multiply from the left by \(\hat e_{\max}^T\)</span></div>
+      <div class="step"><div>\[\beta = 2(C^T\hat e_{\max})^TP_2 = 2(C\hat e_{\max})^TP_2 = 2\lambda_{\max}\underbrace{\hat e_{\max}^TP_2}_{0} = 0\]</div><span class="why">\(C^T = C\) and \(C\hat e_{\max} = \lambda_{\max}\hat e_{\max}\)</span></div>
+      <div class="step"><div>\[2CP_2 = 2\alpha P_2 \;\Rightarrow\; \boxed{CP_2 = \alpha P_2}, \qquad P_2^TCP_2 = \alpha\]</div><span class="why">with \(\beta = 0\); again variance = eigenvalue</span></div>
+    </div>
+    <div class="box green"><span class="tag">Result</span><p>\(P_2\) is a unit eigenvector of \(C\) orthogonal to \(P_1\), and the variance it captures is its eigenvalue. The best choice is the largest eigenvalue that is left: \(P_2\) is the eigenvector for the <strong>second largest</strong> eigenvalue \(\lambda_2\) (if \(\lambda_{\max}\) is repeated, \(\lambda_2 = \lambda_1\) and you take an orthogonal eigenvector from the same eigenspace). Continuing the same way, \(P_3, P_4, \ldots\) follow the eigenvalues in decreasing order.</p></div>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/03%20-%20PCA%20II.pdf#page=15">Dim. Red. · PCA II p.15</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/11%20-%20Dimensionality%20Reduction%20-%20Notes%20updated.pdf#page=6">Summary · Dim. Red. p.6</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="top-k">The PCA recipe: keep the top \(k\) eigenvalues</h2>
+    <div class="box blue" id="pca-recipe"><span class="tag">Method</span>
+      <ol>
+        <li>Centre the data: \(X_c = X - \mu\) (subtract each column's mean).</li>
+        <li>Covariance matrix \(C = X_c^TX_c/n\), size \(d\times d\) (symmetric).</li>
+        <li>Its eigenvalues \(\lambda_1 \ge \lambda_2 \ge \cdots \ge \lambda_d\) with unit eigenvectors \(P_1, P_2, \ldots, P_d\) (the <a class="xref" href="../../../taai-la/Guide/ch/ch08.html#symmetric-q">orthonormal eigenvectors of a symmetric matrix</a>).</li>
+        <li>To represent the data in \(k\) dimensions, keep the eigenvectors of the <strong>top \(k\) eigenvalues</strong>, \(P_1, \ldots, P_k\). These are the new features: project the data onto them.</li>
+      </ol>
+    </div>
+    <div class="beside">
+      <div>
+        <p>In high-dimensional problems, data often lies near a linear subspace, with noise adding a little variability in the other directions. A large eigenvalue means large variability. So <strong>only keep the projections onto principal components with large eigenvalues</strong> and ignore the components of smaller significance. In the chart, every direction whose variance is below 5% is discarded, and the data is projected onto PC1, PC2, PC3 and PC4.</p>
+        <div class="box yellow"><span class="tag">Result</span><p>We might lose some information, but if the discarded eigenvalues are small, we do not lose much. The smaller the eigenvalues we leave out, the less we lose.</p></div>
+      </div>
+      <figure>
+<svg style="max-width:520px" viewBox="0 0 520 300" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Variance percentage of PC1 to PC10; bars above the 5 percent line, PC1 to PC4, are kept">
+<defs><marker id="ah-scree" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker><marker id="ahg-scree" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2f8f2f"/></marker><marker id="ahp-scree" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c2185b"/></marker></defs>
+<rect x="1.5" y="1.5" width="517" height="297" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="60" y1="250" x2="505" y2="250" stroke="#141414" stroke-width="2"/>
+<line x1="60" y1="250" x2="60" y2="30" stroke="#141414" stroke-width="2"/>
+<line x1="55" y1="250" x2="60" y2="250" stroke="#141414" stroke-width="1.5"/>
+<text x="51" y="254" font-size="11" text-anchor="end" fill="#141414">0</text>
+<line x1="55" y1="208" x2="60" y2="208" stroke="#141414" stroke-width="1.5"/>
+<text x="51" y="212" font-size="11" text-anchor="end" fill="#141414">5</text>
+<line x1="55" y1="166" x2="60" y2="166" stroke="#141414" stroke-width="1.5"/>
+<text x="51" y="170" font-size="11" text-anchor="end" fill="#141414">10</text>
+<line x1="55" y1="124" x2="60" y2="124" stroke="#141414" stroke-width="1.5"/>
+<text x="51" y="128" font-size="11" text-anchor="end" fill="#141414">15</text>
+<line x1="55" y1="82" x2="60" y2="82" stroke="#141414" stroke-width="1.5"/>
+<text x="51" y="86" font-size="11" text-anchor="end" fill="#141414">20</text>
+<line x1="55" y1="40" x2="60" y2="40" stroke="#141414" stroke-width="1.5"/>
+<text x="51" y="44" font-size="11" text-anchor="end" fill="#141414">25</text>
+<rect x="72" y="63.5" width="30" height="186.5" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<text x="87" y="266" font-size="10" text-anchor="middle" fill="#141414">PC1</text>
+<rect x="115" y="108" width="30" height="142" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<text x="130" y="266" font-size="10" text-anchor="middle" fill="#141414">PC2</text>
+<rect x="158" y="134.9" width="30" height="115.1" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<text x="173" y="266" font-size="10" text-anchor="middle" fill="#141414">PC3</text>
+<rect x="201" y="185.3" width="30" height="64.7" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<text x="216" y="266" font-size="10" text-anchor="middle" fill="#141414">PC4</text>
+<rect x="244" y="214.7" width="30" height="35.3" fill="#e8e2d2" stroke="#141414" stroke-width="1.5"/>
+<text x="259" y="266" font-size="10" text-anchor="middle" fill="#141414">PC5</text>
+<rect x="287" y="217.2" width="30" height="32.8" fill="#e8e2d2" stroke="#141414" stroke-width="1.5"/>
+<text x="302" y="266" font-size="10" text-anchor="middle" fill="#141414">PC6</text>
+<rect x="330" y="224.8" width="30" height="25.2" fill="#e8e2d2" stroke="#141414" stroke-width="1.5"/>
+<text x="345" y="266" font-size="10" text-anchor="middle" fill="#141414">PC7</text>
+<rect x="373" y="225.6" width="30" height="24.4" fill="#e8e2d2" stroke="#141414" stroke-width="1.5"/>
+<text x="388" y="266" font-size="10" text-anchor="middle" fill="#141414">PC8</text>
+<rect x="416" y="229" width="30" height="21" fill="#e8e2d2" stroke="#141414" stroke-width="1.5"/>
+<text x="431" y="266" font-size="10" text-anchor="middle" fill="#141414">PC9</text>
+<rect x="459" y="230.7" width="30" height="19.3" fill="#e8e2d2" stroke="#141414" stroke-width="1.5"/>
+<text x="474" y="266" font-size="10" text-anchor="middle" fill="#141414">PC10</text>
+<line x1="60" y1="208" x2="505" y2="208" stroke="#c2185b" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="500" y="202" font-size="11" text-anchor="end" fill="#c2185b">5%</text>
+<text x="22" y="140" font-size="12" text-anchor="middle" transform="rotate(-90 22 140)">variance (%)</text>
+<rect x="281.8" y="61" width="96.4" height="19" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<text x="330" y="75" font-size="12" text-anchor="middle" fill="#141414">keep PC1–PC4</text>
+<rect x="309.2" y="152.2" width="181.6" height="17.4" fill="#e8e2d2" stroke="#141414" stroke-width="1.5"/>
+<text x="400" y="165" font-size="11" text-anchor="middle" fill="#141414">discard: small eigenvalues</text>
+</svg>
+      </figure>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/03%20-%20PCA%20II.pdf#page=16">Dim. Red. · PCA II p.16</a> <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/03%20-%20PCA%20II.pdf#page=19">Dim. Red. · PCA II p.19</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="reconstruction">PCA, another view: minimum reconstruction error</h2>
+    <div class="beside">
+      <div>
+        <p>The first view: <em>keep</em> the maximum information. The second view: <em>lose</em> the minimum information. Project a point onto the lower-dimensional PCA subspace and map it back to the original space; that is its <strong>reconstruction</strong> \(\hat x^i\). The difference is the <strong>reconstruction error</strong>:</p>
+        \[E_i = \lVert x^i - \hat x^i\rVert^2, \qquad E = \sum_{i=1}^n\lVert x^i - \hat x^i\rVert^2 \ \ \text{(or the average, } \tfrac1n\textstyle\sum\text{)} .\]
+        <p>Small \(E\): the chosen components preserve most of the information. Large \(E\): more information has been lost.</p>
+      </div>
+      <figure>
+<svg style="max-width:460px" viewBox="0 0 460 260" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="A point x, its reconstruction x-hat on the line P, and the reconstruction error between them">
+<defs><marker id="ah-recon" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker><marker id="ahg-recon" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2f8f2f"/></marker><marker id="ahp-recon" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c2185b"/></marker></defs>
+<rect x="1.5" y="1.5" width="457" height="257" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="57.4" y1="218.8" x2="422.8" y2="67.7" stroke="#141414" stroke-width="2.5" marker-end="url(#ah-recon)"/>
+<text x="422.8" y="82.3" font-size="14" text-anchor="end" fill="#141414" font-weight="700">P</text>
+<circle cx="100.8" cy="190.3" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="148.3" cy="190.1" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="185.4" cy="148.2" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="253.3" cy="151.1" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="323.9" cy="99.8" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="370" cy="96.6" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<line x1="230.3" y1="63.3" x2="263.9" y2="133.4" stroke="#c2185b" stroke-width="3"/>
+<polyline points="273.5,129.5 269.2,120.6 259.7,124.6" fill="none" stroke="#141414" stroke-width="1.5"/>
+<circle cx="230.3" cy="63.3" r="6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="263.9" cy="133.4" r="6" fill="#FBE04B" stroke="#141414" stroke-width="1.5"/>
+<text x="219.9" y="56.9" font-size="14" text-anchor="end" fill="#141414" font-style="italic">xⁱ</text>
+<rect x="268.5" y="147.4" width="110.8" height="19" fill="#FBE04B" stroke="#141414" stroke-width="1.5"/>
+<text x="323.9" y="161.4" font-size="12" text-anchor="middle" fill="#141414">x̂ⁱ = (Pᵀxⁱ) P</text>
+<rect x="69.1" y="69.3" width="132.4" height="19" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<text x="135.3" y="83.3" font-size="12" text-anchor="middle" fill="#141414">error ‖xⁱ − x̂ⁱ‖²</text>
+</svg>
+      </figure>
+    </div>
+    <p>The two views are the same problem. Take the data <strong>mean-centred</strong>, a unit direction \(p\) (\(\lVert p\rVert = 1\)), \(m\) data points and \(C = \frac1m\sum_i x^{(i)}x^{(i)T}\). Each point is projected and reconstructed as \(\hat x^{(i)} = (p^Tx^{(i)})\,p\).</p>
+    <div class="work">
+      <div class="step"><div>\[E(p) = \frac1m\sum_{i=1}^m\left\lVert x^{(i)} - (p^Tx^{(i)})\,p\right\rVert^2\]</div><span class="why">mean squared reconstruction error</span></div>
+      <div class="step"><div>\[\left\lVert x^{(i)} - (p^Tx^{(i)})p\right\rVert^2 = \lVert x^{(i)}\rVert^2 - 2(p^Tx^{(i)})(p^Tx^{(i)}) + (p^Tx^{(i)})^2\lVert p\rVert^2\]</div><span class="why">\(\lVert a - b\rVert^2 = \lVert a\rVert^2 - 2a^Tb + \lVert b\rVert^2\)</span></div>
+      <div class="step"><div>\[= \lVert x^{(i)}\rVert^2 - (p^Tx^{(i)})^2\]</div><span class="why">\(\lVert p\rVert^2 = 1\)</span></div>
+      <div class="step"><div>\[E(p) = \underbrace{\frac1m\sum_{i=1}^m\lVert x^{(i)}\rVert^2}_{\text{does not depend on } p} - \frac1m\sum_{i=1}^m(p^Tx^{(i)})^2\]</div><span class="why">sum over the points</span></div>
+      <div class="step"><div>\[\frac1m\sum_{i=1}^m(p^Tx^{(i)})^2 = p^T\left(\frac1m\sum_{i=1}^m x^{(i)}x^{(i)T}\right)p = p^TCp\]</div><span class="why">the subtracted term is the projected variance (centred data)</span></div>
+      <div class="step"><div>\[p^* = \underset{\lVert p\rVert = 1}{\arg\min}\,E(p) = \underset{\lVert p\rVert = 1}{\arg\max}\ p^TCp\]</div><span class="why">minimising \(E\) = maximising what is subtracted</span></div>
+    </div>
+    <div class="box green" id="recon-equiv"><span class="tag">Result</span><p><strong>Minimising reconstruction error \(\Longleftrightarrow\) maximising projected variance</strong> (for mean-centred data). Both give the top eigenvector of \(C\).</p></div>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/03%20-%20PCA%20II.pdf#page=35">Dim. Red. · PCA II p.35</a> <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/03%20-%20PCA%20II.pdf#page=38">Dim. Red. · PCA II p.38</a></p>
+
+    <h3 id="error-eigenvalues">Retained variance and reconstruction error in eigenvalues</h3>
+    <p>Split the eigenvalues of \(C\) into the ones we keep and the ones we drop:</p>
+    \[\underbrace{\lambda_1, \lambda_2, \ldots, \lambda_k}_{\text{kept: variance of the projected data}}\quad\Big|\quad\underbrace{\lambda_{k+1}, \ldots, \lambda_d}_{\text{dropped: reconstruction error}}\]
+    <div class="box green" id="error-sum"><span class="tag">Result</span>
+      <p>For mean-centred data, \(C = X_c^TX_c/n\), and projection onto the top-\(k\) eigenvectors:</p>
+      <ul>
+        <li>total variance \(= \lambda_1 + \cdots + \lambda_d = \operatorname{trace}(C)\) (<a class="xref" href="../../../taai-la/Guide/ch/ch07.html#trace-det">sum of eigenvalues = trace</a>);</li>
+        <li>variance of the projected data \(= \lambda_1 + \cdots + \lambda_k\);</li>
+        <li><strong>mean</strong> squared reconstruction error \(\frac1n\sum_i\lVert x^i - \hat x^i\rVert^2 = \lambda_{k+1} + \cdots + \lambda_d\), the eigenvalues we left out (the un-averaged total \(\sum_i\lVert x^i - \hat x^i\rVert^2\) is \(n\) times this).</li>
+      </ul>
+      <p>Keep all \(d\) directions and the reconstruction error is 0.</p>
+    </div>
+    <p>For \(k = 1\) this is the derivation above: \(\frac1m\sum\lVert x^{(i)}\rVert^2 = \operatorname{trace}(C) = \sum_j\lambda_j\), and \(E(P_1) = \sum_j\lambda_j - \lambda_1\). <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20PCA%2C%20LDA%20%26%20Perceptron%20anno.pdf#page=42">Combat · PCA &amp; LDA p.42</a></p>
+    <div class="box orange"><span class="tag">Worked example</span>
+      <p>A centred data set has \(C = \frac1nX^TX\) with eigenvalues \(10, 5, 2, 0, \ldots, 0\). It is projected onto a \(k\)-dimensional subspace to minimise the mean squared reconstruction error, and the error is exactly 2.</p>
+      <p>The error is the sum of the dropped eigenvalues. Only "drop 2 and the zeros" gives 2, so we kept \(\lambda_1, \lambda_2\): \(k = 2\). Variance of the projected data \(= 10 + 5 = 15\). Trace of \(C\) \(= 10 + 5 + 2 = 17\). Onto one dimension, the projected variance would be \(\lambda_1 = 10\). All four of these statements are true.</p>
+      <p><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20PCA%2C%20LDA%20%26%20Perceptron%20anno.pdf#page=55">Combat · PCA &amp; LDA p.55</a></p>
+    </div>
+    <div class="box green" id="zero-eigen"><span class="tag">Result</span>
+      <p><strong>What a zero eigenvalue says.</strong> If \(Cv = 0\) for a unit \(v\), the variance along \(v\) is 0. More: \(X_c^TX_cv = 0\) and <a class="xref" href="../../../taai-la/Guide/ch/ch06.html#ata">\(N(X_c^TX_c) = N(X_c)\)</a> give \(X_cv = 0\), that is \(v^T(x^i - \mu) = 0\) for every point. All the data lies on the hyperplane through \(\mu\) orthogonal to \(v\), and dropping \(v\) loses nothing.</p>
+      <p><strong>If even the largest eigenvalue is 0</strong>, then every eigenvalue is 0 and \(C = 0\): every direction has variance 0, so all the points coincide with the mean. A zero eigenvalue means the data is flat in one direction; a zero <em>largest</em> eigenvalue means there is no spread at all.</p>
+      <p><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/11%20-%20Dimensionality%20Reduction%20-%20Notes%20updated.pdf#page=32">Summary · Dim. Red. p.32</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/11%20-%20Dimensionality%20Reduction%20-%20Notes%20updated.pdf#page=34">Summary · Dim. Red. p.34</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20PCA%2C%20LDA%20%26%20Perceptron%20anno.pdf#page=64">Combat · PCA &amp; LDA p.64</a></p>
+    </div>
+    <p>A "projection subspace" is the subspace the data is projected onto: a line in \(\mathbb R^2\) is a subspace of \(\mathbb R^2\), the \(k\) directions \(P_1, \ldots, P_k\) span a \(k\)-dimensional subspace of \(\mathbb R^d\).</p>
+
+    <!-- ================================================================ -->
+    <h2 id="six-points">Worked example: PCA on six points</h2>
+    <p>Six sample points in \(\mathbb R^2\): \((0,0), (0,1), (1,0), (1,2), (2,1), (2,2)\). (a) Mean and centred design matrix. (b) All principal components, as unit vectors. (c) Which one to keep if only one is used, and why. (d) The <em>vector</em> projection of each <em>original</em> (not centred) point onto the preferred component.</p>
+    <div class="work">
+      <div class="step"><div>\[X = \begin{bmatrix}0&0\\0&1\\1&0\\1&2\\2&1\\2&2\end{bmatrix},\quad \mu = \frac16\sum_{i=1}^6 X_i = \begin{bmatrix}1\\1\end{bmatrix},\quad X_c = \begin{bmatrix}-1&-1\\-1&0\\0&-1\\0&1\\1&0\\1&1\end{bmatrix}\]</div><span class="why">(a) each point is a row; column sums are 6 and 6, so \(\mu = (1, 1)\); subtract it from every row</span></div>
+      <div class="step"><div>\[X_c^TX_c = \begin{bmatrix}-1&-1&0&0&1&1\\-1&0&-1&1&0&1\end{bmatrix}_{2\times6}\begin{bmatrix}-1&-1\\-1&0\\0&-1\\0&1\\1&0\\1&1\end{bmatrix}_{6\times2} = \begin{bmatrix}4&2\\2&4\end{bmatrix}\]</div><span class="why">(b) \(2\times2\) and symmetric; dividing by \(n = 6\) would not change the eigenvectors</span></div>
+      <div class="step"><div>\[|A - \lambda I| = (4 - \lambda)^2 - 4 = \lambda^2 - 8\lambda + 12 = (\lambda - 6)(\lambda - 2) = 0\]</div><span class="why">eigenvalues 6 and 2 (of \(C = X_c^TX_c/6\): 1 and \(\tfrac13\))</span></div>
+      <div class="step"><div>\[\lambda = 6:\ \begin{bmatrix}-2&2\\2&-2\end{bmatrix}\begin{bmatrix}1\\1\end{bmatrix} = 0 \Rightarrow P_1 = \tfrac{1}{\sqrt2}\begin{bmatrix}1\\1\end{bmatrix};\qquad \lambda = 2:\ \begin{bmatrix}2&2\\2&2\end{bmatrix}\begin{bmatrix}1\\-1\end{bmatrix} = 0 \Rightarrow P_2 = \tfrac{1}{\sqrt2}\begin{bmatrix}1\\-1\end{bmatrix}\]</div><span class="why">\((A - \lambda I)x = 0\), then normalise; either sign is fine</span></div>
+      <div class="step"><div>Keep \(P_1 = (1/\sqrt2,\ 1/\sqrt2)\), the 45° direction</div><span class="why">(c) PCA uses the eigenvalues (the variances): the largest, 6, wins. It maximises the variance of the projected points, equivalently minimises the sum of squared distances from the points to their projections</span></div>
+    </div>
+    <div class="beside">
+      <div class="work">
+        <div class="step"><div>\[(P_1^Tx^i)\,P_1\]</div><span class="why">(d) vector projection onto a unit vector: still a point in \(\mathbb R^2\)</span></div>
+        <div class="step"><div>\[(1, 0):\ \begin{bmatrix}\tfrac1{\sqrt2}&\tfrac1{\sqrt2}\end{bmatrix}\begin{bmatrix}1\\0\end{bmatrix} = \tfrac1{\sqrt2},\quad \tfrac1{\sqrt2}\begin{bmatrix}1/\sqrt2\\1/\sqrt2\end{bmatrix} = \begin{bmatrix}1/2\\1/2\end{bmatrix}\]</div><span class="why">the principal coordinate is \(\tfrac1{\sqrt2}\); the point is \((\tfrac12, \tfrac12)\)</span></div>
+        <div class="step"><div>\[(0,0)\to(0,0),\ (0,1)\to(\tfrac12,\tfrac12),\ (1,0)\to(\tfrac12,\tfrac12),\ (1,2)\to(\tfrac32,\tfrac32),\ (2,1)\to(\tfrac32,\tfrac32),\ (2,2)\to(2,2)\]</div><span class="why">e.g. \((1,2)\): coordinate \(3/\sqrt2\), point \((\tfrac32,\tfrac32)\)</span></div>
+      </div>
+      <figure>
+<svg style="max-width:440px" viewBox="0 0 440 420" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Six sample points, their mean (1,1), the first principal direction through the origin along y = x, and the vector projections">
+<defs><marker id="ah-six" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker><marker id="ahg-six" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2f8f2f"/></marker><marker id="ahp-six" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c2185b"/></marker></defs>
+<rect x="1.5" y="1.5" width="437" height="417" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="60.9" y1="374.1" x2="60.9" y2="47.6" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="115.3" y1="374.1" x2="115.3" y2="47.6" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="169.7" y1="374.1" x2="169.7" y2="47.6" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="224.1" y1="374.1" x2="224.1" y2="47.6" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="278.5" y1="374.1" x2="278.5" y2="47.6" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="332.9" y1="374.1" x2="332.9" y2="47.6" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="387.4" y1="374.1" x2="387.4" y2="47.6" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="60.9" y1="374.1" x2="387.4" y2="374.1" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="60.9" y1="319.7" x2="387.4" y2="319.7" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="60.9" y1="265.3" x2="387.4" y2="265.3" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="60.9" y1="210.9" x2="387.4" y2="210.9" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="60.9" y1="156.5" x2="387.4" y2="156.5" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="60.9" y1="102.1" x2="387.4" y2="102.1" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="60.9" y1="47.6" x2="387.4" y2="47.6" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="115.3" y1="374.1" x2="115.3" y2="47.6" stroke="#141414" stroke-width="1.5"/>
+<line x1="60.9" y1="319.7" x2="387.4" y2="319.7" stroke="#141414" stroke-width="1.5"/>
+<text x="115.3" y="335.7" font-size="11" text-anchor="middle" fill="#141414">0</text>
+<text x="224.1" y="335.7" font-size="11" text-anchor="middle" fill="#141414">1</text>
+<text x="103.3" y="226.9" font-size="11" text-anchor="end" fill="#141414">1</text>
+<text x="332.9" y="335.7" font-size="11" text-anchor="middle" fill="#141414">2</text>
+<text x="103.3" y="118.1" font-size="11" text-anchor="end" fill="#141414">2</text>
+<text x="403.7" y="313.7" font-size="13" text-anchor="end" fill="#141414" font-style="italic">x₁</text>
+<text x="121.3" y="31.3" font-size="13" text-anchor="start" fill="#141414" font-style="italic">x₂</text>
+<line x1="60.9" y1="374.1" x2="409.1" y2="25.9" stroke="#2f8f2f" stroke-width="3"/>
+<rect x="312.2" y="21.8" width="95.8" height="17.4" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<text x="360.1" y="34.6" font-size="11" text-anchor="middle" fill="#141414">P₁ = (1,1)/√2</text>
+<line x1="115.3" y1="319.7" x2="115.3" y2="319.7" stroke="#c2185b" stroke-width="1.5" stroke-dasharray="5 4"/>
+<line x1="115.3" y1="210.9" x2="169.7" y2="265.3" stroke="#c2185b" stroke-width="1.5" stroke-dasharray="5 4"/>
+<line x1="224.1" y1="319.7" x2="169.7" y2="265.3" stroke="#c2185b" stroke-width="1.5" stroke-dasharray="5 4"/>
+<line x1="224.1" y1="102.1" x2="278.5" y2="156.5" stroke="#c2185b" stroke-width="1.5" stroke-dasharray="5 4"/>
+<line x1="332.9" y1="210.9" x2="278.5" y2="156.5" stroke="#c2185b" stroke-width="1.5" stroke-dasharray="5 4"/>
+<line x1="332.9" y1="102.1" x2="332.9" y2="102.1" stroke="#c2185b" stroke-width="1.5" stroke-dasharray="5 4"/>
+<circle cx="115.3" cy="319.7" r="6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="115.3" cy="210.9" r="6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="224.1" cy="319.7" r="6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="224.1" cy="102.1" r="6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="332.9" cy="210.9" r="6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="332.9" cy="102.1" r="6" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="110.8" y="315.2" width="9" height="9" fill="#FBE04B" stroke="#141414" stroke-width="1.5"/>
+<rect x="165.2" y="260.8" width="9" height="9" fill="#FBE04B" stroke="#141414" stroke-width="1.5"/>
+<rect x="165.2" y="260.8" width="9" height="9" fill="#FBE04B" stroke="#141414" stroke-width="1.5"/>
+<rect x="274" y="152" width="9" height="9" fill="#FBE04B" stroke="#141414" stroke-width="1.5"/>
+<rect x="274" y="152" width="9" height="9" fill="#FBE04B" stroke="#141414" stroke-width="1.5"/>
+<rect x="328.4" y="97.6" width="9" height="9" fill="#FBE04B" stroke="#141414" stroke-width="1.5"/>
+<path d="M216.1 202.9 L232.1 218.9 M216.1 218.9 L232.1 202.9" stroke="#c2185b" stroke-width="3"/>
+<text x="236.1" y="228.9" font-size="11" text-anchor="start" fill="#c2185b">μ = (1, 1)</text>
+<text x="157.7" y="259.3" font-size="11" text-anchor="end" fill="#141414">(½, ½)</text>
+<text x="266.5" y="150.5" font-size="11" text-anchor="end" fill="#141414">(3/2, 3/2)</text>
+<text x="320.9" y="96.1" font-size="11" text-anchor="end" fill="#141414">(2, 2)</text>
+</svg>
+        <figcaption>Original points (blue), the line through the origin along \(P_1\), and the vector projections (yellow). \((0,1)\) and \((1,0)\) land on the same point.</figcaption>
+      </figure>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/04%20-%20PCA%20IV-VII.pdf#page=3">Dim. Red. · PCA IV-VII p.3</a> <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/04%20-%20PCA%20IV-VII.pdf#page=8">Dim. Red. · PCA IV-VII p.8</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/11%20-%20Dimensionality%20Reduction%20-%20Notes%20updated.pdf#page=9">Summary · Dim. Red. p.9</a></p>
+
+    <h3 id="four-points">Worked example: an uncentred design matrix</h3>
+    <p>\(X = \begin{bmatrix}6&-4\\-3&5\\-2&6\\7&-3\end{bmatrix}\); reduce from 2 to 1 dimension. The warning in the question is the whole point: \(X\) is <strong>not centred</strong>, so centre it first.</p>
+    <div class="work">
+      <div class="step"><div>\[\mu = \begin{bmatrix}2\\1\end{bmatrix},\qquad X_c = \begin{bmatrix}4&-5\\-5&4\\-4&5\\5&-4\end{bmatrix},\qquad X_c^TX_c = \begin{bmatrix}82&-80\\-80&82\end{bmatrix}\]</div><span class="why">column means 8/4 and 4/4</span></div>
+      <div class="step"><div>\[C = \frac{X_c^TX_c}{4} = \frac14\begin{bmatrix}82&-80\\-80&82\end{bmatrix}:\quad (\lambda - 82)^2 = 80^2\ \Rightarrow\ X_c^TX_c\!: 162,\ 2;\quad C\!: 40.5,\ 0.5\]</div><span class="why">same eigenvectors for both; the eigenvalues scale by \(\tfrac14\)</span></div>
+      <div class="step"><div>\[\lambda = 162:\ \begin{bmatrix}-80&-80\\-80&-80\end{bmatrix}x = 0 \Rightarrow P_1 = \tfrac1{\sqrt2}\begin{bmatrix}1\\-1\end{bmatrix};\qquad \lambda = 2:\ \tfrac1{\sqrt2}\begin{bmatrix}1\\1\end{bmatrix}\]</div><span class="why">we project onto the line \(x_1 + x_2 = 0\), spanned by \((1, -1)\)</span></div>
+      <div class="step"><div>\[(6,-4)\to\tfrac{10}{\sqrt2},\quad(-3,5)\to-\tfrac{8}{\sqrt2},\quad(-2,6)\to-\tfrac8{\sqrt2},\quad(7,-3)\to\tfrac{10}{\sqrt2}\]</div><span class="why">principal coordinates \(P_1^Tx^i\) of the original points; e.g. \(\tfrac1{\sqrt2}(6 + 4)\)</span></div>
+      <div class="step"><div>\[\text{vector projections: } (5,-5),\ (-4,4),\ (-4,4),\ (5,-5)\]</div><span class="why">\((P_1^Tx^i)P_1\), e.g. \(\tfrac{10}{\sqrt2}\cdot\tfrac1{\sqrt2}(1,-1)\)</span></div>
+    </div>
+    <p>The question asks for the original points projected through the origin. Measured from the mean instead, \((6,-4)\) has coordinate \(P_1^T(x - \mu) = \tfrac{9}{\sqrt2}\) and reconstruction \(\mu + \tfrac{9}{\sqrt2}P_1 = (6.5, -3.5)\): same direction, shifted by the mean.</p>
+    <p><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/11%20-%20Dimensionality%20Reduction%20-%20Notes%20updated.pdf#page=10">Summary · Dim. Red. p.10</a> <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/04%20-%20PCA%20IV-VII.pdf#page=10">Dim. Red. · PCA IV-VII p.10</a></p>
+
+    <h3 id="explained" data-short="Percentage of variance captured">Percentage of variability captured</h3>
+    <p>"Variability captured" by a principal component means its eigenvalue. The share captured by the first PC is the largest eigenvalue over the sum of all of them, and for the first \(k\) PCs (the sum is positive as long as the points are not all identical):</p>
+    \[\frac{\lambda_1}{\lambda_1 + \cdots + \lambda_d}, \qquad \frac{\lambda_1 + \cdots + \lambda_k}{\lambda_1 + \cdots + \lambda_d}\qquad(\lambda_1 \ge \lambda_2 \ge \cdots).\]
+    <p>Whether you take the eigenvalues of \(X_c^TX_c\) or of \(X_c^TX_c/n\) does not matter here: every eigenvalue is divided by the same \(n\), which cancels in the ratio.</p>
+    <div class="box orange"><span class="tag">Worked example</span>
+      <p>\(X = \begin{bmatrix}1&1\\1&-1\\-2&0\end{bmatrix}\), three points in \(\mathbb R^2\). What percentage of the variability does the first principal component capture?</p>
+      <p>The column means are \(0\) and \(0\): the data is already centred. \(X^TX = \begin{bmatrix}6&0\\0&2\end{bmatrix}\), diagonal, so the eigenvalues are \(\lambda_1 = 6\) (eigenvector \((1, 0)\)) and \(\lambda_2 = 2\). Share \(= \dfrac{6}{6 + 2} = 75\%\).</p>
+      <p><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/11%20-%20Dimensionality%20Reduction%20-%20Notes%20updated.pdf#page=13">Summary · Dim. Red. p.13</a></p>
+    </div>
+
+    <h3 id="gate-2025" data-short="GATE DA 2025: maximum projected variance">GATE DA 2025: the variance along the best direction</h3>
+    <div class="box orange"><span class="tag">Worked example</span>
+      <p>\(D = \{x^{(1)}, \ldots, x^{(n)}\}\), each \(x^{(i)}\in\mathbb R^{100}\), with \(\sum_i x^{(i)} = 0\). The covariance matrix computed from \(D\) has eigenvalues \(\lambda_i = 100^{2 - i}\), \(1 \le i \le 100\). \(u\) is the direction of maximum variance, \(u^Tu = 1\). Find \(\frac1n\sum_{i=1}^n(u^Tx^{(i)})^2\).</p>
+      <div class="work">
+        <div class="step"><div>\(\sum_i x^{(i)} = 0 \Rightarrow \bar x = 0\)</div><span class="why">the mean is hidden in the condition</span></div>
+        <div class="step"><div>\[\frac1n\sum_{i=1}^n(u^Tx^{(i)} - u^T\bar x)^2 = \frac1n\sum_{i=1}^n(u^Tx^{(i)})^2\]</div><span class="why">so the expression is exactly the variance along \(u\)</span></div>
+        <div class="step"><div>\(\lambda_1 = 100^{1} = 100,\ \lambda_2 = 100^0 = 1,\ \lambda_3 = 100^{-1}, \ldots\)</div><span class="why">eigenvalues decrease with \(i\)</span></div>
+        <div class="step"><div>Answer: \(\lambda_1 = 100\)</div><span class="why">variance along the direction of maximum variance = largest eigenvalue (with the covariance defined with \(\frac1n\), as the expression is)</span></div>
+      </div>
+      <p>The concept is the same as always; the trap is the way it is dressed up: "\(\sum x^{(i)} = 0\)" is how they tell you the data is centred. <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20PCA%2C%20LDA%20%26%20Perceptron%20anno.pdf#page=57">Combat · PCA &amp; LDA p.57</a></p>
+    </div>
+
+    <!-- ================================================================ -->
+    <h2 id="svd">The SVD view of PCA</h2>
+    <p>Let \(X\) (\(n\times d\)) be the data matrix <strong>after de-meaning</strong>, with <a class="xref" href="../../../taai-la/Guide/ch/ch10.html#ata">SVD</a> \(X = U\Sigma V^T\) (\(U^TU = I\), \(V^TV = I\)). We are interested in \(C = X^TX/n\):</p>
+    <div class="work">
+      <div class="step"><div>\[X^TX = V\Sigma^TU^TU\Sigma V^T = V\,\Sigma^T\Sigma\,V^T = \sum_{i=1}^r\sigma_i^2\,v_iv_i^T\]</div><span class="why">symmetric; eigenvalues \(\sigma_i^2\) (diagonal of \(\Sigma^T\Sigma\)), eigenvectors the columns of \(V\); \(r = \) rank</span></div>
+      <div class="step"><div>\[CV = V\,\frac{\Sigma^T\Sigma}{n}\]</div><span class="why">multiply \(X^TX = V\Sigma^T\Sigma V^T\) by \(V\) on the right and divide by \(n\): eigenvalues of \(C\) are \(\sigma_i^2/n\)</span></div>
+    </div>
+    <div class="box green"><span class="tag">Result</span><p>For a <strong>centred</strong> data matrix \(X\), the principal components are the right singular vectors of \(X\) (the columns of \(V\)), and the eigenvalues of \(X^TX\) are the squared singular values \(\sigma_i^2\) (of \(C = X^TX/n\): \(\sigma_i^2/n\)). We still pick the directions of the largest \(\sigma_i\). So PCA can always be done with the SVD, after centring.</p></div>
+    <div class="box pink" id="singular-trap"><span class="tag">Trap</span>
+      <p>"The singular values of \(X\) are 10, 8, 6, 0, …" These are <strong>not</strong> eigenvalues. Many students read them as eigenvalues in a test.</p>
+      <p>Square them: the eigenvalues of \(X^TX\) are \(100, 64, 36, 0, \ldots\), total 200. For at least 80% of the variance we need \(0.8\times200 = 160\): one PC gives \(100\) (50%), two give \(164\) (82%). <strong>Minimum 2 principal components.</strong> The \(1/n\) of the covariance cancels in the ratio.</p>
+      <p><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20PCA%2C%20LDA%20%26%20Perceptron%20anno.pdf#page=56">Combat · PCA &amp; LDA p.56</a></p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/11%20-%20Dimensionality%20Reduction%20-%20Notes%20updated.pdf#page=17">Summary · Dim. Red. p.17</a></p>
+
+    <h3 id="rotation">Rotating the data</h3>
+    <p>Rigidly rotate all the points as a group about the origin: \(x \to Rx\) with \(R^TR = I\). What does PCA do?</p>
+    <div class="work">
+      <div class="step"><div>\(\mu \to R\mu,\quad x^i - \mu \to R(x^i - \mu)\)</div><span class="why">rotation is linear, so the mean rotates too</span></div>
+      <div class="step"><div>\[C' = \frac1n\sum_i R(x^i - \mu)(x^i - \mu)^TR^T = RCR^T\]</div><span class="why">the covariance matrix is rotated</span></div>
+      <div class="step"><div>\[Cp = \lambda p \;\Rightarrow\; C'(Rp) = RCR^TRp = RCp = \lambda\,(Rp)\]</div><span class="why">\(R^TR = I\): \(Rp\) is an eigenvector of \(C'\) with the <em>same</em> eigenvalue</span></div>
+      <div class="step"><div>\[(Rp)^T(Rx) = p^TR^TRx = p^Tx\]</div><span class="why">the principal coordinates do not change</span></div>
+    </div>
+    <div class="box green" id="rotation-result"><span class="tag">Result</span><p>Rotating the data rotates the <strong>principal components</strong> with it. The <strong>eigenvalues</strong> (the variances, in particular the largest one) and the <strong>principal coordinates</strong> stay the same, up to the sign of each eigenvector. The variance belongs to the spread of the cloud, not to the axes we draw.</p></div>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/02%20-%20PCA%20I.pdf#page=43">Dim. Red. · PCA I p.43</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/11%20-%20Dimensionality%20Reduction%20-%20Notes%20updated.pdf#page=19">Summary · Dim. Red. p.19</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/11%20-%20Dimensionality%20Reduction%20-%20Notes%20updated.pdf#page=22">Summary · Dim. Red. p.22</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="pca-weakness">PCA's weakness in classification</h2>
+    <p>Now suppose the data has labels: these points belong to one class, those to another. That is discriminative information, and whatever new feature we project onto, the classifier should keep that discriminative power.</p>
+    <figure>
+<svg style="max-width:680px" viewBox="0 0 680 320" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Two parallel elongated classes. Left: projecting on the direction along the classes (PCA) mixes them. Right: projecting across them (LDA) keeps them apart">
+<defs><marker id="ah-pvl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker><marker id="ahg-pvl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2f8f2f"/></marker><marker id="ahp-pvl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c2185b"/></marker></defs>
+<rect x="1.5" y="1.5" width="677" height="317" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="73.6" y1="261.4" x2="266.4" y2="68.6" stroke="#2f8f2f" stroke-width="3" marker-end="url(#ahg-pvl)"/>
+<line x1="84.3" y1="219.6" x2="99.9" y2="235.1" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="110.5" y1="199" x2="123.2" y2="211.8" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="128.2" y1="170" x2="146.6" y2="188.4" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="148.1" y1="143.1" x2="170" y2="165" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="167.7" y1="115.9" x2="193.4" y2="141.6" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="196.5" y1="97.9" x2="216.8" y2="118.2" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="223.3" y1="78" x2="240.1" y2="94.9" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="133.5" y1="249.2" x2="109.7" y2="225.3" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="147.2" y1="219.4" x2="131.4" y2="203.6" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="164.3" y1="193" x2="153.2" y2="181.8" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="193.2" y1="178.4" x2="174.9" y2="160.1" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="222.9" y1="164.6" x2="196.7" y2="138.3" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="243.2" y1="141.4" x2="218.4" y2="116.6" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="251.5" y1="106.2" x2="240.1" y2="94.9" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="84.3" cy="219.6" r="5" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<circle cx="110.5" cy="199" r="5" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<circle cx="128.2" cy="170" r="5" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<circle cx="148.1" cy="143.1" r="5" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<circle cx="167.7" cy="115.9" r="5" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<circle cx="196.5" cy="97.9" r="5" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<circle cx="223.3" cy="78" r="5" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<circle cx="133.5" cy="249.2" r="5" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<circle cx="147.2" cy="219.4" r="5" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<circle cx="164.3" cy="193" r="5" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<circle cx="193.2" cy="178.4" r="5" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<circle cx="222.9" cy="164.6" r="5" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<circle cx="243.2" cy="141.4" r="5" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<circle cx="251.5" cy="106.2" r="5" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<rect x="95.9" y="231.1" width="8" height="8" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<rect x="119.2" y="207.8" width="8" height="8" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<rect x="142.6" y="184.4" width="8" height="8" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<rect x="166" y="161" width="8" height="8" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<rect x="189.4" y="137.6" width="8" height="8" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<rect x="212.8" y="114.2" width="8" height="8" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<rect x="236.1" y="90.9" width="8" height="8" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<rect x="105.7" y="221.3" width="8" height="8" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<rect x="127.4" y="199.6" width="8" height="8" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<rect x="149.2" y="177.8" width="8" height="8" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<rect x="170.9" y="156.1" width="8" height="8" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<rect x="192.7" y="134.3" width="8" height="8" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<rect x="214.4" y="112.6" width="8" height="8" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<rect x="236.1" y="90.9" width="8" height="8" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<rect x="33" y="287.2" width="274" height="17.4" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<text x="170" y="300" font-size="11" text-anchor="middle" fill="#141414">along the classes (PCA): projections mix</text>
+<line x1="606.4" y1="261.4" x2="413.6" y2="68.6" stroke="#c2185b" stroke-width="3" marker-end="url(#ahp-pvl)"/>
+<line x1="424.3" y1="219.6" x2="494.5" y2="149.5" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="450.5" y1="199" x2="497.2" y2="152.2" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="468.2" y1="170" x2="491.6" y2="146.6" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="488.1" y1="143.1" x2="488.1" y2="143.1" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="507.7" y1="115.9" x2="484.3" y2="139.3" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="536.5" y1="97.9" x2="489.7" y2="144.7" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="563.3" y1="78" x2="493.2" y2="148.2" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="473.5" y1="249.2" x2="533.9" y2="188.9" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="487.2" y1="219.4" x2="525.8" y2="180.8" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="504.3" y1="193" x2="521.1" y2="176.1" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="533.2" y1="178.4" x2="528.3" y2="183.3" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="562.9" y1="164.6" x2="536.2" y2="191.2" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="583.2" y1="141.4" x2="534.8" y2="189.8" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="591.5" y1="106.2" x2="521.3" y2="176.3" stroke="#aaa" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="424.3" cy="219.6" r="5" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<circle cx="450.5" cy="199" r="5" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<circle cx="468.2" cy="170" r="5" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<circle cx="488.1" cy="143.1" r="5" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<circle cx="507.7" cy="115.9" r="5" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<circle cx="536.5" cy="97.9" r="5" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<circle cx="563.3" cy="78" r="5" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<circle cx="473.5" cy="249.2" r="5" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<circle cx="487.2" cy="219.4" r="5" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<circle cx="504.3" cy="193" r="5" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<circle cx="533.2" cy="178.4" r="5" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<circle cx="562.9" cy="164.6" r="5" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<circle cx="583.2" cy="141.4" r="5" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<circle cx="591.5" cy="106.2" r="5" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<rect x="490.5" y="145.5" width="8" height="8" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<rect x="493.2" y="148.2" width="8" height="8" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<rect x="487.6" y="142.6" width="8" height="8" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<rect x="484.1" y="139.1" width="8" height="8" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<rect x="480.3" y="135.3" width="8" height="8" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<rect x="485.7" y="140.7" width="8" height="8" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<rect x="489.2" y="144.2" width="8" height="8" fill="#cfcfcf" stroke="#141414" stroke-width="1.5"/>
+<rect x="529.9" y="184.9" width="8" height="8" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<rect x="521.8" y="176.8" width="8" height="8" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<rect x="517.1" y="172.1" width="8" height="8" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<rect x="524.3" y="179.3" width="8" height="8" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<rect x="532.2" y="187.2" width="8" height="8" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<rect x="530.8" y="185.8" width="8" height="8" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<rect x="517.3" y="172.3" width="8" height="8" fill="#C9B8FB" stroke="#141414" stroke-width="1.5"/>
+<rect x="386.2" y="287.2" width="247.6" height="17.4" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<text x="510" y="300" font-size="11" text-anchor="middle" fill="#141414">across the classes (LDA): two groups</text>
+<line x1="340" y1="15" x2="340" y2="285" stroke="#141414" stroke-width="1.5" stroke-dasharray="4 4"/>
+</svg>
+      <figcaption>Two classes, each elongated along the same diagonal. Left: the direction of maximum variance runs along both classes; after projection the two classes land on top of each other, although in the original space a line separates them. Right: a direction across the classes keeps them apart.</figcaption>
+    </figure>
+    <div class="box pink"><span class="tag">Trap</span><p><strong>PCA does not consider class labels.</strong> It is unsupervised: its directions maximise the <em>global</em> variance, not the class separation. If the main variance is <em>inside</em> each class rather than between the classes, PCA can mix the classes together: <strong>representative but not discriminative</strong>. So PCA is not always ideal for reducing dimensions before classification.</p></div>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/05%20-%20LDA%20I.pdf#page=2">Dim. Red. · LDA I p.2</a> <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/02%20-%20PCA%20I.pdf#page=61">Dim. Red. · PCA I p.61</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="lda-idea">LDA: reduce dimensions, keep the classes apart</h2>
+    <p><strong>Linear discriminant analysis (LDA)</strong>: reduce dimensionality while preserving as much class-discriminatory information as possible. A projection where the two classes overlap has non-ideal separation; one where they fall into two separate groups has ideal separation, and that is the one we want.</p>
+    <div class="box green"><span class="tag">Main idea</span><p>Find a projection such that samples from different classes are <strong>well separated</strong>: points of the same class stay close together (points of one class share similar characteristics), and the classes stay far apart. In two words: <strong>maximise</strong> the gap between the classes, <strong>minimise</strong> the variability within each class.</p></div>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/05%20-%20LDA%20I.pdf#page=4">Dim. Red. · LDA I p.4</a> <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/05%20-%20LDA%20I.pdf#page=5">Dim. Red. · LDA I p.5</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="between-class" data-short="Between-class scatter S_B">Separating the projected means: \(S_B\)</h2>
+    <p>Two classes with means \(\mu_1, \mu_2\in\mathbb R^d\) (in the original space). Project onto a unit direction \(p\). Each point \(x\) goes to \(p^Tx\); the projected class mean is</p>
+    \[m_1 = \frac{p^Tx^1 + p^Tx^2 + \cdots + p^Tx^{n_1}}{n_1} = p^T\,\frac{x^1 + \cdots + x^{n_1}}{n_1} = p^T\mu_1, \qquad m_2 = p^T\mu_2 .\]
+    <p>For the classes to be well separated, the projected means should be far apart: maximise \((m_1 - m_2)^2\).</p>
+    <div class="work">
+      <div class="step"><div>\[(m_1 - m_2)^2 = \left(p^T\mu_1 - p^T\mu_2\right)^2 = \left(p^T(\mu_1 - \mu_2)\right)\left(p^T(\mu_1 - \mu_2)\right)^T\]</div><span class="why">a scalar squared, as in PCA</span></div>
+      <div class="step"><div>\[= p^T\underbrace{(\mu_1 - \mu_2)(\mu_1 - \mu_2)^T}_{S_B\ (d\times d)}\,p = p^TS_Bp\]</div><span class="why">\(\mu_1 - \mu_2\) is \(d\times1\), its transpose \(1\times d\)</span></div>
+    </div>
+    <p>Each \(\mu_j\) is the column-wise mean of that class's design matrix. \(S_B\) is the <strong>between-class scatter matrix</strong>: between-class, because it measures the gap between the class means.</p>
+    <div class="box green" id="sb-props"><span class="tag">Result</span>
+      <p>\(S_B = uu^T\) with \(u = \mu_1 - \mu_2\), the famous <a class="xref" href="../../../taai-la/Guide/ch/ch08.html#rank">rank-one matrix</a>:</p>
+      <ul>
+        <li><strong>symmetric</strong>, so its eigenvalues are real;</li>
+        <li><strong>positive semidefinite</strong>: \(p^TS_Bp = (p^T(\mu_1 - \mu_2))^2 \ge 0\);</li>
+        <li><strong>rank 1</strong> when \(\mu_1 \ne \mu_2\) (rank 0 if the means coincide): one eigenvalue \(\gt 0\), the other \(d - 1\) are 0;</li>
+        <li>if \(\mu_1 \ne \mu_2\), the non-zero eigenvalue equals the trace: \(\operatorname{trace}(S_B) = \lVert\mu_1 - \mu_2\rVert^2\), the sum of squares of the entries of \(\mu_1 - \mu_2\).</li>
+      </ul>
+    </div>
+    <div class="box pink"><span class="tag">Trap</span><p>For \(S_B = uu^T\) (\(u \ne 0\)) the trace equals its one non-zero eigenvalue \(\lVert u\rVert^2\); it need <strong>not</strong> equal the rank, 1. "Trace = rank" is guaranteed for a <a class="xref" href="../../../taai-la/Guide/ch/ch08.html#rank-trace">projection (idempotent) matrix</a>, \(P^2 = P\), not in general. Here the two agree only when \(u\) is a unit vector.</p></div>
+    <p><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/11%20-%20Dimensionality%20Reduction%20-%20Notes%20updated.pdf#page=26">Summary · Dim. Red. p.26</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20PCA%2C%20LDA%20%26%20Perceptron%20anno.pdf#page=79">Combat · PCA &amp; LDA p.79</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="within-class" data-short="Within-class scatter S_W">Means are not enough: the within-class scatter \(S_W\)</h2>
+    <div class="beside">
+      <div>
+        <p>On the \(x_1\) axis the two means are far apart, yet the projected classes overlap: each class spreads a lot along \(x_1\). On the \(x_2\) axis the means are closer, but the classes are separated. So the distance between projected means alone is not a good measure: it ignores the spread (standard deviation) <em>within</em> each class.</p>
+        <p>We are looking for a projection where examples of the same class land very close to each other and, at the same time, the projected means are as far apart as possible: separation of the means <em>and</em> of the points.</p>
+      </div>
+      <figure>
+<svg style="max-width:500px" viewBox="0 0 500 375" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Two classes elongated horizontally. On the x1 axis their means are far apart but the classes overlap; on the x2 axis the means are closer but the classes separate">
+<defs><marker id="ah-msp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker><marker id="ahg-msp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2f8f2f"/></marker><marker id="ahp-msp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c2185b"/></marker></defs>
+<rect x="1.5" y="1.5" width="497" height="372" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="70" y1="290" x2="480" y2="290" stroke="#141414" stroke-width="2" marker-end="url(#ah-msp)"/>
+<line x1="70" y1="290" x2="70" y2="20" stroke="#141414" stroke-width="2" marker-end="url(#ah-msp)"/>
+<text x="475" y="310" font-size="13" text-anchor="end" fill="#141414" font-style="italic">x₁</text>
+<text x="78" y="30" font-size="13" text-anchor="start" fill="#141414" font-style="italic">x₂</text>
+<ellipse cx="220" cy="115" rx="105" ry="32" fill="#86D3FA" fill-opacity="0.75" stroke="#141414" stroke-width="2"/>
+<circle cx="220" cy="115" r="4" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<text x="228" y="109" font-size="13" text-anchor="start" fill="#141414" font-style="italic">μ₁</text>
+<line x1="220" y1="115" x2="220" y2="290" stroke="#777" stroke-width="1" stroke-dasharray="4 4"/>
+<line x1="220" y1="115" x2="70" y2="115" stroke="#777" stroke-width="1" stroke-dasharray="4 4"/>
+<line x1="115" y1="284" x2="325" y2="284" stroke="#1f5fa8" stroke-width="5"/>
+<line x1="76" y1="83" x2="76" y2="147" stroke="#1f5fa8" stroke-width="5"/>
+<ellipse cx="330" cy="205" rx="110" ry="30" fill="#F6A8D6" fill-opacity="0.75" stroke="#141414" stroke-width="2"/>
+<circle cx="330" cy="205" r="4" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<text x="338" y="199" font-size="13" text-anchor="start" fill="#141414" font-style="italic">μ₂</text>
+<line x1="330" y1="205" x2="330" y2="290" stroke="#777" stroke-width="1" stroke-dasharray="4 4"/>
+<line x1="330" y1="205" x2="70" y2="205" stroke="#777" stroke-width="1" stroke-dasharray="4 4"/>
+<line x1="220" y1="278" x2="440" y2="278" stroke="#c2185b" stroke-width="5"/>
+<line x1="82" y1="175" x2="82" y2="235" stroke="#c2185b" stroke-width="5"/>
+<line x1="220" y1="312" x2="330" y2="312" stroke="#141414" stroke-width="1.5" marker-start="url(#ah-msp)" marker-end="url(#ah-msp)"/>
+<rect x="129" y="330.3" width="292" height="15.8" fill="#FBE04B" stroke="#141414" stroke-width="1.5"/>
+<text x="275" y="342" font-size="10" text-anchor="middle" fill="#141414">on x₁: means far apart, but the classes overlap</text>
+<line x1="50" y1="115" x2="50" y2="205" stroke="#141414" stroke-width="1.5" marker-start="url(#ah-msp)" marker-end="url(#ah-msp)"/>
+<text x="36" y="160" font-size="10" text-anchor="middle" transform="rotate(-90 36 160)">on x₂: classes separate</text>
+</svg>
+      </figure>
+    </div>
+    <p>Keeping a class compact means a small within-class variance after projection. If class 1 has covariance matrix \(C_1\), its variance along \(p\) is \(p^TC_1p\) (exactly as in PCA); class 2 gives \(p^TC_2p\). Minimise the sum:</p>
+    \[p^TC_1p + p^TC_2p = p^T(C_1 + C_2)\,p = p^TS_Wp, \qquad S_W = C_1 + C_2 \ \ \text{(within-class scatter matrix, symmetric and PSD)}.\]
+    <p>\(C_j\) can be the class's scatter \(\sum_{x\in\text{class } j}(x - \mu_j)(x - \mu_j)^T\) (that is, \(X_c^TX_c\) of that class) or its covariance (the scatter divided by a constant). Scaling \(S_W\) by one common factor changes nothing about the best direction.</p>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/05%20-%20LDA%20I.pdf#page=8">Dim. Red. · LDA I p.8</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20PCA%2C%20LDA%20%26%20Perceptron%20anno.pdf#page=82">Combat · PCA &amp; LDA p.82</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="fisher" data-short="Fisher criterion → S_W⁻¹S_B p = λp">The Fisher criterion and the generalised eigenproblem</h2>
+    <p>We want \(p^TS_Bp\) large and \(p^TS_Wp\) small at the same time. Put one over the other:</p>
+    \[\boxed{J(p) = \frac{p^TS_Bp}{p^TS_Wp}}\qquad \max_p J(p).\]
+    <div class="box yellow" id="no-constraint"><span class="tag">Exam tip</span><p><strong>No \(p^Tp = 1\) constraint is needed here</strong>, unlike PCA. \(J\) does not depend on the length of \(p\): replace \(p\) by \(\alpha p\) (\(\alpha \ne 0\)) and both numerator and denominator get \(\alpha^2\), which cancels. Only the direction matters. In PCA, without the constraint, stretching \(p\) along any direction with positive variance blew the objective up to \(\infty\). (We take \(S_W\) nonsingular, so \(p^TS_Wp \gt 0\) for every \(p \ne 0\) and \(J\) has a finite maximum.)</p></div>
+    <p>Take the derivative and set it to zero, with the quotient rule \(\left(\frac uv\right)' = \frac{v\,u' - u\,v'}{v^2}\):</p>
+    <div class="work">
+      <div class="step"><div>\[\frac{d}{dp}\left[\frac{p^TS_Bp}{p^TS_Wp}\right] = 0 \;\Rightarrow\; [p^TS_Wp]\,\frac{d[p^TS_Bp]}{dp} - [p^TS_Bp]\,\frac{d[p^TS_Wp]}{dp} = 0\]</div><span class="why">numerator of the quotient rule; the denominator \(v^2 \gt 0\)</span></div>
+      <div class="step"><div>\[[p^TS_Wp]\,2S_Bp - [p^TS_Bp]\,2S_Wp = 0\]</div><span class="why">\(\frac{d}{dp}(p^TAp) = 2Ap\) for symmetric \(A\)</span></div>
+      <div class="step"><div>\[\left[\frac{p^TS_Wp}{p^TS_Wp}\right]S_Bp - \left[\frac{p^TS_Bp}{p^TS_Wp}\right]S_Wp = 0 \;\Rightarrow\; S_Bp - J(p)\,S_Wp = 0\]</div><span class="why">divide by \(2\,p^TS_Wp \gt 0\)</span></div>
+      <div class="step"><div>\[\boxed{S_Bp = \lambda\,S_Wp}\qquad\Longleftrightarrow\qquad \boxed{S_W^{-1}S_Bp = \lambda p},\quad \lambda = J(p)\]</div><span class="why">the <strong>generalised eigenvalue problem</strong>; multiply by \(S_W^{-1}\) (\(S_W\) nonsingular)</span></div>
+      <div class="step"><div>\[J(p) = \frac{p^TS_Bp}{p^TS_Wp} = \frac{p^T(\lambda S_Wp)}{p^TS_Wp} = \lambda\]</div><span class="why">put \(S_Bp = \lambda S_Wp\) back into the objective</span></div>
+    </div>
+    <div class="box green" id="lda-result"><span class="tag">Result</span><p>With \(S_W\) nonsingular, the value of \(J\) at an eigenvector of \(M = S_W^{-1}S_B\) is its eigenvalue. So the LDA direction is the eigenvector of \(S_W^{-1}S_B\) with the <strong>largest eigenvalue</strong> \(\lambda_{\max}\), and \(\lambda_{\max}\) is the largest value of the Fisher ratio \(J\) over all directions: the best separation in Fisher's sense.</p></div>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/05%20-%20LDA%20I.pdf#page=11">Dim. Red. · LDA I p.11</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/11%20-%20Dimensionality%20Reduction%20-%20Notes%20updated.pdf#page=27">Summary · Dim. Red. p.27</a></p>
+
+    <h3 id="one-direction">Two classes give one direction</h3>
+    <p>How many eigenvalues of \(S_W^{-1}S_B\) are non-zero? If \(S_W\) is invertible, multiplying by \(S_W^{-1}\) does not change rank, so \(\operatorname{rank}(S_W^{-1}S_B) = \operatorname{rank}(S_B) = 1\) (for \(\mu_1 \ne \mu_2\)). For a general matrix the rank does not count the non-zero eigenvalues, but here it does. \(S_W\) is a nonsingular scatter matrix, so it is symmetric positive definite, and \(S_W^{-1}S_B = S_W^{-1/2}\big(S_W^{-1/2}S_BS_W^{-1/2}\big)S_W^{1/2}\) is similar to the symmetric PSD matrix \(S_W^{-1/2}S_BS_W^{-1/2}\). Its eigenvalues are therefore real and \(\ge 0\), and the number of non-zero ones equals the rank.</p>
+    <div class="box green" id="binary-one"><span class="tag">Result</span><p>For two classes (with \(\mu_1 \ne \mu_2\) and \(S_W\) nonsingular), exactly one eigenvalue \(\lambda \gt 0\) and all the others are 0. LDA gives <strong>at most one</strong> useful direction: 2D data becomes 1D, never a new 2D representation. If you solve a two-class problem and the second eigenvalue comes out 0, that is expected.</p></div>
+    <p>What does \(\lambda = 0\) mean? From \(S_Bp = \lambda S_Wp\),</p>
+    \[(m_1 - m_2)^2 = p^TS_Bp = \lambda\,p^TS_Wp .\]
+    <p>So \(\lambda = 0\) gives \((m_1 - m_2)^2 = 0\): along that eigenvector the two projected means land at the <strong>same place</strong>. Then no threshold on this projected value can split the two classes: for Fisher's criterion the direction is useless. (Note the equation is \(p^TS_Bp = \lambda\,p^TS_Wp\), a scalar on both sides, and \((m_1 - m_2)^2\) is only the numerator of \(J\), not \(J\) itself.)</p>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/05%20-%20LDA%20I.pdf#page=14">Dim. Red. · LDA I p.14</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/11%20-%20Dimensionality%20Reduction%20-%20Notes%20updated.pdf#page=28">Summary · Dim. Red. p.28</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="shortcut" data-short="Shortcut: p ∝ S_W⁻¹(μ₁ − μ₂)">The shortcut: \(p \propto S_W^{-1}(\mu_1 - \mu_2)\)</h2>
+    <p>You don't need the full eigenproblem every time. Write \(S_B\) out:</p>
+    <div class="work">
+      <div class="step"><div>\[\lambda p = S_W^{-1}\underbrace{(\mu_1 - \mu_2)(\mu_1 - \mu_2)^T}_{S_B}\,p = S_W^{-1}(\mu_1 - \mu_2)\cdot\underbrace{(\mu_1 - \mu_2)^Tp}_{\text{a scalar}}\]</div><span class="why">a row vector times a column vector is a number</span></div>
+      <div class="step"><div>\[p \propto S_W^{-1}(\mu_1 - \mu_2)\]</div><span class="why">\(\lambda\) and \((\mu_1 - \mu_2)^Tp\) are both constants</span></div>
+    </div>
+    <div class="box blue" id="three-ways"><span class="tag">Method</span>
+      <p>Ways to get the optimal direction (two classes):</p>
+      <ol>
+        <li><strong>Slowest:</strong> invert the \(d\times d\) matrix \(S_W\), multiply \(S_W^{-1}S_B\), solve the eigenproblem \(S_W^{-1}S_Bp = \lambda p\).</li>
+        <li><strong>Slightly better:</strong> solve the generalised eigenproblem \(S_Bp = \lambda S_Wp\) directly (e.g. <code>eigs(A,B)</code> in MATLAB).</li>
+        <li><strong>Smartest:</strong> \(p \propto S_W^{-1}(\mu_1 - \mu_2)\). Even here avoid inverting \(S_W\): solve the linear system \(S_Wx = \mu_1 - \mu_2\), then <strong>normalise</strong> \(x\) to a unit vector. Dropping the constants does not change the direction.</li>
+      </ol>
+      <p>Valid for <strong>two classes</strong> with \(\mu_1 \ne \mu_2\) (and \(S_W\) nonsingular). The sign of \(p\) does not matter: \(-p\) is the same axis.</p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/05%20-%20LDA%20I.pdf#page=15">Dim. Red. · LDA I p.15</a> <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/03%20-%20PCA%20II.pdf#page=72">Dim. Red. · PCA II p.72</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="lda-example">Worked example: LDA on two classes of five points</h2>
+    <p>Class \(\omega_1\): \((4,2), (2,4), (2,3), (3,6), (4,4)\). Class \(\omega_2\): \((9,10), (6,8), (9,5), (8,7), (10,8)\). Find the LDA projection. We need \(S_W\) (from the class covariance matrices) and \(S_B\) (from the means), then the eigenproblem \(S_W^{-1}S_Bw = \lambda w\). Here each class matrix is the <strong>sample covariance</strong>, the scatter divided by \(N_j - 1 = 4\).</p>
+    <div class="work">
+      <div class="step"><div>\[\mu_1 = \tfrac15\left[(4,2) + (2,4) + (2,3) + (3,6) + (4,4)\right] = \begin{bmatrix}3\\3.8\end{bmatrix},\qquad \mu_2 = \tfrac15\left[(9,10) + \cdots + (10,8)\right] = \begin{bmatrix}8.4\\7.6\end{bmatrix}\]</div><span class="why">class means</span></div>
+      <div class="step"><div>\[S_1 = \tfrac14\sum_{x\in\omega_1}(x - \mu_1)(x - \mu_1)^T = \begin{bmatrix}1&-0.25\\-0.25&2.2\end{bmatrix},\qquad S_2 = \tfrac14\sum_{x\in\omega_2}(x - \mu_2)(x - \mu_2)^T = \begin{bmatrix}2.3&-0.05\\-0.05&3.3\end{bmatrix}\]</div><span class="why">e.g. for \(S_1\): deviations \((1,-1.8), (-1,0.2), (-1,-0.8), (0,2.2), (1,0.2)\)</span></div>
+      <div class="step"><div>\[S_W = S_1 + S_2 = \begin{bmatrix}3.3&-0.3\\-0.3&5.5\end{bmatrix}\]</div><span class="why">within-class scatter</span></div>
+      <div class="step"><div>\[S_B = (\mu_1 - \mu_2)(\mu_1 - \mu_2)^T = \begin{bmatrix}-5.4\\-3.8\end{bmatrix}\begin{bmatrix}-5.4&-3.8\end{bmatrix} = \begin{bmatrix}29.16&20.52\\20.52&14.44\end{bmatrix}\]</div><span class="why">between-class scatter; trace \(= 43.6 = \lVert\mu_1 - \mu_2\rVert^2\)</span></div>
+      <div class="step"><div>\[S_W^{-1} = \frac{1}{18.06}\begin{bmatrix}5.5&0.3\\0.3&3.3\end{bmatrix},\qquad S_W^{-1}S_B = \begin{bmatrix}9.2213&6.489\\4.2339&2.9794\end{bmatrix}\]</div><span class="why">\(\det S_W = 3.3\cdot5.5 - 0.09 = 18.06\)</span></div>
+      <div class="step"><div>\[\left|S_W^{-1}S_B - \lambda I\right| = \begin{vmatrix}9.2213 - \lambda&6.489\\4.2339&2.9794 - \lambda\end{vmatrix} = \lambda^2 - 12.2007\lambda = 0\]</div><span class="why">the constant term (the determinant) is 0: rank 1</span></div>
+      <div class="step"><div>\[\lambda_1 = 0,\qquad \lambda_2 = 12.2007\]</div><span class="why">one zero, one positive, as promised for two classes</span></div>
+      <div class="step"><div>\[w_1 = \begin{bmatrix}-0.5755\\0.8178\end{bmatrix}\ (\lambda = 0),\qquad w_2 = \begin{bmatrix}0.9088\\0.4173\end{bmatrix}\ (\lambda = 12.2007) = w^*\]</div><span class="why">the optimal projection has the maximum \(\lambda = J(w)\)</span></div>
+    </div>
+    <figure>
+<svg style="max-width:680px" viewBox="0 0 680 400" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Two classes of five points with the two eigen-directions: w1 for eigenvalue 0 and w2 for eigenvalue 12.2007, and the projected points on each">
+<defs><marker id="ah-sq2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker><marker id="ahg-sq2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2f8f2f"/></marker><marker id="ahp-sq2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c2185b"/></marker></defs>
+<rect x="1.5" y="1.5" width="677" height="397" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="38.1" y1="351.2" x2="38.1" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="58.3" y1="351.2" x2="58.3" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="78.5" y1="351.2" x2="78.5" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="98.7" y1="351.2" x2="98.7" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="118.9" y1="351.2" x2="118.9" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="139.1" y1="351.2" x2="139.1" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="159.4" y1="351.2" x2="159.4" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="179.6" y1="351.2" x2="179.6" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="199.8" y1="351.2" x2="199.8" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="220" y1="351.2" x2="220" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="240.2" y1="351.2" x2="240.2" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="260.4" y1="351.2" x2="260.4" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="280.6" y1="351.2" x2="280.6" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="300.9" y1="351.2" x2="300.9" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="321.1" y1="351.2" x2="321.1" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="341.3" y1="351.2" x2="341.3" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="361.5" y1="351.2" x2="361.5" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="381.7" y1="351.2" x2="381.7" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="401.9" y1="351.2" x2="401.9" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="38.1" y1="351.2" x2="401.9" y2="351.2" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="38.1" y1="320" x2="401.9" y2="320" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="38.1" y1="288.8" x2="401.9" y2="288.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="38.1" y1="257.5" x2="401.9" y2="257.5" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="38.1" y1="226.2" x2="401.9" y2="226.2" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="38.1" y1="195" x2="401.9" y2="195" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="38.1" y1="163.8" x2="401.9" y2="163.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="38.1" y1="132.5" x2="401.9" y2="132.5" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="38.1" y1="101.2" x2="401.9" y2="101.2" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="38.1" y1="70" x2="401.9" y2="70" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="38.1" y1="38.8" x2="401.9" y2="38.8" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="179.6" y1="351.2" x2="179.6" y2="38.8" stroke="#141414" stroke-width="1.5"/>
+<line x1="38.1" y1="351.2" x2="401.9" y2="351.2" stroke="#141414" stroke-width="1.5"/>
+<text x="58.3" y="366.2" font-size="10" text-anchor="middle" fill="#141414">−6</text>
+<text x="98.7" y="366.2" font-size="10" text-anchor="middle" fill="#141414">−4</text>
+<text x="139.1" y="366.2" font-size="10" text-anchor="middle" fill="#141414">−2</text>
+<text x="220" y="366.2" font-size="10" text-anchor="middle" fill="#141414">2</text>
+<text x="260.4" y="366.2" font-size="10" text-anchor="middle" fill="#141414">4</text>
+<text x="300.9" y="366.2" font-size="10" text-anchor="middle" fill="#141414">6</text>
+<text x="341.3" y="366.2" font-size="10" text-anchor="middle" fill="#141414">8</text>
+<text x="381.7" y="366.2" font-size="10" text-anchor="middle" fill="#141414">10</text>
+<text x="174.6" y="292.8" font-size="10" text-anchor="end" fill="#141414">2</text>
+<text x="174.6" y="230.2" font-size="10" text-anchor="end" fill="#141414">4</text>
+<text x="174.6" y="167.8" font-size="10" text-anchor="end" fill="#141414">6</text>
+<text x="174.6" y="105.2" font-size="10" text-anchor="end" fill="#141414">8</text>
+<text x="174.6" y="42.8" font-size="10" text-anchor="end" fill="#141414">10</text>
+<line x1="186.7" y1="366.9" x2="32" y2="27.1" stroke="#c2185b" stroke-width="2.5" stroke-dasharray="8 5"/>
+<line x1="157.6" y1="366.9" x2="408" y2="189.1" stroke="#2f8f2f" stroke-width="3"/>
+<rect x="48.6" y="44.7" width="76" height="17.4" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<text x="86.6" y="57.5" font-size="11" text-anchor="middle" fill="#141414">w₁ (λ = 0)</text>
+<rect x="315.8" y="244.7" width="115.6" height="17.4" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<text x="373.6" y="257.5" font-size="11" text-anchor="middle" fill="#141414">w₂ (λ = 12.2007)</text>
+<circle cx="260.4" cy="288.8" r="6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="220" cy="226.2" r="6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="220" cy="257.5" r="6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="240.2" cy="163.8" r="6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="260.4" cy="226.2" r="6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<rect x="356" y="33.2" width="11" height="11" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="295.4" y="95.8" width="11" height="11" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="356" y="189.5" width="11" height="11" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="335.8" y="127" width="11" height="11" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="376.2" y="95.8" width="11" height="11" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<line x1="440" y1="120" x2="660" y2="120" stroke="#141414" stroke-width="1.5"/>
+<line x1="440" y1="116" x2="440" y2="124" stroke="#141414" stroke-width="1.2"/>
+<text x="440" y="137" font-size="10" text-anchor="middle" fill="#141414">−2</text>
+<line x1="513.3" y1="116" x2="513.3" y2="124" stroke="#141414" stroke-width="1.2"/>
+<text x="513.3" y="137" font-size="10" text-anchor="middle" fill="#141414">0</text>
+<line x1="586.7" y1="116" x2="586.7" y2="124" stroke="#141414" stroke-width="1.2"/>
+<text x="586.7" y="137" font-size="10" text-anchor="middle" fill="#141414">2</text>
+<line x1="660" y1="116" x2="660" y2="124" stroke="#141414" stroke-width="1.2"/>
+<text x="660" y="137" font-size="10" text-anchor="middle" fill="#141414">4</text>
+<circle cx="488.9" cy="111" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="591.1" cy="111" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="561.1" cy="111" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="629.9" cy="111" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="548.9" cy="111" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<rect x="618.8" y="94.5" width="9" height="9" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="622.1" y="94.5" width="9" height="9" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="468.9" y="94.5" width="9" height="9" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="549.9" y="94.5" width="9" height="9" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="537.7" y="94.5" width="9" height="9" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<path d="M564 122 l-5 9 h10 z" fill="#c2185b" stroke="#141414"/>
+<path d="M564 122 l-5 9 h10 z" fill="#1f5fa8" stroke="#141414"/>
+<text x="440" y="82" font-size="11" text-anchor="start" fill="#141414">on w₁: projected means coincide</text>
+<line x1="440" y1="300" x2="660" y2="300" stroke="#141414" stroke-width="1.5"/>
+<line x1="440" y1="296" x2="440" y2="304" stroke="#141414" stroke-width="1.2"/>
+<text x="440" y="317" font-size="10" text-anchor="middle" fill="#141414">2</text>
+<line x1="476.7" y1="296" x2="476.7" y2="304" stroke="#141414" stroke-width="1.2"/>
+<text x="476.7" y="317" font-size="10" text-anchor="middle" fill="#141414">4</text>
+<line x1="513.3" y1="296" x2="513.3" y2="304" stroke="#141414" stroke-width="1.2"/>
+<text x="513.3" y="317" font-size="10" text-anchor="middle" fill="#141414">6</text>
+<line x1="550" y1="296" x2="550" y2="304" stroke="#141414" stroke-width="1.2"/>
+<text x="550" y="317" font-size="10" text-anchor="middle" fill="#141414">8</text>
+<line x1="586.7" y1="296" x2="586.7" y2="304" stroke="#141414" stroke-width="1.2"/>
+<text x="586.7" y="317" font-size="10" text-anchor="middle" fill="#141414">10</text>
+<line x1="623.3" y1="296" x2="623.3" y2="304" stroke="#141414" stroke-width="1.2"/>
+<text x="623.3" y="317" font-size="10" text-anchor="middle" fill="#141414">12</text>
+<line x1="660" y1="296" x2="660" y2="304" stroke="#141414" stroke-width="1.2"/>
+<text x="660" y="317" font-size="10" text-anchor="middle" fill="#141414">14</text>
+<circle cx="485.3" cy="291" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="467.3" cy="291" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="459.6" cy="291" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="499.2" cy="291" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="500.6" cy="291" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<rect x="625.3" y="274.5" width="9" height="9" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="560" y="274.5" width="9" height="9" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="587" y="274.5" width="9" height="9" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="585.7" y="274.5" width="9" height="9" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="626.6" y="274.5" width="9" height="9" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<path d="M482.4 302 l-5 9 h10 z" fill="#c2185b" stroke="#141414"/>
+<path d="M601.4 302 l-5 9 h10 z" fill="#1f5fa8" stroke="#141414"/>
+<text x="440" y="262" font-size="11" text-anchor="start" fill="#141414">on w₂: two separate groups</text>
+<text x="440" y="175" font-size="10" text-anchor="start" fill="#141414">▼ = projected class mean</text>
+</svg>
+      <figcaption>Left: the data with the two eigen-directions through the origin. Right: the projected points \(w^Tx\) on each direction (circles: \(\omega_1\), squares: \(\omega_2\)). On \(w_1\) both projected means are 1.381 and the classes are mixed; on \(w_2\) the means are 4.312 and 10.805 and the classes fall into two separate groups.</figcaption>
+    </figure>
+    <p>\(w_1\) is perpendicular to \(\mu_1 - \mu_2 = (-5.4, -3.8)\): that is exactly why \(p^TS_Bp = (p^T(\mu_1 - \mu_2))^2 = 0\) along it, and the two projected means coincide. Using \(w_1\) gives bad separability; using \(w_2\) gives good separability.</p>
+    <p><strong>Directly, the smartest way:</strong></p>
+    <div class="work">
+      <div class="step"><div>\[S_W^{-1}(\mu_1 - \mu_2) = \frac{1}{18.06}\begin{bmatrix}5.5&0.3\\0.3&3.3\end{bmatrix}\begin{bmatrix}-5.4\\-3.8\end{bmatrix} = \frac{1}{18.06}\begin{bmatrix}-30.84\\-14.16\end{bmatrix} = \begin{bmatrix}-1.7076\\-0.7841\end{bmatrix}\]</div><span class="why">no eigenproblem needed</span></div>
+      <div class="step"><div>\[\xrightarrow{\ \div\ \text{length}\ }\begin{bmatrix}-0.9088\\-0.4173\end{bmatrix} = -w_2\]</div><span class="why">same axis as \(w_2\) (an eigenvector is defined only up to sign)</span></div>
+    </div>
+    <div class="box yellow"><span class="tag">Exam tip</span><p>Every step here (a mean, a class covariance, \(S_W\), \(S_B\), the eigenvalues, the direction) can be a question by itself, so know the whole process. If you use the raw scatters \(\sum(x - \mu_j)(x - \mu_j)^T\) instead, \(S_W\) becomes \(4\times\) larger (both classes have \(N_j = 5\)); the direction is the same and the eigenvalue becomes \(12.2007/4 = 3.0502\). With unequal class sizes the two conventions can give different directions, so use the one the question states.</p></div>
+    <p><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/11%20-%20Dimensionality%20Reduction%20-%20Notes%20updated.pdf#page=29">Summary · Dim. Red. p.29</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/11%20-%20Dimensionality%20Reduction%20-%20Notes%20updated.pdf#page=30">Summary · Dim. Red. p.30</a> <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/05%20-%20LDA%20I.pdf#page=22">Dim. Red. · LDA I p.22</a></p>
+
+    <h3 id="lda-example-2">Worked example: three points per class, by the shortcut</h3>
+    <p>Class 1: \((1,2), (2,3), (3,4.9)\). Class 2: \((2,1), (3,2), (4,3.9)\). Find the optimal LDA direction and the projection coordinates. This time \(S_W\) uses the raw scatters \(\sum(x - \mu_j)(x - \mu_j)^T\).</p>
+    <div class="beside">
+      <div class="work">
+        <div class="step"><div>\(\mu_1 = (2, 3.3),\ \mu_2 = (3, 2.3)\)</div><span class="why">class means</span></div>
+        <div class="step"><div>\[S_W = \begin{bmatrix}4&5.8\\5.8&8.68\end{bmatrix}\]</div><span class="why">both classes have deviations \((-1,-1.3), (0,-0.3), (1,1.6)\): each scatter is \(\begin{bmatrix}2&2.9\\2.9&4.34\end{bmatrix}\)</span></div>
+        <div class="step"><div>\[v = S_W^{-1}(\mu_1 - \mu_2) = \frac{1}{1.08}\begin{bmatrix}8.68&-5.8\\-5.8&4\end{bmatrix}\begin{bmatrix}-1\\1\end{bmatrix} = \begin{bmatrix}-13.4074\\9.0741\end{bmatrix}\]</div><span class="why">\(\det S_W = 34.72 - 33.64 = 1.08\)</span></div>
+        <div class="step"><div>\[\xrightarrow{\text{normalise}} v = \begin{bmatrix}-0.8282\\0.5605\end{bmatrix}\]</div><span class="why">unit LDA direction</span></div>
+        <div class="step"><div>\[Y = v^Tx = [\underbrace{0.2928,\ 0.0252,\ 0.2619}_{\text{class 1}},\ \underbrace{-1.0958,\ -1.3635,\ -1.1267}_{\text{class 2}}]\]</div><span class="why">e.g. \((1,2)\): \(-0.8282 + 2(0.5605) = 0.2928\)</span></div>
+      </div>
+      <figure>
+<svg style="max-width:460px" viewBox="0 0 460 360" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Class 1 (circles) and class 2 (triangles) and their projections onto the LDA direction v through the origin">
+<defs><marker id="ah-sq3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker><marker id="ahg-sq3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2f8f2f"/></marker><marker id="ahp-sq3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c2185b"/></marker></defs>
+<rect x="1.5" y="1.5" width="457" height="357" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="62.9" y1="316.2" x2="62.9" y2="34.1" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="120" y1="316.2" x2="120" y2="34.1" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="177.1" y1="316.2" x2="177.1" y2="34.1" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="234.3" y1="316.2" x2="234.3" y2="34.1" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="291.4" y1="316.2" x2="291.4" y2="34.1" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="348.6" y1="316.2" x2="348.6" y2="34.1" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="405.7" y1="316.2" x2="405.7" y2="34.1" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="62.9" y1="316.2" x2="405.7" y2="316.2" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="62.9" y1="269.2" x2="405.7" y2="269.2" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="62.9" y1="222.2" x2="405.7" y2="222.2" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="62.9" y1="175.1" x2="405.7" y2="175.1" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="62.9" y1="128.1" x2="405.7" y2="128.1" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="62.9" y1="81.1" x2="405.7" y2="81.1" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="62.9" y1="34.1" x2="405.7" y2="34.1" stroke="#d9cfb8" stroke-width="1"/>
+<line x1="177.1" y1="316.2" x2="177.1" y2="34.1" stroke="#141414" stroke-width="1.5"/>
+<line x1="62.9" y1="269.2" x2="405.7" y2="269.2" stroke="#141414" stroke-width="1.5"/>
+<text x="62.9" y="284.2" font-size="10" text-anchor="middle" fill="#141414">−2</text>
+<text x="120" y="284.2" font-size="10" text-anchor="middle" fill="#141414">−1</text>
+<text x="177.1" y="284.2" font-size="10" text-anchor="middle" fill="#141414">0</text>
+<text x="234.3" y="284.2" font-size="10" text-anchor="middle" fill="#141414">1</text>
+<text x="291.4" y="284.2" font-size="10" text-anchor="middle" fill="#141414">2</text>
+<text x="348.6" y="284.2" font-size="10" text-anchor="middle" fill="#141414">3</text>
+<text x="405.7" y="284.2" font-size="10" text-anchor="middle" fill="#141414">4</text>
+<text x="172.1" y="320.2" font-size="10" text-anchor="end" fill="#141414">−1</text>
+<text x="172.1" y="226.2" font-size="10" text-anchor="end" fill="#141414">1</text>
+<text x="172.1" y="179.1" font-size="10" text-anchor="end" fill="#141414">2</text>
+<text x="172.1" y="132.1" font-size="10" text-anchor="end" fill="#141414">3</text>
+<text x="172.1" y="85.1" font-size="10" text-anchor="end" fill="#141414">4</text>
+<text x="172.1" y="38.1" font-size="10" text-anchor="end" fill="#141414">5</text>
+<line x1="291.1" y1="332.6" x2="42.9" y2="194.4" stroke="#B8860B" stroke-width="2.5" stroke-dasharray="8 5"/>
+<rect x="22.8" y="183.5" width="148.6" height="17.4" fill="#FBE04B" stroke="#141414" stroke-width="1.5"/>
+<text x="97.1" y="196.3" font-size="11" text-anchor="middle" fill="#141414">v = (−0.8282, 0.5605)</text>
+<line x1="234.3" y1="175.1" x2="163.3" y2="261.5" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="291.4" y1="128.1" x2="176" y2="268.5" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="348.6" y1="38.8" x2="164.7" y2="262.3" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="291.4" y1="222.2" x2="229" y2="298.1" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="348.6" y1="175.1" x2="241.7" y2="305.1" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="405.7" y1="85.8" x2="230.5" y2="298.9" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="234.3" cy="175.1" r="6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="291.4" cy="128.1" r="6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="348.6" cy="38.8" r="6" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<path d="M284.4 217.3 L298.4 217.3 L291.4 229.2 z" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<path d="M341.6 170.2 L355.6 170.2 L348.6 182.1 z" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<path d="M398.7 80.9 L412.7 80.9 L405.7 92.8 z" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="163.3" cy="261.5" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="176" cy="268.5" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="164.7" cy="262.3" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<path d="M223 293.9 L235 293.9 L229 304.1 z" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<path d="M235.7 300.9 L247.7 300.9 L241.7 311.1 z" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<path d="M224.5 294.7 L236.5 294.7 L230.5 304.9 z" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+</svg>
+        <figcaption>The projected classes occupy two separate intervals of the line.</figcaption>
+      </figure>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/11%20-%20Dimensionality%20Reduction%20-%20Notes%20updated.pdf#page=31">Summary · Dim. Red. p.31</a> <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/05%20-%20LDA%20I.pdf#page=24">Dim. Red. · LDA I p.24</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="multiclass">More than two classes</h2>
+    <p>The procedure above is for 2 classes. With \(c \ge 3\) classes, what is the most discriminatory direction? Same intuition: project so that</p>
+    <ul>
+      <li>each class is as <strong>tight</strong> as possible;</li>
+      <li>the class <strong>centroids</strong> are as far from each other as possible.</li>
+    </ul>
+    <div class="beside">
+      <div>
+        <p><strong>Tightness.</strong> Class \(j\) projected on \(p\) has scatter (spread) \(s_j^2 = p^TS_jp\). Add them up:</p>
+        \[\sum_{j=1}^c s_j^2 = \sum_{j=1}^c p^TS_jp = p^T\Big(\sum_j S_j\Big)p = p^TS_Wp,\]
+        \[S_j = \sum_{x\in C_j}(x - \mu_j)(x - \mu_j)^T,\qquad S_W = \sum_{j=1}^c S_j\ \ (d\times d).\]
+        <p><strong>Separation.</strong> With more than two means, "\(m_1 - m_2\)" no longer works. Instead take the centroid of <em>all</em> the data and push every projected class mean \(m_j\) away from the projected global centroid \(m\), weighting each class by its size \(n_j\): a class with more points gets more weight.</p>
+      </div>
+      <figure>
+<svg style="max-width:520px" viewBox="0 0 520 360" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Three classes projected on a direction p: each class tight, the projected class means m1, m2, m3 far from the projected global mean m">
+<defs><marker id="ah-mc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker><marker id="ahg-mc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2f8f2f"/></marker><marker id="ahp-mc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c2185b"/></marker></defs>
+<rect x="1.5" y="1.5" width="517" height="357" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="53.6" y1="272.8" x2="352.5" y2="30.6" stroke="#141414" stroke-width="2.5" marker-end="url(#ah-mc)"/>
+<text x="338.1" y="30.6" font-size="15" text-anchor="end" fill="#141414" font-style="italic" font-weight="700">p</text>
+<line x1="144.8" y1="256.8" x2="102.2" y2="233.4" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="144.8" y1="288.8" x2="78.6" y2="252.5" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="164" y1="304.8" x2="74.6" y2="255.8" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="183.2" y1="288.8" x2="94.1" y2="240" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="202.4" y1="317.6" x2="80.7" y2="250.8" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="202.4" y1="288.8" x2="101.9" y2="233.7" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="202.4" y1="256.8" x2="125.4" y2="214.6" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="221.6" y1="304.8" x2="97.9" y2="236.9" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="221.6" y1="272.8" x2="121.4" y2="217.8" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="144.8" cy="256.8" r="5" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<circle cx="144.8" cy="288.8" r="5" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<circle cx="164" cy="304.8" r="5" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<circle cx="183.2" cy="288.8" r="5" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<circle cx="202.4" cy="317.6" r="5" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<circle cx="202.4" cy="288.8" r="5" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<circle cx="202.4" cy="256.8" r="5" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<circle cx="221.6" cy="304.8" r="5" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<circle cx="221.6" cy="272.8" r="5" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<rect x="98.7" y="229.9" width="7" height="7" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<rect x="75.1" y="249" width="7" height="7" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<rect x="71.1" y="252.3" width="7" height="7" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<rect x="90.6" y="236.5" width="7" height="7" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<rect x="77.2" y="247.3" width="7" height="7" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<rect x="98.4" y="230.2" width="7" height="7" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<rect x="121.9" y="211.1" width="7" height="7" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<rect x="94.4" y="233.4" width="7" height="7" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<rect x="117.9" y="214.3" width="7" height="7" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<path d="M90.4 237.3 h14 M97.4 230.3 v14" stroke="#141414" stroke-width="3"/>
+<text x="107.4" y="255.3" font-size="13" text-anchor="start" fill="#141414" font-style="italic">m₁</text>
+<line x1="72.8" y1="93.6" x2="193.2" y2="159.7" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="92" y1="109.6" x2="189.2" y2="162.9" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="92" y1="122.4" x2="179.8" y2="170.6" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="106.4" y1="64.8" x2="228" y2="131.5" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="125.6" y1="109.6" x2="202.8" y2="151.9" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="144.8" y1="122.4" x2="201.1" y2="153.3" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="164" y1="77.6" x2="241.8" y2="120.3" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="183.2" y1="109.6" x2="226" y2="133.1" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="72.8" cy="93.6" r="5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="92" cy="109.6" r="5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="92" cy="122.4" r="5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="106.4" cy="64.8" r="5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="125.6" cy="109.6" r="5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="144.8" cy="122.4" r="5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="164" cy="77.6" r="5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<circle cx="183.2" cy="109.6" r="5" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="189.7" y="156.2" width="7" height="7" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="185.7" y="159.4" width="7" height="7" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="176.3" y="167.1" width="7" height="7" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="224.5" y="128" width="7" height="7" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="199.3" y="148.4" width="7" height="7" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="197.6" y="149.8" width="7" height="7" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="238.3" y="116.8" width="7" height="7" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<rect x="222.5" y="129.6" width="7" height="7" fill="#86D3FA" stroke="#141414" stroke-width="1.5"/>
+<path d="M200.7 147.9 h14 M207.7 140.9 v14" stroke="#141414" stroke-width="3"/>
+<text x="217.7" y="165.9" font-size="13" text-anchor="start" fill="#141414" font-style="italic">m₂</text>
+<line x1="384.8" y1="138.4" x2="286.2" y2="84.3" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="384.8" y1="167.2" x2="265" y2="101.5" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="404" y1="154.4" x2="282.2" y2="87.6" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="423.2" y1="183.2" x2="268.7" y2="98.5" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="423.2" y1="122.4" x2="313.5" y2="62.2" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="442.4" y1="167.2" x2="288.3" y2="82.7" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="442.4" y1="122.4" x2="321.2" y2="55.9" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="461.6" y1="154.4" x2="305.4" y2="68.7" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<circle cx="384.8" cy="138.4" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="384.8" cy="167.2" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="404" cy="154.4" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="423.2" cy="183.2" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="423.2" cy="122.4" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="442.4" cy="167.2" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="442.4" cy="122.4" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<circle cx="461.6" cy="154.4" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<rect x="282.7" y="80.8" width="7" height="7" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<rect x="261.5" y="98" width="7" height="7" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<rect x="278.7" y="84.1" width="7" height="7" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<rect x="265.2" y="95" width="7" height="7" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<rect x="310" y="58.7" width="7" height="7" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<rect x="284.8" y="79.2" width="7" height="7" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<rect x="317.7" y="52.4" width="7" height="7" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<rect x="301.9" y="65.2" width="7" height="7" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<path d="M284.3 80.2 h14 M291.3 73.2 v14" stroke="#141414" stroke-width="3"/>
+<text x="301.3" y="98.2" font-size="13" text-anchor="start" fill="#141414" font-style="italic">m₃</text>
+<circle cx="194.8" cy="158.4" r="6" fill="#141414" stroke="#141414" stroke-width="1.5"/>
+<text x="182.8" y="150.4" font-size="11" text-anchor="end" fill="#141414">m (all points)</text>
+</svg>
+      </figure>
+    </div>
+    <div class="work">
+      <div class="step"><div>\[\mu = \frac1N\sum_i x^i = \frac1N\left(n_1\mu_1 + n_2\mu_2 + \cdots + n_c\mu_c\right),\quad N = n_1 + \cdots + n_c\]</div><span class="why">before projection: sum class by class, \(\sum_{x\in C_j}x = n_j\mu_j\)</span></div>
+      <div class="step"><div>\[m = \frac1N\sum_{i=1}^N z^i = p^T\mu,\qquad m_j = p^T\mu_j\]</div><span class="why">projected global mean and class means</span></div>
+      <div class="step"><div>\[\sum_{j=1}^c n_j(m_j - m)^2 = \sum_{j=1}^c n_j\left(p^T(\mu_j - \mu)\right)^2 = \sum_{j=1}^c n_j\,p^T(\mu_j - \mu)(\mu_j - \mu)^Tp\]</div><span class="why">same scalar-squared step as before</span></div>
+      <div class="step"><div>\[= p^T\underbrace{\Big(\sum_{j=1}^c n_j(\mu_j - \mu)(\mu_j - \mu)^T\Big)}_{S_B}\,p = p^TS_Bp\]</div><span class="why">total between-class scatter: a sum of rank-1 matrices</span></div>
+    </div>
+    <div class="box green" id="multiclass-result"><span class="tag">Result</span>
+      \[\max_{p}\ \frac{p^TS_Bp}{p^TS_Wp} \;\leftarrow\; \frac{\sum_{j=1}^c n_j(m_j - m)^2}{\sum_{j=1}^c s_j^2}\]
+      <p>When \(S_W\) is nonsingular, the solution is the eigenvector of \(S_W^{-1}S_B\) with the largest eigenvalue, \(S_W^{-1}S_Bp_1 = \lambda_1p_1\). But the shortcut \(p_1 \propto S_W^{-1}(\mu_1 - \mu_2)\) is <strong>no longer valid</strong>: \(S_B\) is now a sum, \(\lambda_1p_1 = S_W^{-1}\sum_j n_j(\mu_j - \mu)(\mu_j - \mu)^Tp_1\), and no single scalar comes out. Solve the generalised eigenproblem \(S_Bp_1 = \lambda_1S_Wp_1\).</p>
+    </div>
+    <figure>
+<svg style="max-width:640px" viewBox="0 0 640 300" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Three classes projected onto two directions. Left: the top eigenvector keeps the three projected groups apart. Right: another direction makes two classes overlap">
+<rect x="1.5" y="1.5" width="637" height="297" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="320" y1="8" x2="320" y2="292" stroke="#141414" stroke-width="1.5"/>
+<line x1="98.6" y1="22.4" x2="150.8" y2="298.4" stroke="#141414" stroke-width="2"/>
+<line x1="62.6" y1="111.6" x2="113.7" y2="102.0" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="60.3" y1="122.7" x2="115.6" y2="112.2" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="58.9" y1="123.6" x2="115.7" y2="112.9" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="63.1" y1="102.0" x2="111.9" y2="92.8" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="58.7" y1="120.2" x2="115.1" y2="109.5" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="66.5" y1="111.2" x2="113.7" y2="102.3" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="63.5" y1="122.9" x2="115.8" y2="113.0" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="62.4" y1="108.0" x2="113.0" y2="98.4" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="51.8" y1="118.5" x2="114.6" y2="106.7" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="47.2" y1="126.4" x2="115.8" y2="113.4" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="47.9" y1="116.5" x2="114.0" y2="104.0" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="52.5" y1="111.9" x2="113.4" y2="100.4" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="211.2" y1="162.0" x2="128.0" y2="177.7" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="186.6" y1="165.5" x2="127.7" y2="176.6" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="209.3" y1="159.2" x2="127.4" y2="174.7" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="195.8" y1="164.8" x2="127.9" y2="177.6" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="200.8" y1="167.8" x2="128.7" y2="181.4" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="219.5" y1="167.8" x2="129.3" y2="184.8" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="209.6" y1="152.3" x2="126.2" y2="168.1" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="204.5" y1="161.3" x2="127.6" y2="175.8" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="210.7" y1="159.7" x2="127.5" y2="175.4" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="198.5" y1="159.7" x2="127.1" y2="173.2" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="222.2" y1="174.7" x2="130.7" y2="192.0" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="217.6" y1="159.2" x2="127.7" y2="176.2" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="108.1" y1="243.2" x2="139.2" y2="237.3" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="129.3" y1="265.3" x2="144.0" y2="262.5" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="119.0" y1="253.1" x2="141.4" y2="248.9" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="115.0" y1="252.4" x2="141.1" y2="247.5" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="116.9" y1="252.4" x2="141.2" y2="247.8" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="139.4" y1="261.6" x2="143.7" y2="260.8" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="120.8" y1="260.2" x2="142.8" y2="256.1" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="119.6" y1="265.3" x2="143.6" y2="260.7" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="109.1" y1="258.4" x2="142.0" y2="252.2" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="131.1" y1="249.2" x2="141.1" y2="247.3" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="98.0" y1="262.5" x2="142.4" y2="254.1" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="127.5" y1="270.8" x2="144.9" y2="267.5" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<circle cx="62.6" cy="111.6" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="60.3" cy="122.7" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="58.9" cy="123.6" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="63.1" cy="102.0" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="58.7" cy="120.2" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="66.5" cy="111.2" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="63.5" cy="122.9" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="62.4" cy="108.0" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="51.8" cy="118.5" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="47.2" cy="126.4" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="47.9" cy="116.5" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="52.5" cy="111.9" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="211.2" cy="162.0" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="186.6" cy="165.5" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="209.3" cy="159.2" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="195.8" cy="164.8" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="200.8" cy="167.8" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="219.5" cy="167.8" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="209.6" cy="152.3" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="204.5" cy="161.3" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="210.7" cy="159.7" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="198.5" cy="159.7" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="222.2" cy="174.7" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="217.6" cy="159.2" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="108.1" cy="243.2" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="129.3" cy="265.3" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="119.0" cy="253.1" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="115.0" cy="252.4" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="116.9" cy="252.4" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="139.4" cy="261.6" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="120.8" cy="260.2" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="119.6" cy="265.3" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="109.1" cy="258.4" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="131.1" cy="249.2" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="98.0" cy="262.5" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="127.5" cy="270.8" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="128.0" cy="177.7" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="127.7" cy="176.6" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="127.4" cy="174.7" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="127.9" cy="177.6" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="128.7" cy="181.4" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="129.3" cy="184.8" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="126.2" cy="168.1" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="127.6" cy="175.8" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="127.5" cy="175.4" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="127.1" cy="173.2" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="130.7" cy="192.0" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="127.7" cy="176.2" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="139.2" cy="237.3" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="144.0" cy="262.5" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="141.4" cy="248.9" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="141.1" cy="247.5" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="141.2" cy="247.8" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="143.7" cy="260.8" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="142.8" cy="256.1" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="143.6" cy="260.7" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="142.0" cy="252.2" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="141.1" cy="247.3" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="142.4" cy="254.1" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="144.9" cy="267.5" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="113.7" cy="102.0" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="115.6" cy="112.2" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="115.7" cy="112.9" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="111.9" cy="92.8" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="115.1" cy="109.5" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="113.7" cy="102.3" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="115.8" cy="113.0" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="113.0" cy="98.4" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="114.6" cy="106.7" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="115.8" cy="113.4" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="114.0" cy="104.0" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="113.4" cy="100.4" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<rect x="35.0" y="10" width="240.0" height="19" fill="#C3F07A" stroke="#141414" stroke-width="1.5"/>
+<text x="155.0" y="24" font-size="12" text-anchor="middle" fill="#141414">top eigenvector: all three apart</text>
+<line x1="336.6" y1="227.5" x2="612.6" y2="107.5" stroke="#141414" stroke-width="2"/>
+<line x1="382.6" y1="111.6" x2="417.7" y2="192.3" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="380.3" y1="122.7" x2="411.7" y2="194.9" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="378.9" y1="123.6" x2="410.2" y2="195.5" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="383.1" y1="102.0" x2="421.6" y2="190.6" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="378.7" y1="120.2" x2="411.3" y2="195.1" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="386.5" y1="111.2" x2="421.1" y2="190.8" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="383.5" y1="122.9" x2="414.3" y2="193.7" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="382.4" y1="108.0" x2="418.8" y2="191.8" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="371.8" y1="118.5" x2="406.0" y2="197.3" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="367.2" y1="126.4" x2="399.3" y2="200.2" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="367.9" y1="116.5" x2="403.5" y2="198.4" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="372.5" y1="111.9" x2="409.1" y2="196.0" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="531.2" y1="162.0" x2="524.2" y2="146.0" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="506.6" y1="165.5" x2="502.2" y2="155.5" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="529.3" y1="159.2" x2="523.7" y2="146.2" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="515.8" y1="164.8" x2="510.2" y2="152.0" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="520.8" y1="167.8" x2="513.4" y2="150.7" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="539.5" y1="167.8" x2="529.1" y2="143.8" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="529.6" y1="152.3" x2="526.4" y2="145.0" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="524.5" y1="161.3" x2="518.8" y2="148.3" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="530.7" y1="159.7" x2="524.7" y2="145.8" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="518.5" y1="159.7" x2="514.4" y2="150.2" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="542.2" y1="174.7" x2="528.9" y2="143.9" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="537.6" y1="159.2" x2="530.6" y2="143.2" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="428.1" y1="243.2" x2="407.9" y2="196.5" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="449.3" y1="265.3" x2="417.6" y2="192.3" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="438.9" y1="253.1" x2="413.3" y2="194.2" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="435.0" y1="252.4" x2="410.3" y2="195.5" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="436.9" y1="252.4" x2="411.8" y2="194.8" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="459.4" y1="261.6" x2="427.4" y2="188.0" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="440.8" y1="260.2" x2="412.3" y2="194.6" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="439.6" y1="265.3" x2="409.5" y2="195.8" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="429.1" y1="258.4" x2="403.1" y2="198.6" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="451.1" y1="249.2" x2="425.0" y2="189.1" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="418.0" y1="262.5" x2="392.3" y2="203.3" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<line x1="447.5" y1="270.8" x2="414.0" y2="193.9" stroke="#bbb" stroke-width="0.8" stroke-dasharray="2 3"/>
+<circle cx="382.6" cy="111.6" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="380.3" cy="122.7" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="378.9" cy="123.6" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="383.1" cy="102.0" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="378.7" cy="120.2" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="386.5" cy="111.2" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="383.5" cy="122.9" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="382.4" cy="108.0" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="371.8" cy="118.5" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="367.2" cy="126.4" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="367.9" cy="116.5" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="372.5" cy="111.9" r="3.5" fill="#86D3FA" stroke="#141414" stroke-width="1.2"/>
+<circle cx="531.2" cy="162.0" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="506.6" cy="165.5" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="529.3" cy="159.2" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="515.8" cy="164.8" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="520.8" cy="167.8" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="539.5" cy="167.8" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="529.6" cy="152.3" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="524.5" cy="161.3" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="530.7" cy="159.7" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="518.5" cy="159.7" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="542.2" cy="174.7" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="537.6" cy="159.2" r="3.5" fill="#F6A8D6" stroke="#141414" stroke-width="1.2"/>
+<circle cx="428.1" cy="243.2" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="449.3" cy="265.3" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="438.9" cy="253.1" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="435.0" cy="252.4" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="436.9" cy="252.4" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="459.4" cy="261.6" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="440.8" cy="260.2" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="439.6" cy="265.3" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="429.1" cy="258.4" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="451.1" cy="249.2" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="418.0" cy="262.5" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="447.5" cy="270.8" r="3.5" fill="#C3F07A" stroke="#141414" stroke-width="1.2"/>
+<circle cx="524.2" cy="146.0" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="502.2" cy="155.5" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="523.7" cy="146.2" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="510.2" cy="152.0" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="513.4" cy="150.7" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="529.1" cy="143.8" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="526.4" cy="145.0" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="518.8" cy="148.3" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="524.7" cy="145.8" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="514.4" cy="150.2" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="528.9" cy="143.9" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="530.6" cy="143.2" r="5" fill="none" stroke="#c2185b" stroke-width="1.8"/>
+<circle cx="407.9" cy="196.5" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="417.6" cy="192.3" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="413.3" cy="194.2" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="410.3" cy="195.5" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="411.8" cy="194.8" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="427.4" cy="188.0" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="412.3" cy="194.6" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="409.5" cy="195.8" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="403.1" cy="198.6" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="425.0" cy="189.1" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="392.3" cy="203.3" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="414.0" cy="193.9" r="6" fill="none" stroke="#2f8f2f" stroke-width="1.8"/>
+<circle cx="417.7" cy="192.3" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="411.7" cy="194.9" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="410.2" cy="195.5" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="421.6" cy="190.6" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="411.3" cy="195.1" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="421.1" cy="190.8" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="414.3" cy="193.7" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="418.8" cy="191.8" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="406.0" cy="197.3" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="399.3" cy="200.2" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="403.5" cy="198.4" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<circle cx="409.1" cy="196.0" r="3.6" fill="none" stroke="#1f5fa8" stroke-width="1.8"/>
+<rect x="362.0" y="10" width="226.0" height="19" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/>
+<text x="475.0" y="24" font-size="12" text-anchor="middle" fill="#141414">another direction: two overlap</text>
+</svg>
+      <figcaption>Three compact classes and their projections (hollow circles). Left: the top eigenvector of \(S_W^{-1}S_B\) gives three separate groups. Right: a direction along which the blue and green projected means coincide; those two classes overlap, and only red stays apart.</figcaption>
+    </figure>
+    <p>In the simulation, projecting three compact clusters onto the top eigenvector keeps all three classes apart; projecting onto some other direction makes two of the classes overlap. If the derivation feels heavy, at least remember the result. <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/06%20-%20LDA%20IV.pdf#page=4">Dim. Red. · LDA IV p.4</a> <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/06%20-%20LDA%20IV.pdf#page=8">Dim. Red. · LDA IV p.8</a> <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/06%20-%20LDA%20IV.pdf#page=10">Dim. Red. · LDA IV p.10</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="how-many">How many discriminatory directions? At most \(c - 1\)</h2>
+    <p>Count the eigenvectors of \(S_W^{-1}S_Bp = \lambda p\) with <strong>non-zero</strong> eigenvalues: only those are used as discriminatory directions. With \(S_W\) assumed nonsingular, that count is \(\operatorname{rank}(S_W^{-1}S_B) = \operatorname{rank}(S_B)\) (as for two classes, \(S_W^{-1}S_B\) is similar to a symmetric PSD matrix, so the rank counts its non-zero eigenvalues). And \(S_B\) has low rank:</p>
+    <div class="work">
+      <div class="step"><div>\[S_B = \sum_{j=1}^c n_j(\mu_j - \mu)(\mu_j - \mu)^T = \underbrace{\begin{bmatrix}\sqrt{n_1}(\mu_1 - \mu)&\cdots&\sqrt{n_c}(\mu_c - \mu)\end{bmatrix}}_{B\ (d\times c)}\underbrace{\begin{bmatrix}\sqrt{n_1}(\mu_1 - \mu)^T\\\vdots\\\sqrt{n_c}(\mu_c - \mu)^T\end{bmatrix}}_{B^T} = BB^T\]</div><span class="why">column × row: a sum of \(c\) rank-1 matrices</span></div>
+      <div class="step"><div>\[\operatorname{rank}(BB^T) = \operatorname{rank}(B)\]</div><span class="why"><a class="xref" href="../../../taai-la/Guide/ch/ch06.html#ata">\(N(A^TA) = N(A)\)</a>; with \(A = B^T\): \(N(BB^T) = N(B^T)\), and \(\operatorname{rank}B^T = \operatorname{rank}B\)</span></div>
+      <div class="step"><div>\[\sqrt{n_1}\cdot\sqrt{n_1}(\mu_1 - \mu) + \cdots + \sqrt{n_c}\cdot\sqrt{n_c}(\mu_c - \mu) = (n_1\mu_1 + \cdots + n_c\mu_c) - (n_1 + \cdots + n_c)\mu = N\mu - N\mu = 0\]</div><span class="why">weights \(\alpha_j = \sqrt{n_j}\), not all zero: the \(c\) columns of \(B\) are linearly dependent</span></div>
+      <div class="step"><div>\[\operatorname{rank}(S_B) \le c - 1\]</div><span class="why">\(c\) dependent columns span at most \(c - 1\) dimensions</span></div>
+    </div>
+    <div class="box green" id="c-minus-1"><span class="tag">Result</span><p>LDA can find <strong>at most \(c - 1\)</strong> discriminatory projection directions (\(S_W\) nonsingular). Ten classes: at most 9 directions. Two classes: at most 1. (The rank can also never exceed the data dimension \(d\), so it is at most \(\min(d, c - 1)\).)</p></div>
+    <div class="box pink"><span class="tag">Trap</span><p>Count <strong>classes, not features</strong>. "A 10-feature binary classification problem": 2 classes, so LDA gives at most \(2 - 1 = 1\) direction, not 9. "A 4-class problem in \(\mathbb R^{100}\)": at most \(4 - 1 = 3\) dimensions, whether the data lives in 100 or 1000 dimensions.</p></div>
+    <p><a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/06%20-%20LDA%20IV.pdf#page=15">Dim. Red. · LDA IV p.15</a> <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/06%20-%20LDA%20IV.pdf#page=17">Dim. Red. · LDA IV p.17</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20PCA%2C%20LDA%20%26%20Perceptron%20anno.pdf#page=115">Combat · PCA &amp; LDA p.115</a></p>
+
+    <h3 id="gate-2024" data-short="GATE DA 2024: the Fisher equation">GATE DA 2024: the result itself is the question</h3>
+    <div class="box orange"><span class="tag">Worked example</span>
+      <p>For a binary classification data set, \(S_B, S_W\in\mathbb R^{d\times d}\) are the between-class and within-class scatter matrices. \(u^*\) maximises \(J(u) = \dfrac{u^TS_Bu}{u^TS_Wu}\). If \(\lambda = J(u^*)\), \(S_W\) is non-singular and \(S_B \ne 0\), which equation must \((u^*, \lambda)\) satisfy?</p>
+      <p>This is exactly what we solved: setting the derivative of \(J\) to zero gives \(S_Bu^* = \lambda S_Wu^*\), so \(\boxed{S_W^{-1}S_Bu^* = \lambda u^*}\). Not \(S_Wu^* = \lambda S_Bu^*\) (that would need \(1/\lambda\)), not \(S_BS_Wu^* = \lambda u^*\) (no inverse), and not \(u^{*T}u^* = \lambda^2\) (\(J\) ignores the length of \(u\)).</p>
+      <p>Someone who understood the derivation only partly still knows this result: that is a direct one- or two-mark question. Don't skip anything in the syllabus. <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20PCA%2C%20LDA%20%26%20Perceptron%20anno.pdf#page=117">Combat · PCA &amp; LDA p.117</a></p>
+    </div>
+
+    <!-- ================================================================ -->
+    <h2 id="pca-vs-lda">PCA vs LDA</h2>
+    <table>
+      <tr><th></th><th>PCA</th><th>LDA</th></tr>
+      <tr><td>Uses labels?</td><td>no (unsupervised)</td><td>yes (supervised)</td></tr>
+      <tr><td>Criterion</td><td>variance</td><td>discrimination (Fisher ratio)</td></tr>
+      <tr><td>Matrix</td><td>covariance \(C = X_c^TX_c/n\)</td><td>\(S_W^{-1}S_B\)</td></tr>
+      <tr><td>Constraint</td><td>\(P^TP = 1\) needed (else stretching \(P\) inflates the variance without bound)</td><td>none needed (\(J\) is scale-free)</td></tr>
+      <tr><td>Number of dimensions \(k\)</td><td>any (up to \(d\))</td><td>\(\le c - 1\)</td></tr>
+    </table>
+    <p>Both are <strong>linear projections</strong> of the (centred) data. <a class="src" href="../../TAAI%20Notes/11%20-%20Dimensionality%20Reduction/06%20-%20LDA%20IV.pdf#page=18">Dim. Red. · LDA IV p.18</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="traps">Traps to carry into the exam</h2>
+    <div class="box pink"><span class="tag">Trap</span>
+      <ul>
+        <li><strong>Centre first.</strong> Covariance is \(X_c^TX_c/n\) on the centred matrix; raw \(X^TX\) of uncentred data is not it. "\(\sum x^{(i)} = 0\)" means the data is already centred.</li>
+        <li><strong>Component vs coordinate.</strong> The principal component is a direction (an eigenvector), the principal coordinate is a number \(P^T(x - \mu)\) (or \(P^Tx\) when a question projects the original points), the vector projection is a point back in \(\mathbb R^d\). None of them is an eigenvalue.</li>
+        <li><strong>Keep the largest eigenvalues</strong>, discard the smallest. The discarded ones add up to the mean squared reconstruction error.</li>
+        <li><strong>Singular values are not eigenvalues:</strong> square them first.</li>
+        <li><strong>PCA eigenvectors are of the covariance matrix</strong> (or right singular vectors of the centred data matrix), not "eigenvectors of the data matrix", which need not even be square.</li>
+        <li><strong>LDA counts classes:</strong> at most \(c - 1\) directions, one for a binary problem, regardless of the number of features.</li>
+        <li><strong>\(\lambda = 0\) in two-class LDA</strong> means the projected means coincide: no mean separation, a useless direction for LDA.</li>
+        <li><strong>\(S_B = uu^T\):</strong> trace = the non-zero eigenvalue \(\lVert u\rVert^2\), which need not equal the rank (1).</li>
+      </ul>
+    </div>
+    <div class="box yellow"><span class="tag">Exam tip</span><p>PCA and LDA are high-weightage: a two-mark question has come from them in recent papers. The exam questions themselves are easy; the marks are lost at small places like the ones above. Write out the PCA derivation and the two-class LDA derivation yourself once, and solve the worked questions; for the multi-class case, at least remember the results.</p></div>
+
+    <div class="pager">
+      <a href="ch11.html"><small>← Previous</small>Neural networks</a>
+      <a href="ch12-q.html"><small>Practice →</small>Questions for this chapter</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script defer src="../assets/site.js?v=1"></script>
+</body>
+</html>

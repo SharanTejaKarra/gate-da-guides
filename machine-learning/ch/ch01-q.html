@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linear regression &amp; gradient descent: practice · Machine Learning</title>
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/style.css?v=1">
+<script src="../assets/chapters.js?v=1"></script>
+<script defer src="../assets/katex/katex.min.js"></script>
+<script defer src="../assets/katex/contrib/auto-render.min.js"></script>
+</head>
+<body data-ch="ch01" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>Machine Learning</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <a href="ch01.html">01 · Linear regression &amp; gradient descent</a> / <span>Practice</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch01.html">← Chapter</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 01 · Practice</span>
+    <h1>Linear regression &amp; gradient descent: <span class="hl">practice.</span></h1>
+    <p class="lede">Core tests every idea of the chapter: the three parts of the data, the type of task, convexity, the least-squares conditions and bar equations, fits without an intercept (GATE DA 2025), how the line reacts to data changes, vector gradients, the design matrix and normal equation, feature scaling, directional derivatives and contours, gradient-descent steps and learning rates, flat regions, batch versus stochastic descent and steps per epoch, the L.I.N.E. assumptions, and noise models. Extra repeats the same ideas on more data. Unless a question says otherwise, "linear regression" means ordinary least squares and the line \(\hat y = a + bx\) has an intercept.</p>
+
+    <!-- ======================= CORE ======================= -->
+    <h2 id="core">Core</h2>
+
+    <div class="q" id="ch01-q74" data-title="Training, validation and test: who does what?">
+      <div class="meta"><span class="t">Work</span><span>Three parts of the data</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/01%20-%20Say%20Hi%20to%20ML.pdf#page=57">Hello ML · Say Hi p.57–62</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=18">Combat · Lin. Regression p.18</a></div>
+      <p>A dataset is split into a training part, a validation part and a test part. Three candidate models are to be compared, and one of them is to be reported with an estimate of how well it will do on new data. (a) Which part is used to learn each model's parameters? (b) Which part is used to choose the best of the three? (c) Which part gives the final "how good is it truly" number, and why must it not be used in (a) or (b)? Match each part to the exam analogy.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) training data; (b) validation data; (c) test data, which must stay unseen until the final evaluation</p>
+        <div class="work">
+          <div class="step"><div>(a) training data</div><span class="why">the model learns its parameters from it: the books and lectures you study from</span></div>
+          <div class="step"><div>(b) validation data</div><span class="why">judges the models during training and picks the best: the mock tests</span></div>
+          <div class="step"><div>(c) test data</div><span class="why">evaluates the final model on unseen data: the GATE exam itself</span></div>
+        </div>
+        <p>The test number is only honest if the test data played no part in fitting or choosing the model. Once it has been used to choose, it is no longer unseen data, and the number it gives is no longer an estimate of performance on new data.</p>
+        <p>Uses: <a class="xref" href="ch01.html#terminology">three parts of the data</a>, <a class="xref" href="ch07.html#split">validation set</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q01" data-title="Which problems are supervised?">
+      <div class="meta"><span class="t">MSQ</span><span>Supervised learning</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/01%20-%20Say%20Hi%20to%20ML.pdf#page=87">Hello ML · Say Hi p.87</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=1">Summary · Lin. Reg. p.1</a></div>
+      <p>Which of the following are examples of a supervised learning problem?</p>
+      <ol class="opts"><li>Grouping customers based on their spending patterns.</li><li>Predicting house prices using past sales data.</li><li>Segmenting products based on customer reviews.</li><li>Predicting whether an email is spam, from past emails labelled spam / not spam.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, D</p>
+        <p>Supervised means the label is present in the data.</p>
+        <ul>
+          <li><strong>A ✗</strong> grouping by spending has no target label: clustering, unsupervised.</li>
+          <li><strong>B ✓</strong> past sales come with their prices, the label to predict.</li>
+          <li><strong>C ✗</strong> segmenting is grouping again, with no label.</li>
+          <li><strong>D ✓</strong> the past emails carry the label spam / not spam.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#types">supervised vs unsupervised</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q02" data-title="Which tasks are regression?">
+      <div class="meta"><span class="t">MSQ</span><span>Regression vs classification</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/01%20-%20Say%20Hi%20to%20ML.pdf#page=88">Hello ML · Say Hi p.88</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=1">Summary · Lin. Reg. p.1</a></div>
+      <p>Which of the following are regression tasks?</p>
+      <ol class="opts"><li>Predicting the weight of a giraffe based on its height.</li><li>Estimating the price of a house based on its features.</li><li>Predicting the outcome (winner) of an election.</li><li>Predicting the temperature for the next day based on historical data.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, D</p>
+        <p>Look only at the output feature: continuous → regression, discrete → classification.</p>
+        <ul>
+          <li><strong>A ✓</strong> weight is a continuous number.</li>
+          <li><strong>B ✓</strong> price is continuous.</li>
+          <li><strong>C ✗</strong> the outcome is a category (win / loss): classification.</li>
+          <li><strong>D ✓</strong> temperature is continuous.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#reg-vs-cls">regression vs classification</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q03" data-title="Predict salary: which kind of problem?">
+      <div class="meta"><span class="t">MCQ</span><span>Target feature</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=30">Combat · Lin. Regression p.30</a></div>
+      <p>A dataset has three columns: Age (18 to 70 years), Salary (20,000 to 150,000), and Purchased (0 = did not purchase, 1 = purchased). You want to build a model that predicts the <strong>salary</strong> of a customer from the other features. What type of machine learning problem is this?</p>
+      <ol class="opts"><li>Classification</li><li>Regression</li><li>Unsupervised learning</li><li>None of the above</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>The output feature is the one we predict: salary, a continuous number.</p>
+        <ul>
+          <li><strong>A ✗</strong> the 0/1 column is an input here, not the target.</li>
+          <li><strong>B ✓</strong> continuous target ⇒ regression.</li>
+          <li><strong>C ✗</strong> the salaries are known labels: supervised.</li>
+          <li><strong>D ✗</strong> B applies.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#target-trap">the target is what you predict</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q73" data-title="Convex or not? Use the definition">
+      <div class="meta"><span class="t">Work</span><span>Convex functions</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/02%20-%20Simple%20Linear%20Regression%20and%20Practice.pdf#page=26">Hello ML · Simple LinReg p.26</a> <a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/02%20-%20Simple%20Linear%20Regression%20and%20Practice.pdf#page=29">Hello ML · Simple LinReg p.29–31</a></div>
+      <p>A function \(f\) on \(\mathbb R\) is convex if \(f(\lambda x_1 + (1-\lambda)x_2) \le \lambda f(x_1) + (1-\lambda)f(x_2)\) for all \(x_1, x_2\) and all \(0 \le \lambda \le 1\). (a) For \(f(x) = x^2\), \(x_1 = -1\), \(x_2 = 3\), \(\lambda = \tfrac14\), compute both sides. (b) Show that \(g(x) = x^3\) is not convex on \(\mathbb R\), using \(x_1 = -2\), \(x_2 = 0\), \(\lambda = \tfrac12\). (c) Prove that \(x^2\) is convex on \(\mathbb R\). (d) \(g'(0) = 0\). Is \(x = 0\) a minimum of \(g\)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) left side 4, right side 7, so \(4 \le 7\) holds; (b) left side \(-1\), right side \(-4\): the inequality fails; (c) right side minus left side is \(\lambda(1-\lambda)(x_1 - x_2)^2 \ge 0\); (d) no, 0 is neither a minimum nor a maximum</p>
+        <div class="work">
+          <div class="step"><div>\[\tfrac14(-1) + \tfrac34(3) = 2,\quad f(2) = 4,\quad \tfrac14 f(-1) + \tfrac34 f(3) = \tfrac14 + \tfrac{27}{4} = 7\]</div><span class="why">(a) the chord value 7 is above the curve value 4</span></div>
+          <div class="step"><div>\[\tfrac12(-2) + \tfrac12(0) = -1,\quad g(-1) = -1,\quad \tfrac12 g(-2) + \tfrac12 g(0) = -4\]</div><span class="why">(b) \(-1 \le -4\) is false: here the chord is <strong>below</strong> the curve, so one pair is enough to show \(g\) is not convex</span></div>
+          <div class="step"><div>\[\lambda x_1^2 + (1-\lambda)x_2^2 - \big(\lambda x_1 + (1-\lambda)x_2\big)^2 = \lambda(1-\lambda)(x_1 - x_2)^2\]</div><span class="why">(c) expand: \(\lambda - \lambda^2 = \lambda(1-\lambda)\); both factors and the square are \(\ge 0\)</span></div>
+          <div class="step"><div>\(g''(0) = 0\); \(g(x) \lt 0\) for \(x \lt 0\) and \(g(x) \gt 0\) for \(x \gt 0\)</div><span class="why">(d) the second-derivative test decides nothing, and the values on either side show 0 is not a minimum</span></div>
+        </div>
+        <p>This is why convexity matters for least squares: for a convex function a zero derivative is a global minimum, while for \(x^3\) a zero derivative is not even a local one.</p>
+        <p>Uses: <a class="xref" href="ch01.html#convex-def">convex definition</a>, <a class="xref" href="ch01.html#convex">stationary points</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q04" data-title="Intercept from a known slope">
+      <div class="meta"><span class="t">MCQ</span><span>Mean point on the line</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/02%20-%20Simple%20Linear%20Regression%20and%20Practice.pdf#page=40">Hello ML · Simple LinReg p.40</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=3">Summary · Lin. Reg. p.3</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=38">Combat · Lin. Regression p.38</a></div>
+      <p>A least-squares regression line \(y = ax + b\) is fitted to a set of points, where \(a\) is the slope and \(b\) is the intercept. If we know the value of the slope \(a\), which option can <strong>always</strong> be used to find \(b\)?</p>
+      <ol class="opts"><li>Put the point \((0, 0)\) in the regression line.</li><li>Put any one of the points used to fit the line and compute \(b\).</li><li>Put the mean values of \(x\) and \(y\) in the equation, together with \(a\), to get \(b\).</li><li>None of the above.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <div class="work">
+          <div class="step"><div>\[\textstyle\sum\varepsilon_i = 0 \;\Rightarrow\; \bar y = a\bar x + b \;\Rightarrow\; b = \bar y - a\bar x\]</div><span class="why">the least-squares line passes through \((\bar x, \bar y)\)</span></div>
+        </div>
+        <ul>
+          <li><strong>A ✗</strong> the line need not pass through the origin.</li>
+          <li><strong>B ✗</strong> the line need not pass through any data point.</li>
+          <li><strong>C ✓</strong> it always passes through the mean point.</li>
+          <li><strong>D ✗</strong> C works.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#remember">the two bar equations</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q05" data-title="Which sums vanish at the least-squares fit?">
+      <div class="meta"><span class="t">MSQ</span><span>Least-squares conditions</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=35">Combat · Lin. Regression p.35</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=39">Combat · Lin. Regression p.39</a></div>
+      <p>For data points \((x_i, y_i)\), \(i = 1, \dots, N\), the model is \(\hat y_i = w_0 + w_1x_i\). Using least squares you compute the optimal \(w_0^*, w_1^*\). For these optimal values, which conditions must hold?</p>
+      <ol class="opts"><li>\(\sum(y_i - w_0^* - w_1^*x_i)\,y_i = 0\)</li><li>\(\sum(y_i - w_0^* - w_1^*x_i)\,x_i = 0\)</li><li>\(\sum(y_i - w_0^* - w_1^*x_i)\,x_i^2 = 0\)</li><li>\(\sum(y_i - w_0^* - w_1^*x_i)\,\hat y_i = 0\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, D</p>
+        <div class="work">
+          <div class="step"><div>\[\partial E/\partial w_0 = 0 \Rightarrow \textstyle\sum\varepsilon_i = 0\]</div><span class="why">first minimum condition</span></div>
+          <div class="step"><div>\[\partial E/\partial w_1 = 0 \Rightarrow \textstyle\sum\varepsilon_ix_i = 0\]</div><span class="why">second minimum condition</span></div>
+          <div class="step"><div>\[\textstyle\sum\varepsilon_i\hat y_i = w_0^*\sum\varepsilon_i + w_1^*\sum\varepsilon_ix_i = 0\]</div><span class="why">\(\hat y_i\) is a combination of 1 and \(x_i\)</span></div>
+        </div>
+        <ul>
+          <li><strong>A ✗</strong> \(\sum\varepsilon_iy_i = \sum\varepsilon_i\hat y_i + \sum\varepsilon_i^2 = \sum\varepsilon_i^2\), the SSE, not 0 in general.</li>
+          <li><strong>B ✓</strong> the slope condition.</li>
+          <li><strong>C ✗</strong> \(x^2\) is not a column of the model, so nothing forces this sum to 0.</li>
+          <li><strong>D ✓</strong> shown above.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#results">the three results</a>, <a class="xref" href="ch01.html#eps-y-trap">\(\hat y\), not \(y\)</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q06" data-title="Weighted least squares: which sums vanish?">
+      <div class="meta"><span class="t">MSQ</span><span>Weighted least squares</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=40">Combat · Lin. Regression p.40–41</a></div>
+      <p>In weighted linear regression the parameters are</p>
+      \[\{w_0^*, w_1^*\} = \arg\min_{w_0, w_1}\sum_{i=1}^N\alpha_i^2\,(y_i - w_0 - w_1x_i)^2,\]
+      <p>where \(\alpha_i\) is a local weight for each data point. Which of the following are always true at the optimum?</p>
+      <ol class="opts" type="i" style="list-style-type:lower-roman"><li>\(\sum\alpha_i^2(y_i - w_0^* - w_1^*x_i)(x_i + \alpha_i) = 0\)</li><li>\(\sum\alpha_i(y_i - w_0^* - w_1^*x_i) = 0\)</li><li>\(\sum\alpha_i^2(y_i - w_0^* - w_1^*x_i)(x_i + w_1^*) = 0\)</li><li>\(\sum\alpha_i^2(y_i - w_0^* - w_1^*x_i)\,x_i = 0\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (iii), (iv)</p>
+        <div class="work">
+          <div class="step"><div>\[\frac{\partial}{\partial w_0}: \ -2\textstyle\sum\alpha_i^2\varepsilon_i = 0, \qquad \frac{\partial}{\partial w_1}: \ -2\sum\alpha_i^2\varepsilon_ix_i = 0\]</div><span class="why">same derivation as ordinary least squares, each term carrying its weight \(\alpha_i^2\)</span></div>
+          <div class="step"><div>\[\textstyle\sum\alpha_i^2\varepsilon_i(x_i + w_1^*) = \sum\alpha_i^2\varepsilon_ix_i + w_1^*\sum\alpha_i^2\varepsilon_i = 0 + 0\]</div><span class="why">\(w_1^*\) is a constant, so it comes out of the sum</span></div>
+        </div>
+        <p>Check with \(\alpha = (1, 2, 1)\), \(x = (0, 1, 3)\), \(y = (1, 2, 2)\): the fit is \(w_0^* = \tfrac{45}{29}\), \(w_1^* = \tfrac{7}{29}\), and the residuals are \((-\tfrac{16}{29}, \tfrac{6}{29}, -\tfrac{8}{29})\).</p>
+        <ul>
+          <li><strong>(i) ✗</strong> it equals \(\sum\alpha_i^2\varepsilon_ix_i + \sum\alpha_i^3\varepsilon_i\); the second sum has the wrong power of \(\alpha\) (here it is \(\tfrac{24}{29}\)).</li>
+          <li><strong>(ii) ✗</strong> the condition carries \(\alpha_i^2\), not \(\alpha_i\) (here \(-\tfrac{12}{29}\)).</li>
+          <li><strong>(iii) ✓</strong> a combination of the two conditions.</li>
+          <li><strong>(iv) ✓</strong> the \(w_1\) condition.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#least-squares">deriving the conditions</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q07" data-title="Chemical mass after 10 s, and gain over 5 s">
+      <div class="meta"><span class="t">MCQ</span><span>Simple linear regression</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/02%20-%20Simple%20Linear%20Regression%20and%20Practice.pdf#page=45">Hello ML · Simple LinReg p.45–46</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=4">Summary · Lin. Reg. p.4–5</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=42">Combat · Lin. Regression p.42–44</a></div>
+      <p>The mass \(y\) (grams) of a chemical is related to the time \(x\) (seconds) for which the reaction has been running, as in the table. Fit a least-squares line \(y = a + bx\).</p>
+      <table class="rel">
+        <tr><th>time \(x\) (s)</th><td>5</td><td>7</td><td>12</td><td>16</td><td>20</td></tr>
+        <tr><th>mass \(y\) (g)</th><td>40</td><td>120</td><td>180</td><td>210</td><td>240</td></tr>
+      </table>
+      <p>(i) What is the mass of the chemical after ten seconds?</p>
+      <ol class="opts"><li>61.40</li><li>133.58</li><li>121.71</li><li>98.30</li></ol>
+      <p>(ii) By how many grams does the mass increase in any five seconds? (Round to two decimal places.)</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (i) B, 133.58 g; (ii) 61.04 g</p>
+        <div class="work">
+          <div class="step"><div>\[\textstyle\sum x = 60,\ \sum y = 790,\ \sum x^2 = 874,\ \sum xy = 11360\]</div><span class="why">\(n = 5\), \(\bar x = 12\), \(\bar y = 158\)</span></div>
+          <div class="step"><div>\[790 = 5a + 60b,\qquad 11360 = 60a + 874b\]</div><span class="why">sum form of the bar equations</span></div>
+          <div class="step"><div>\[154b = 11360 - 9480 = 1880 \;\Rightarrow\; b = \tfrac{940}{77} \approx 12.208\]</div><span class="why">eliminate \(a\): first equation times 12, subtract</span></div>
+          <div class="step"><div>\[a = 158 - 12b = \tfrac{886}{77} \approx 11.506\]</div><span class="why">\(a = \bar y - b\bar x\)</span></div>
+          <div class="step"><div>\[\hat y(10) = \tfrac{10286}{77} \approx 133.58\]</div><span class="why">part (i)</span></div>
+          <div class="step"><div>\[\hat y(x+5) - \hat y(x) = 5b = \tfrac{4700}{77} \approx 61.04\]</div><span class="why">part (ii): the intercept cancels in a difference</span></div>
+        </div>
+        <ul>
+          <li><strong>A ✗</strong> close to the five-second gain, not the mass at 10 s.</li>
+          <li><strong>B ✓</strong> 133.58.</li>
+          <li><strong>C ✗</strong> 121.71 and <strong>D ✗</strong> 98.30 are not the fitted line's value at \(x = 10\).</li>
+        </ul>
+        <p>Rounding \(b\) to 12.21 first gives \(5 \times 12.21 = 61.05\); the exact value is 61.04. Uses: <a class="xref" href="ch01.html#ex-chemical">worked example</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q08" data-title="Which of four lines is least squares?">
+      <div class="meta"><span class="t">MCQ</span><span>Reading residuals</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=45">Combat · Lin. Regression p.45–46</a></div>
+      <p>Each plot shows the same three data points \((0, 1)\), \((1, 1)\), \((2, 2)\) and one fitted line. Which plot shows the line that minimises the mean squared error on these points?</p>
+      <figure>
+<svg style="max-width:560px" viewBox="0 0 560 440" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Four plots, each with the three points (0,1), (1,1), (2,2) and one fitted line. A: y = 0.6 + 0.53x. B: y = 0.5x. C: y = 5/6 + 0.5x. D: y = 0.35 + 0.39x">
+<defs><marker id="ahqp" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker><marker id="apqp" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#c2185b"/></marker><marker id="agqp" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2f8f2f"/></marker><marker id="abqp" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#1f6fb2"/></marker></defs>
+<rect x="1.5" y="1.5" width="557" height="437" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="40.0" y1="190.0" x2="248.0" y2="190.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqp)"/>
+<line x1="40.0" y1="190.0" x2="40.0" y2="22.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqp)"/>
+<line x1="106.7" y1="190.0" x2="106.7" y2="195.0" stroke="#141414" stroke-width="1.5"/>
+<text x="106.7" y="208.0" font-size="11" text-anchor="middle" fill="#141414">1</text>
+<line x1="173.3" y1="190.0" x2="173.3" y2="195.0" stroke="#141414" stroke-width="1.5"/>
+<text x="173.3" y="208.0" font-size="11" text-anchor="middle" fill="#141414">2</text>
+<line x1="240.0" y1="190.0" x2="240.0" y2="195.0" stroke="#141414" stroke-width="1.5"/>
+<text x="240.0" y="208.0" font-size="11" text-anchor="middle" fill="#141414">3</text>
+<line x1="35.0" y1="136.7" x2="40.0" y2="136.7" stroke="#141414" stroke-width="1.5"/>
+<text x="32.0" y="140.7" font-size="11" text-anchor="end" fill="#141414">1</text>
+<line x1="35.0" y1="83.3" x2="40.0" y2="83.3" stroke="#141414" stroke-width="1.5"/>
+<text x="32.0" y="87.3" font-size="11" text-anchor="end" fill="#141414">2</text>
+<line x1="35.0" y1="30.0" x2="40.0" y2="30.0" stroke="#141414" stroke-width="1.5"/>
+<text x="32.0" y="34.0" font-size="11" text-anchor="end" fill="#141414">3</text>
+<text x="246.0" y="222.0" font-size="13" text-anchor="end" fill="#141414" font-style="italic">x</text>
+<text x="48.0" y="20.0" font-size="13" text-anchor="start" fill="#141414" font-style="italic">y</text>
+<path d="M40.0 158.0 L41.0 157.6 L42.0 157.2 L43.0 156.7 L44.0 156.3 L45.0 155.9 L46.0 155.5 L47.0 155.0 L48.0 154.6 L49.0 154.2 L50.0 153.8 L51.0 153.3 L52.0 152.9 L53.0 152.5 L54.0 152.1 L55.0 151.6 L56.0 151.2 L57.0 150.8 L58.0 150.4 L59.0 149.9 L60.0 149.5 L61.0 149.1 L62.0 148.7 L63.0 148.2 L64.0 147.8 L65.0 147.4 L66.0 147.0 L67.0 146.6 L68.0 146.1 L69.0 145.7 L70.0 145.3 L71.0 144.9 L72.0 144.4 L73.0 144.0 L74.0 143.6 L75.0 143.2 L76.0 142.7 L77.0 142.3 L78.0 141.9 L79.0 141.5 L80.0 141.0 L81.0 140.6 L82.0 140.2 L83.0 139.8 L84.0 139.3 L85.0 138.9 L86.0 138.5 L87.0 138.1 L88.0 137.6 L89.0 137.2 L90.0 136.8 L91.0 136.4 L92.0 136.0 L93.0 135.5 L94.0 135.1 L95.0 134.7 L96.0 134.3 L97.0 133.8 L98.0 133.4 L99.0 133.0 L100.0 132.6 L101.0 132.1 L102.0 131.7 L103.0 131.3 L104.0 130.9 L105.0 130.4 L106.0 130.0 L107.0 129.6 L108.0 129.2 L109.0 128.7 L110.0 128.3 L111.0 127.9 L112.0 127.5 L113.0 127.0 L114.0 126.6 L115.0 126.2 L116.0 125.8 L117.0 125.4 L118.0 124.9 L119.0 124.5 L120.0 124.1 L121.0 123.7 L122.0 123.2 L123.0 122.8 L124.0 122.4 L125.0 122.0 L126.0 121.5 L127.0 121.1 L128.0 120.7 L129.0 120.3 L130.0 119.8 L131.0 119.4 L132.0 119.0 L133.0 118.6 L134.0 118.1 L135.0 117.7 L136.0 117.3 L137.0 116.9 L138.0 116.4 L139.0 116.0 L140.0 115.6 L141.0 115.2 L142.0 114.8 L143.0 114.3 L144.0 113.9 L145.0 113.5 L146.0 113.1 L147.0 112.6 L148.0 112.2 L149.0 111.8 L150.0 111.4 L151.0 110.9 L152.0 110.5 L153.0 110.1 L154.0 109.7 L155.0 109.2 L156.0 108.8 L157.0 108.4 L158.0 108.0 L159.0 107.5 L160.0 107.1 L161.0 106.7 L162.0 106.3 L163.0 105.8 L164.0 105.4 L165.0 105.0 L166.0 104.6 L167.0 104.2 L168.0 103.7 L169.0 103.3 L170.0 102.9 L171.0 102.5 L172.0 102.0 L173.0 101.6 L174.0 101.2 L175.0 100.8 L176.0 100.3 L177.0 99.9 L178.0 99.5 L179.0 99.1 L180.0 98.6 L181.0 98.2 L182.0 97.8 L183.0 97.4 L184.0 96.9 L185.0 96.5 L186.0 96.1 L187.0 95.7 L188.0 95.2 L189.0 94.8 L190.0 94.4 L191.0 94.0 L192.0 93.6 L193.0 93.1 L194.0 92.7 L195.0 92.3 L196.0 91.9 L197.0 91.4 L198.0 91.0 L199.0 90.6 L200.0 90.2 L201.0 89.7 L202.0 89.3 L203.0 88.9 L204.0 88.5 L205.0 88.0 L206.0 87.6 L207.0 87.2 L208.0 86.8 L209.0 86.3 L210.0 85.9 L211.0 85.5 L212.0 85.1 L213.0 84.6 L214.0 84.2 L215.0 83.8 L216.0 83.4 L217.0 83.0 L218.0 82.5 L219.0 82.1 L220.0 81.7 L221.0 81.3 L222.0 80.8 L223.0 80.4 L224.0 80.0 L225.0 79.6 L226.0 79.1 L227.0 78.7 L228.0 78.3 L229.0 77.9 L230.0 77.4 L231.0 77.0 L232.0 76.6 L233.0 76.2 L234.0 75.7 L235.0 75.3 L236.0 74.9 L237.0 74.5 L238.0 74.0 L239.0 73.6 L240.0 73.2" stroke="#2f8f2f" stroke-width="2.5" fill="none"/>
+<path d="M35.0 131.7L45.0 141.7M35.0 141.7L45.0 131.7" stroke="#c2185b" stroke-width="2.5"/>
+<path d="M101.7 131.7L111.7 141.7M101.7 141.7L111.7 131.7" stroke="#c2185b" stroke-width="2.5"/>
+<path d="M168.3 78.3L178.3 88.3M168.3 88.3L178.3 78.3" stroke="#c2185b" stroke-width="2.5"/>
+<text x="140.0" y="42.0" font-size="15" text-anchor="middle" fill="#141414" font-weight="700">A</text>
+<line x1="310.0" y1="190.0" x2="518.0" y2="190.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqp)"/>
+<line x1="310.0" y1="190.0" x2="310.0" y2="22.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqp)"/>
+<line x1="376.7" y1="190.0" x2="376.7" y2="195.0" stroke="#141414" stroke-width="1.5"/>
+<text x="376.7" y="208.0" font-size="11" text-anchor="middle" fill="#141414">1</text>
+<line x1="443.3" y1="190.0" x2="443.3" y2="195.0" stroke="#141414" stroke-width="1.5"/>
+<text x="443.3" y="208.0" font-size="11" text-anchor="middle" fill="#141414">2</text>
+<line x1="510.0" y1="190.0" x2="510.0" y2="195.0" stroke="#141414" stroke-width="1.5"/>
+<text x="510.0" y="208.0" font-size="11" text-anchor="middle" fill="#141414">3</text>
+<line x1="305.0" y1="136.7" x2="310.0" y2="136.7" stroke="#141414" stroke-width="1.5"/>
+<text x="302.0" y="140.7" font-size="11" text-anchor="end" fill="#141414">1</text>
+<line x1="305.0" y1="83.3" x2="310.0" y2="83.3" stroke="#141414" stroke-width="1.5"/>
+<text x="302.0" y="87.3" font-size="11" text-anchor="end" fill="#141414">2</text>
+<line x1="305.0" y1="30.0" x2="310.0" y2="30.0" stroke="#141414" stroke-width="1.5"/>
+<text x="302.0" y="34.0" font-size="11" text-anchor="end" fill="#141414">3</text>
+<text x="516.0" y="222.0" font-size="13" text-anchor="end" fill="#141414" font-style="italic">x</text>
+<text x="318.0" y="20.0" font-size="13" text-anchor="start" fill="#141414" font-style="italic">y</text>
+<path d="M310.0 190.0 L311.0 189.6 L312.0 189.2 L313.0 188.8 L314.0 188.4 L315.0 188.0 L316.0 187.6 L317.0 187.2 L318.0 186.8 L319.0 186.4 L320.0 186.0 L321.0 185.6 L322.0 185.2 L323.0 184.8 L324.0 184.4 L325.0 184.0 L326.0 183.6 L327.0 183.2 L328.0 182.8 L329.0 182.4 L330.0 182.0 L331.0 181.6 L332.0 181.2 L333.0 180.8 L334.0 180.4 L335.0 180.0 L336.0 179.6 L337.0 179.2 L338.0 178.8 L339.0 178.4 L340.0 178.0 L341.0 177.6 L342.0 177.2 L343.0 176.8 L344.0 176.4 L345.0 176.0 L346.0 175.6 L347.0 175.2 L348.0 174.8 L349.0 174.4 L350.0 174.0 L351.0 173.6 L352.0 173.2 L353.0 172.8 L354.0 172.4 L355.0 172.0 L356.0 171.6 L357.0 171.2 L358.0 170.8 L359.0 170.4 L360.0 170.0 L361.0 169.6 L362.0 169.2 L363.0 168.8 L364.0 168.4 L365.0 168.0 L366.0 167.6 L367.0 167.2 L368.0 166.8 L369.0 166.4 L370.0 166.0 L371.0 165.6 L372.0 165.2 L373.0 164.8 L374.0 164.4 L375.0 164.0 L376.0 163.6 L377.0 163.2 L378.0 162.8 L379.0 162.4 L380.0 162.0 L381.0 161.6 L382.0 161.2 L383.0 160.8 L384.0 160.4 L385.0 160.0 L386.0 159.6 L387.0 159.2 L388.0 158.8 L389.0 158.4 L390.0 158.0 L391.0 157.6 L392.0 157.2 L393.0 156.8 L394.0 156.4 L395.0 156.0 L396.0 155.6 L397.0 155.2 L398.0 154.8 L399.0 154.4 L400.0 154.0 L401.0 153.6 L402.0 153.2 L403.0 152.8 L404.0 152.4 L405.0 152.0 L406.0 151.6 L407.0 151.2 L408.0 150.8 L409.0 150.4 L410.0 150.0 L411.0 149.6 L412.0 149.2 L413.0 148.8 L414.0 148.4 L415.0 148.0 L416.0 147.6 L417.0 147.2 L418.0 146.8 L419.0 146.4 L420.0 146.0 L421.0 145.6 L422.0 145.2 L423.0 144.8 L424.0 144.4 L425.0 144.0 L426.0 143.6 L427.0 143.2 L428.0 142.8 L429.0 142.4 L430.0 142.0 L431.0 141.6 L432.0 141.2 L433.0 140.8 L434.0 140.4 L435.0 140.0 L436.0 139.6 L437.0 139.2 L438.0 138.8 L439.0 138.4 L440.0 138.0 L441.0 137.6 L442.0 137.2 L443.0 136.8 L444.0 136.4 L445.0 136.0 L446.0 135.6 L447.0 135.2 L448.0 134.8 L449.0 134.4 L450.0 134.0 L451.0 133.6 L452.0 133.2 L453.0 132.8 L454.0 132.4 L455.0 132.0 L456.0 131.6 L457.0 131.2 L458.0 130.8 L459.0 130.4 L460.0 130.0 L461.0 129.6 L462.0 129.2 L463.0 128.8 L464.0 128.4 L465.0 128.0 L466.0 127.6 L467.0 127.2 L468.0 126.8 L469.0 126.4 L470.0 126.0 L471.0 125.6 L472.0 125.2 L473.0 124.8 L474.0 124.4 L475.0 124.0 L476.0 123.6 L477.0 123.2 L478.0 122.8 L479.0 122.4 L480.0 122.0 L481.0 121.6 L482.0 121.2 L483.0 120.8 L484.0 120.4 L485.0 120.0 L486.0 119.6 L487.0 119.2 L488.0 118.8 L489.0 118.4 L490.0 118.0 L491.0 117.6 L492.0 117.2 L493.0 116.8 L494.0 116.4 L495.0 116.0 L496.0 115.6 L497.0 115.2 L498.0 114.8 L499.0 114.4 L500.0 114.0 L501.0 113.6 L502.0 113.2 L503.0 112.8 L504.0 112.4 L505.0 112.0 L506.0 111.6 L507.0 111.2 L508.0 110.8 L509.0 110.4 L510.0 110.0" stroke="#2f8f2f" stroke-width="2.5" fill="none"/>
+<path d="M305.0 131.7L315.0 141.7M305.0 141.7L315.0 131.7" stroke="#c2185b" stroke-width="2.5"/>
+<path d="M371.7 131.7L381.7 141.7M371.7 141.7L381.7 131.7" stroke="#c2185b" stroke-width="2.5"/>
+<path d="M438.3 78.3L448.3 88.3M438.3 88.3L448.3 78.3" stroke="#c2185b" stroke-width="2.5"/>
+<text x="410.0" y="42.0" font-size="15" text-anchor="middle" fill="#141414" font-weight="700">B</text>
+<line x1="40.0" y1="400.0" x2="248.0" y2="400.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqp)"/>
+<line x1="40.0" y1="400.0" x2="40.0" y2="232.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqp)"/>
+<line x1="106.7" y1="400.0" x2="106.7" y2="405.0" stroke="#141414" stroke-width="1.5"/>
+<text x="106.7" y="418.0" font-size="11" text-anchor="middle" fill="#141414">1</text>
+<line x1="173.3" y1="400.0" x2="173.3" y2="405.0" stroke="#141414" stroke-width="1.5"/>
+<text x="173.3" y="418.0" font-size="11" text-anchor="middle" fill="#141414">2</text>
+<line x1="240.0" y1="400.0" x2="240.0" y2="405.0" stroke="#141414" stroke-width="1.5"/>
+<text x="240.0" y="418.0" font-size="11" text-anchor="middle" fill="#141414">3</text>
+<line x1="35.0" y1="346.7" x2="40.0" y2="346.7" stroke="#141414" stroke-width="1.5"/>
+<text x="32.0" y="350.7" font-size="11" text-anchor="end" fill="#141414">1</text>
+<line x1="35.0" y1="293.3" x2="40.0" y2="293.3" stroke="#141414" stroke-width="1.5"/>
+<text x="32.0" y="297.3" font-size="11" text-anchor="end" fill="#141414">2</text>
+<line x1="35.0" y1="240.0" x2="40.0" y2="240.0" stroke="#141414" stroke-width="1.5"/>
+<text x="32.0" y="244.0" font-size="11" text-anchor="end" fill="#141414">3</text>
+<text x="246.0" y="432.0" font-size="13" text-anchor="end" fill="#141414" font-style="italic">x</text>
+<text x="48.0" y="230.0" font-size="13" text-anchor="start" fill="#141414" font-style="italic">y</text>
+<path d="M40.0 355.6 L41.0 355.2 L42.0 354.8 L43.0 354.4 L44.0 354.0 L45.0 353.6 L46.0 353.2 L47.0 352.8 L48.0 352.4 L49.0 352.0 L50.0 351.6 L51.0 351.2 L52.0 350.8 L53.0 350.4 L54.0 350.0 L55.0 349.6 L56.0 349.2 L57.0 348.8 L58.0 348.4 L59.0 348.0 L60.0 347.6 L61.0 347.2 L62.0 346.8 L63.0 346.4 L64.0 346.0 L65.0 345.6 L66.0 345.2 L67.0 344.8 L68.0 344.4 L69.0 344.0 L70.0 343.6 L71.0 343.2 L72.0 342.8 L73.0 342.4 L74.0 342.0 L75.0 341.6 L76.0 341.2 L77.0 340.8 L78.0 340.4 L79.0 340.0 L80.0 339.6 L81.0 339.2 L82.0 338.8 L83.0 338.4 L84.0 338.0 L85.0 337.6 L86.0 337.2 L87.0 336.8 L88.0 336.4 L89.0 336.0 L90.0 335.6 L91.0 335.2 L92.0 334.8 L93.0 334.4 L94.0 334.0 L95.0 333.6 L96.0 333.2 L97.0 332.8 L98.0 332.4 L99.0 332.0 L100.0 331.6 L101.0 331.2 L102.0 330.8 L103.0 330.4 L104.0 330.0 L105.0 329.6 L106.0 329.2 L107.0 328.8 L108.0 328.4 L109.0 328.0 L110.0 327.6 L111.0 327.2 L112.0 326.8 L113.0 326.4 L114.0 326.0 L115.0 325.6 L116.0 325.2 L117.0 324.8 L118.0 324.4 L119.0 324.0 L120.0 323.6 L121.0 323.2 L122.0 322.8 L123.0 322.4 L124.0 322.0 L125.0 321.6 L126.0 321.2 L127.0 320.8 L128.0 320.4 L129.0 320.0 L130.0 319.6 L131.0 319.2 L132.0 318.8 L133.0 318.4 L134.0 318.0 L135.0 317.6 L136.0 317.2 L137.0 316.8 L138.0 316.4 L139.0 316.0 L140.0 315.6 L141.0 315.2 L142.0 314.8 L143.0 314.4 L144.0 314.0 L145.0 313.6 L146.0 313.2 L147.0 312.8 L148.0 312.4 L149.0 312.0 L150.0 311.6 L151.0 311.2 L152.0 310.8 L153.0 310.4 L154.0 310.0 L155.0 309.6 L156.0 309.2 L157.0 308.8 L158.0 308.4 L159.0 308.0 L160.0 307.6 L161.0 307.2 L162.0 306.8 L163.0 306.4 L164.0 306.0 L165.0 305.6 L166.0 305.2 L167.0 304.8 L168.0 304.4 L169.0 304.0 L170.0 303.6 L171.0 303.2 L172.0 302.8 L173.0 302.4 L174.0 302.0 L175.0 301.6 L176.0 301.2 L177.0 300.8 L178.0 300.4 L179.0 300.0 L180.0 299.6 L181.0 299.2 L182.0 298.8 L183.0 298.4 L184.0 298.0 L185.0 297.6 L186.0 297.2 L187.0 296.8 L188.0 296.4 L189.0 296.0 L190.0 295.6 L191.0 295.2 L192.0 294.8 L193.0 294.4 L194.0 294.0 L195.0 293.6 L196.0 293.2 L197.0 292.8 L198.0 292.4 L199.0 292.0 L200.0 291.6 L201.0 291.2 L202.0 290.8 L203.0 290.4 L204.0 290.0 L205.0 289.6 L206.0 289.2 L207.0 288.8 L208.0 288.4 L209.0 288.0 L210.0 287.6 L211.0 287.2 L212.0 286.8 L213.0 286.4 L214.0 286.0 L215.0 285.6 L216.0 285.2 L217.0 284.8 L218.0 284.4 L219.0 284.0 L220.0 283.6 L221.0 283.2 L222.0 282.8 L223.0 282.4 L224.0 282.0 L225.0 281.6 L226.0 281.2 L227.0 280.8 L228.0 280.4 L229.0 280.0 L230.0 279.6 L231.0 279.2 L232.0 278.8 L233.0 278.4 L234.0 278.0 L235.0 277.6 L236.0 277.2 L237.0 276.8 L238.0 276.4 L239.0 276.0 L240.0 275.6" stroke="#2f8f2f" stroke-width="2.5" fill="none"/>
+<path d="M35.0 341.7L45.0 351.7M35.0 351.7L45.0 341.7" stroke="#c2185b" stroke-width="2.5"/>
+<path d="M101.7 341.7L111.7 351.7M101.7 351.7L111.7 341.7" stroke="#c2185b" stroke-width="2.5"/>
+<path d="M168.3 288.3L178.3 298.3M168.3 298.3L178.3 288.3" stroke="#c2185b" stroke-width="2.5"/>
+<text x="140.0" y="252.0" font-size="15" text-anchor="middle" fill="#141414" font-weight="700">C</text>
+<line x1="310.0" y1="400.0" x2="518.0" y2="400.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqp)"/>
+<line x1="310.0" y1="400.0" x2="310.0" y2="232.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqp)"/>
+<line x1="376.7" y1="400.0" x2="376.7" y2="405.0" stroke="#141414" stroke-width="1.5"/>
+<text x="376.7" y="418.0" font-size="11" text-anchor="middle" fill="#141414">1</text>
+<line x1="443.3" y1="400.0" x2="443.3" y2="405.0" stroke="#141414" stroke-width="1.5"/>
+<text x="443.3" y="418.0" font-size="11" text-anchor="middle" fill="#141414">2</text>
+<line x1="510.0" y1="400.0" x2="510.0" y2="405.0" stroke="#141414" stroke-width="1.5"/>
+<text x="510.0" y="418.0" font-size="11" text-anchor="middle" fill="#141414">3</text>
+<line x1="305.0" y1="346.7" x2="310.0" y2="346.7" stroke="#141414" stroke-width="1.5"/>
+<text x="302.0" y="350.7" font-size="11" text-anchor="end" fill="#141414">1</text>
+<line x1="305.0" y1="293.3" x2="310.0" y2="293.3" stroke="#141414" stroke-width="1.5"/>
+<text x="302.0" y="297.3" font-size="11" text-anchor="end" fill="#141414">2</text>
+<line x1="305.0" y1="240.0" x2="310.0" y2="240.0" stroke="#141414" stroke-width="1.5"/>
+<text x="302.0" y="244.0" font-size="11" text-anchor="end" fill="#141414">3</text>
+<text x="516.0" y="432.0" font-size="13" text-anchor="end" fill="#141414" font-style="italic">x</text>
+<text x="318.0" y="230.0" font-size="13" text-anchor="start" fill="#141414" font-style="italic">y</text>
+<path d="M310.0 381.3 L311.0 381.0 L312.0 380.7 L313.0 380.4 L314.0 380.1 L315.0 379.8 L316.0 379.5 L317.0 379.1 L318.0 378.8 L319.0 378.5 L320.0 378.2 L321.0 377.9 L322.0 377.6 L323.0 377.3 L324.0 377.0 L325.0 376.7 L326.0 376.3 L327.0 376.0 L328.0 375.7 L329.0 375.4 L330.0 375.1 L331.0 374.8 L332.0 374.5 L333.0 374.2 L334.0 373.8 L335.0 373.5 L336.0 373.2 L337.0 372.9 L338.0 372.6 L339.0 372.3 L340.0 372.0 L341.0 371.7 L342.0 371.3 L343.0 371.0 L344.0 370.7 L345.0 370.4 L346.0 370.1 L347.0 369.8 L348.0 369.5 L349.0 369.2 L350.0 368.9 L351.0 368.5 L352.0 368.2 L353.0 367.9 L354.0 367.6 L355.0 367.3 L356.0 367.0 L357.0 366.7 L358.0 366.4 L359.0 366.0 L360.0 365.7 L361.0 365.4 L362.0 365.1 L363.0 364.8 L364.0 364.5 L365.0 364.2 L366.0 363.9 L367.0 363.5 L368.0 363.2 L369.0 362.9 L370.0 362.6 L371.0 362.3 L372.0 362.0 L373.0 361.7 L374.0 361.4 L375.0 361.1 L376.0 360.7 L377.0 360.4 L378.0 360.1 L379.0 359.8 L380.0 359.5 L381.0 359.2 L382.0 358.9 L383.0 358.6 L384.0 358.2 L385.0 357.9 L386.0 357.6 L387.0 357.3 L388.0 357.0 L389.0 356.7 L390.0 356.4 L391.0 356.1 L392.0 355.7 L393.0 355.4 L394.0 355.1 L395.0 354.8 L396.0 354.5 L397.0 354.2 L398.0 353.9 L399.0 353.6 L400.0 353.3 L401.0 352.9 L402.0 352.6 L403.0 352.3 L404.0 352.0 L405.0 351.7 L406.0 351.4 L407.0 351.1 L408.0 350.8 L409.0 350.4 L410.0 350.1 L411.0 349.8 L412.0 349.5 L413.0 349.2 L414.0 348.9 L415.0 348.6 L416.0 348.3 L417.0 347.9 L418.0 347.6 L419.0 347.3 L420.0 347.0 L421.0 346.7 L422.0 346.4 L423.0 346.1 L424.0 345.8 L425.0 345.5 L426.0 345.1 L427.0 344.8 L428.0 344.5 L429.0 344.2 L430.0 343.9 L431.0 343.6 L432.0 343.3 L433.0 343.0 L434.0 342.6 L435.0 342.3 L436.0 342.0 L437.0 341.7 L438.0 341.4 L439.0 341.1 L440.0 340.8 L441.0 340.5 L442.0 340.1 L443.0 339.8 L444.0 339.5 L445.0 339.2 L446.0 338.9 L447.0 338.6 L448.0 338.3 L449.0 338.0 L450.0 337.7 L451.0 337.3 L452.0 337.0 L453.0 336.7 L454.0 336.4 L455.0 336.1 L456.0 335.8 L457.0 335.5 L458.0 335.2 L459.0 334.8 L460.0 334.5 L461.0 334.2 L462.0 333.9 L463.0 333.6 L464.0 333.3 L465.0 333.0 L466.0 332.7 L467.0 332.3 L468.0 332.0 L469.0 331.7 L470.0 331.4 L471.0 331.1 L472.0 330.8 L473.0 330.5 L474.0 330.2 L475.0 329.9 L476.0 329.5 L477.0 329.2 L478.0 328.9 L479.0 328.6 L480.0 328.3 L481.0 328.0 L482.0 327.7 L483.0 327.4 L484.0 327.0 L485.0 326.7 L486.0 326.4 L487.0 326.1 L488.0 325.8 L489.0 325.5 L490.0 325.2 L491.0 324.9 L492.0 324.5 L493.0 324.2 L494.0 323.9 L495.0 323.6 L496.0 323.3 L497.0 323.0 L498.0 322.7 L499.0 322.4 L500.0 322.1 L501.0 321.7 L502.0 321.4 L503.0 321.1 L504.0 320.8 L505.0 320.5 L506.0 320.2 L507.0 319.9 L508.0 319.6 L509.0 319.2 L510.0 318.9" stroke="#2f8f2f" stroke-width="2.5" fill="none"/>
+<path d="M305.0 341.7L315.0 351.7M305.0 351.7L315.0 341.7" stroke="#c2185b" stroke-width="2.5"/>
+<path d="M371.7 341.7L381.7 351.7M371.7 351.7L381.7 341.7" stroke="#c2185b" stroke-width="2.5"/>
+<path d="M438.3 288.3L448.3 298.3M438.3 298.3L448.3 288.3" stroke="#c2185b" stroke-width="2.5"/>
+<text x="410.0" y="252.0" font-size="15" text-anchor="middle" fill="#141414" font-weight="700">D</text>
+</svg>
+      </figure>
+      <ol class="opts"><li>A</li><li>B</li><li>C</li><li>D</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <div class="work">
+          <div class="step"><div>\[\bar x = 1,\qquad \bar y = \tfrac43\]</div><span class="why"></span></div>
+          <div class="step"><div>\[b = \frac{\sum(x-\bar x)(y-\bar y)}{\sum(x-\bar x)^2} = \frac{(-1)(-\frac13) + 0 + (1)(\frac23)}{2} = \frac12\]</div><span class="why">Cov / Var</span></div>
+          <div class="step"><div>\[a = \tfrac43 - \tfrac12 = \tfrac56 \approx 0.83 \;\Rightarrow\; \hat y = 0.83 + 0.5x\]</div><span class="why">through \((\bar x, \bar y)\)</span></div>
+        </div>
+        <p>Quick test without computing: at the least-squares line the residuals sum to 0, so the line must pass through \((1, \tfrac43)\), with points on both sides.</p>
+        <ul>
+          <li><strong>A ✗</strong> \(0.6 + 0.53x\): residual sum 0.61, does not pass through \((1, 1.33)\).</li>
+          <li><strong>B ✗</strong> \(0.5x\): every point is above the line (residual sum 2.50).</li>
+          <li><strong>C ✓</strong> \(\tfrac56 + \tfrac12x\).</li>
+          <li><strong>D ✗</strong> \(0.35 + 0.39x\): every point above the line (residual sum 1.78).</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#remember">line through the mean point</a>, <a class="xref" href="ch01.html#results">\(\sum\varepsilon_i = 0\)</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q09" data-title="Fit ŷ = w x² with no intercept">
+      <div class="meta"><span class="t">NAT</span><span>No intercept, transformed input</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/04%20-%20Normal%20Equation%20II%20and%20Gradient.pdf#page=13">Hello ML · Normal Eq. II p.13–15</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=11">Summary · Lin. Reg. p.11</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=47">Combat · Lin. Regression p.47</a></div>
+      <p>You want to estimate \(y\) as a function of \(x\) with the model \(\hat y = wx^2\) (no intercept). Find the \(w\) that minimises the mean squared error for the data below (three decimal places).</p>
+      <table class="rel"><tr><th>\(x\)</th><td>1</td><td>2</td><td>3</td><td>4</td></tr><tr><th>\(y\)</th><td>4</td><td>3</td><td>2</td><td>1</td></tr></table>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(w = \tfrac{50}{354} = \tfrac{25}{177} \approx 0.141\)</p>
+        <div class="work">
+          <div class="step"><div>\(t = x^2 = 1, 4, 9, 16\); model \(\hat y = wt\)</div><span class="why">a line through the origin in \(t\)</span></div>
+          <div class="step"><div>\[\frac{dE}{dw} = -2\textstyle\sum(y - wt)\,t = 0 \;\Rightarrow\; w = \dfrac{\sum ty}{\sum t^2}\]</div><span class="why">one parameter, one equation</span></div>
+          <div class="step"><div>\[w = \frac{4 + 12 + 18 + 16}{1 + 16 + 81 + 256} = \frac{50}{354} \approx 0.1412\]</div><span class="why"></span></div>
+        </div>
+        <p>Using \(\bar y = w\,\bar t\) instead gives \(2.5 = 7.5w\), \(w = \tfrac13\): wrong, because without an intercept there is no \(\bar y\) equation. Uses: <a class="xref" href="ch01.html#no-intercept">no intercept</a>, <a class="xref" href="ch01.html#no-intercept-trap">the \(\bar y\) trap</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q10" data-title="GATE DA 2025: slope of y = wx">
+      <div class="meta"><span class="t">NAT</span><span>GATE DA 2025</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=48">Combat · Lin. Regression p.48</a></div>
+      <p>Given data \(\{(-1, 1), (2, -5), (3, 5)\}\) of the form \((x, y)\), we fit a model \(y = wx\) using linear least-squares regression. The optimal value of \(w\) is ______ (round off to three decimal places).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 0.286</p>
+        <div class="work">
+          <div class="step"><div>\[w = \frac{\sum xy}{\sum x^2}\]</div><span class="why">no intercept: only \(dE/dw = 0\)</span></div>
+          <div class="step"><div>\[\textstyle\sum xy = (-1)(1) + (2)(-5) + (3)(5) = 4\]</div><span class="why">\(-1 - 10 + 15\)</span></div>
+          <div class="step"><div>\[\textstyle\sum x^2 = 1 + 4 + 9 = 14\]</div><span class="why"></span></div>
+          <div class="step"><div>\[w = \tfrac{4}{14} = \tfrac27 \approx 0.286\]</div><span class="why"></span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch01.html#no-intercept">no intercept</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q11" data-title="Fit ŷ = w₀ + w₁ log x">
+      <div class="meta"><span class="t">NAT</span><span>Transformed input</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/04%20-%20Normal%20Equation%20II%20and%20Gradient.pdf#page=11">Hello ML · Normal Eq. II p.11–12</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=49">Combat · Lin. Regression p.49</a></div>
+      <p>You model \(\hat y = w_0 + w_1\ln x\). For the data below, find the \(w_0\) and \(w_1\) that minimise the mean squared error (two decimal places).</p>
+      <table class="rel"><tr><th>\(x\)</th><td>1</td><td>2</td><td>3</td><td>4</td></tr><tr><th>\(y\)</th><td>5</td><td>6</td><td>7</td><td>8</td></tr></table>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(w_0 \approx 4.83\), \(w_1 \approx 2.10\)</p>
+        <div class="work">
+          <div class="step"><div>\(t = \ln x = 0,\ 0.6931,\ 1.0986,\ 1.3863\); \(\bar t = 0.7945\), \(\bar y = 6.5\)</div><span class="why">the model is linear in \(t\), with an intercept</span></div>
+          <div class="step"><div>\[w_1 = \frac{\sum(t - \bar t)(y - \bar y)}{\sum(t - \bar t)^2} = \frac{2.2822}{1.0842} \approx 2.10\]</div><span class="why">Cov / Var in \(t\)</span></div>
+          <div class="step"><div>\[w_0 = \bar y - w_1\bar t = 6.5 - 2.105 \times 0.7945 \approx 4.83\]</div><span class="why">through \((\bar t, \bar y)\)</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch01.html#no-intercept">transformed inputs</a>, <a class="xref" href="ch01.html#bar-equations">bar equations</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q12" data-title="Shift x by α and y by β (β ≠ w₁α)">
+      <div class="meta"><span class="t">MCQ</span><span>Data changes: shift</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/02%20-%20Simple%20Linear%20Regression%20and%20Practice.pdf#page=50">Hello ML · Simple LinReg p.50–53</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=50">Combat · Lin. Regression p.50–52</a></div>
+      <p>A least-squares model \(y = w_1x + b_1\) is fitted to \(D_1 = \{(x^{(i)}, y^{(i)})\}_{i=1}^N\), which has at least two different \(x\) values. A second dataset is \(D_2 = \{(x^{(i)} + \alpha,\ y^{(i)} + \beta)\}_{i=1}^N\), where \(\alpha, \beta > 0\) and \(w_1\alpha \ne \beta\). The model \(y = w_2x + b_2\) is fitted to \(D_2\). Which statement is correct?</p>
+      <ol class="opts"><li>\(w_1 = w_2,\ b_1 = b_2\)</li><li>\(w_1 \ne w_2,\ b_1 = b_2\)</li><li>\(w_1 = w_2,\ b_1 \ne b_2\)</li><li>\(w_1 \ne w_2,\ b_1 \ne b_2\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <div class="work">
+          <div class="step"><div>\((x^{(i)} + \alpha) - (\bar x + \alpha) = x^{(i)} - \bar x\), and the same for \(y\)</div><span class="why">centred values unchanged ⇒ Cov/Var unchanged ⇒ \(w_2 = w_1\)</span></div>
+          <div class="step"><div>\[\bar y + \beta = w_1(\bar x + \alpha) + b_2 \;\Rightarrow\; b_2 = b_1 + \beta - w_1\alpha \ne b_1\]</div><span class="why">because \(\beta \ne w_1\alpha\)</span></div>
+        </div>
+        <ul>
+          <li><strong>A ✗</strong> would need \(\beta = w_1\alpha\).</li>
+          <li><strong>B ✗</strong>, <strong>D ✗</strong> the slope does not change.</li>
+          <li><strong>C ✓</strong>.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#data-changes">how the fit reacts</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q13" data-title="Duplicate a subset of rows">
+      <div class="meta"><span class="t">MCQ</span><span>Data changes: duplication</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/02%20-%20Simple%20Linear%20Regression%20and%20Practice.pdf#page=54">Hello ML · Simple LinReg p.54–59</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=5">Summary · Lin. Reg. p.5</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=53">Combat · Lin. Regression p.53</a></div>
+      <p>A least-squares model \(y = w_1x + b_1\) is fitted to \(D_1\). A subset of the rows of \(D_1\) is duplicated to form \(D_1'\), and \(y = w_2x + b_2\) is fitted to \(D_1'\). For a general dataset and subset, which statement describes the parameters?</p>
+      <ol class="opts"><li>\(w_1 = w_2,\ b_1 = b_2\)</li><li>\(w_1 \ne w_2,\ b_1 = b_2\)</li><li>\(w_1 = w_2,\ b_1 \ne b_2\)</li><li>\(w_1 \ne w_2,\ b_1 \ne b_2\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D (in general)</p>
+        <p>Duplicating some rows gives those points double weight in \(\sum\varepsilon_i^2\), so the line is pulled towards them: in general both the slope and the intercept change.</p>
+        <ul>
+          <li><strong>A ✗</strong> in general; it happens only in special cases, for example if every duplicated point has residual 0 at the old line.</li>
+          <li><strong>B ✗</strong>, <strong>C ✗</strong> in general; each is possible for particular data, which is why the question says "general".</li>
+          <li><strong>D ✓</strong> the generic case.</li>
+        </ul>
+        <p>Contrast: duplicating <em>every</em> row changes nothing (next question). Uses: <a class="xref" href="ch01.html#data-changes">how the fit reacts</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q14" data-title="Add 10 points on the fitted line">
+      <div class="meta"><span class="t">MCQ</span><span>Data changes</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/02%20-%20Simple%20Linear%20Regression%20and%20Practice.pdf#page=60">Hello ML · Simple LinReg p.60–61</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=5">Summary · Lin. Reg. p.5</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=56">Combat · Lin. Regression p.56</a></div>
+      <p>A least-squares model \(y = w_1x + b_1\) is trained on \(D_1\) (with at least two different \(x\) values). Ten new points that lie exactly on the line \(y = w_1x + b_1\) are added, and the model is retrained to give \(y = w_2x + b_2\). How do the parameters compare?</p>
+      <ol class="opts"><li>\(w_2 = w_1,\ b_2 = b_1\)</li><li>\(w_2 \ne w_1,\ b_2 = b_1\)</li><li>\(w_2 = w_1,\ b_2 \ne b_1\)</li><li>\(w_2 \ne w_1,\ b_2 \ne b_1\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <p>The new SSE is the old SSE plus ten new squared residuals. At the old line those ten residuals are 0, and the old SSE is already at its minimum. No line can do better, and the minimiser is unique, so nothing moves.</p>
+        <ul><li><strong>A ✓</strong>.</li><li><strong>B ✗</strong>, <strong>C ✗</strong>, <strong>D ✗</strong> there is no reason to move the line.</li></ul>
+        <p>Uses: <a class="xref" href="ch01.html#data-changes">how the fit reacts</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q15" data-title="Duplicate every point">
+      <div class="meta"><span class="t">MCQ</span><span>Data changes</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/02%20-%20Simple%20Linear%20Regression%20and%20Practice.pdf#page=62">Hello ML · Simple LinReg p.62–63</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=6">Summary · Lin. Reg. p.6</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=54">Combat · Lin. Regression p.54</a></div>
+      <p>Least-squares regression on \(D_1\) (100 points, at least two different \(x\) values) gives \(w_1x + b_1\). Every point of \(D_1\) is duplicated, giving \(D_2\) (200 points), and retraining gives \(w_2x + b_2\). Which is correct?</p>
+      <ol class="opts"><li>\(w_1 = w_2,\ b_1 = b_2\)</li><li>\(w_1 = w_2,\ b_1 \ne b_2\)</li><li>\(w_1 \ne w_2,\ b_1 = b_2\)</li><li>\(w_1 \ne w_2,\ b_1 \ne b_2\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <div class="work">
+          <div class="step"><div>\[w_2 = \frac{2\sum(x_i - \bar x)(y_i - \bar y)}{2\sum(x_i - \bar x)^2} = w_1,\qquad b_2 = \bar y - w_2\bar x = b_1\]</div><span class="why">the means do not change; both sums double</span></div>
+        </div>
+        <p>Equivalently, the SSE is exactly doubled for every line, so its minimiser is the same.</p>
+        <ul><li><strong>A ✓</strong>.</li><li><strong>B ✗</strong>, <strong>C ✗</strong>, <strong>D ✗</strong> nothing changes.</li></ul>
+        <p>Uses: <a class="xref" href="ch01.html#data-changes">how the fit reacts</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q16" data-title="Gradient of (y − Ax)ᵀ(y − Ax)">
+      <div class="meta"><span class="t">Work</span><span>Vector derivatives</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/03%20-%20Normal%20Equation.pdf#page=16">Hello ML · Normal Eq. p.16</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=7">Summary · Lin. Reg. p.7</a></div>
+      <p>For a vector \(\mathbf y\), a matrix \(A\) and a vector \(\mathbf x\), find \(\nabla_{\mathbf x}f\) for \(f(\mathbf x) = (\mathbf y - A\mathbf x)^T(\mathbf y - A\mathbf x)\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\nabla_{\mathbf x}f = 2(A^TA\mathbf x - A^T\mathbf y) = 2A^T(A\mathbf x - \mathbf y)\)</p>
+        <div class="work">
+          <div class="step"><div>\[f = \mathbf y^T\mathbf y - \mathbf y^TA\mathbf x - \mathbf x^TA^T\mathbf y + \mathbf x^TA^TA\mathbf x\]</div><span class="why">expand</span></div>
+          <div class="step"><div>\[\nabla f = 0 - (\mathbf y^TA)^T - A^T\mathbf y + 2A^TA\mathbf x\]</div><span class="why">constant; two linear terms; quadratic with symmetric \(A^TA\)</span></div>
+          <div class="step"><div>\[= 2A^TA\mathbf x - 2A^T\mathbf y\]</div><span class="why">\((\mathbf y^TA)^T = A^T\mathbf y\)</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch01.html#key-results">three gradients</a>, <a class="xref" href="ch01.html#transpose-thumb">linear-term rule</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q17" data-title="Gradient of ½xᵀQx + bᵀx + c">
+      <div class="meta"><span class="t">Work</span><span>Vector derivatives</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/03%20-%20Normal%20Equation.pdf#page=12">Hello ML · Normal Eq. p.12</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=7">Summary · Lin. Reg. p.7</a></div>
+      <p>Find \(\nabla f\) for \(f(\mathbf x) = \tfrac12\mathbf x^TQ\mathbf x + \mathbf b^T\mathbf x + c\), where \(\mathbf x, \mathbf b\) are vectors, \(Q\) is a square matrix (not necessarily symmetric) and \(c\) is a scalar.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\nabla f = \tfrac12(Q + Q^T)\mathbf x + \mathbf b\)</p>
+        <div class="work">
+          <div class="step"><div>\[\nabla\big(\tfrac12\mathbf x^TQ\mathbf x\big) = \tfrac12(Q + Q^T)\mathbf x,\quad \nabla(\mathbf b^T\mathbf x) = \mathbf b,\quad \nabla c = 0\]</div><span class="why">quadratic form, linear form, constant</span></div>
+        </div>
+        <p>If \(Q\) is symmetric this is \(Q\mathbf x + \mathbf b\). Uses: <a class="xref" href="ch01.html#key-results">three gradients</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q18" data-title="Which cannot be the design matrix?">
+      <div class="meta"><span class="t">MSQ</span><span>Design matrix</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=71">Combat · Lin. Regression p.71–72</a></div>
+      <p>A linear regression model <strong>with an intercept</strong> is fitted with 6 input features and 1 output feature, using 100 data points. Select every option that <strong>cannot</strong> be the design matrix \(X\) used in the normal equation.</p>
+      <ol class="opts"><li>\(X\) has 100 rows and 6 columns, and the first column is all ones.</li><li>\(X\) has 100 rows and 7 columns, and the first column is all ones.</li><li>\(X\) has 100 rows and 7 columns, and the middle column is all ones.</li><li>\(X\) has 100 rows and 7 columns, and the last column is all ones.</li><li>\(X\) has 100 columns and 7 rows.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, E (these cannot be the design matrix)</p>
+        <p>With an intercept, \(X\) is \(n \times (d+1) = 100 \times 7\): one row per data point, one column of ones plus six feature columns. Here ✓ means "selected: cannot be".</p>
+        <ul>
+          <li><strong>A ✓</strong> only 6 columns: with a ones column there is room for only 5 features.</li>
+          <li><strong>B ✗</strong> valid.</li>
+          <li><strong>C ✗</strong> valid: the ones column can be anywhere if the weights are reordered.</li>
+          <li><strong>D ✗</strong> valid, same reason.</li>
+          <li><strong>E ✓</strong> rows must be data points, so 100 rows, not 7.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#design-matrix">the design matrix</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q19" data-title="Design matrix with no intercept">
+      <div class="meta"><span class="t">MCQ</span><span>Design matrix</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/03%20-%20Normal%20Equation.pdf#page=36">Hello ML · Normal Eq. p.36</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=8">Summary · Lin. Reg. p.8</a></div>
+      <p>A training set has 500 instances, each with 6 input features and a scalar output. The linear regression model is \(y = \beta_1x_1 + \beta_2x_2 + \cdots + \beta_6x_6\). What are the dimensions of the design matrix?</p>
+      <ol class="opts"><li>\(500 \times 6\)</li><li>\(500 \times 7\)</li><li>\(500 \times 6^2\)</li><li>None of the above</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <ul>
+          <li><strong>A ✓</strong> the model has no intercept, so there is no column of ones: 500 rows, 6 columns.</li>
+          <li><strong>B ✗</strong> that would need an intercept term.</li>
+          <li><strong>C ✗</strong> there are no product features.</li>
+          <li><strong>D ✗</strong> A is right.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#design-matrix">the design matrix</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q20" data-title="Which objectives share the least-squares minimiser?">
+      <div class="meta"><span class="t">MSQ</span><span>Equivalent objectives</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/04%20-%20Normal%20Equation%20II%20and%20Gradient.pdf#page=2">Hello ML · Normal Eq. II p.2–3</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=9">Summary · Lin. Reg. p.9</a></div>
+      <p>The model is \(\hat y = \mathbf x\cdot\mathbf w = \sum_{j=0}^p w_jx_j\), with \(x_0 = 1\). \(Y\) is the vector of observed responses, \(X\) the design matrix (first column all ones) and \(X_i\) its \(i\)-th row. The weights \(\hat{\mathbf w}\) minimise the average squared loss. \(\hat{\mathbf w}\) is the minimiser of which of the following?</p>
+      <ol class="opts" type="1" style="list-style-type:decimal"><li>\(\sum_{i=1}^n(y_i - X_i\cdot\mathbf w)^2\)</li><li>\(\|Y - X\mathbf w\|_2^2\)</li><li>\(\frac1n\sum_{i=1}^n(y_i - X_i\cdot\mathbf w)^2\)</li><li>\(\frac1n\|Y - X\mathbf w\|_2^2\)</li><li>\(\sum_{i=1}^n(y_i - \mathbf w)^2\)</li><li>\(\sum_{i=1}^n(y_i - X_i\cdot\mathbf w)\)</li><li>\(\frac1n\sum_{i=1}^n(y_i - X_i\cdot\mathbf w)\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 1, 2, 3, 4</p>
+        <ul>
+          <li><strong>1 ✓</strong> the sum of squared errors.</li>
+          <li><strong>2 ✓</strong> the same sum written as a squared norm, \(E^TE\).</li>
+          <li><strong>3 ✓</strong>, <strong>4 ✓</strong> a positive factor \(\frac1n\) does not move the minimiser.</li>
+          <li><strong>5 ✗</strong> subtracts a vector from a scalar: not the model.</li>
+          <li><strong>6 ✗</strong>, <strong>7 ✗</strong> signed sums: positive and negative errors cancel (and they have no minimum).</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#mse-same">\(\frac1n\) does not move the minimum</a>, <a class="xref" href="ch01.html#which-error">which total error</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q21" data-title="Normal equation with two features">
+      <div class="meta"><span class="t">NAT</span><span>Normal equation</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/03%20-%20Normal%20Equation.pdf#page=37">Hello ML · Normal Eq. p.37–38</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=73">Combat · Lin. Regression p.73–74</a></div>
+      <p>Estimate \(w_1, w_2\) by minimising \(L(\mathbf w) = \frac1N\sum_{n=1}^N(f_{\mathbf w}(\mathbf x_n) - y_n)^2\), where \(f_{\mathbf w}(\mathbf x_n) = w_1x_{1,n} + w_2x_{2,n}\) (no intercept). Give each to four decimal places.</p>
+      <table class="rel">
+        <tr><th>\(x_1\)</th><td>−3.5</td><td>2.1</td><td>−4.3</td><td>1.7</td><td>0.1</td></tr>
+        <tr><th>\(x_2\)</th><td>1.9</td><td>−3.3</td><td>5.1</td><td>2.2</td><td>−0.1</td></tr>
+        <tr><th>\(y\)</th><td>0.21</td><td>0.01</td><td>0.97</td><td>0.98</td><td>0.45</td></tr>
+      </table>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(w_1 \approx 0.1284\), \(w_2 \approx 0.2537\)</p>
+        <div class="work">
+          <div class="step"><div>\[X^TX = \begin{bmatrix}38.05 & -31.78\\ -31.78 & 45.36\end{bmatrix},\qquad X^TY = \begin{bmatrix}-3.174\\ 7.424\end{bmatrix}\]</div><span class="why">\(X\) is \(5 \times 2\): no ones column</span></div>
+          <div class="step"><div>\[\det = 38.05 \times 45.36 - 31.78^2 = 715.9796\]</div><span class="why"></span></div>
+          <div class="step"><div>\[(X^TX)^{-1} = \frac{1}{715.9796}\begin{bmatrix}45.36 & 31.78\\ 31.78 & 38.05\end{bmatrix}\]</div><span class="why">2 × 2 inverse: swap the diagonal, negate the off-diagonal</span></div>
+          <div class="step"><div>\[w_1 = \frac{91.96208}{715.9796} \approx 0.1284\]</div><span class="why">numerator \(45.36(-3.174) + 31.78(7.424)\)</span></div>
+          <div class="step"><div>\[w_2 = \frac{181.61348}{715.9796} \approx 0.2537\]</div><span class="why">numerator \(31.78(-3.174) + 38.05(7.424)\)</span></div>
+        </div>
+        <p>The \(\frac1N\) does not change the answer. Uses: <a class="xref" href="ch01.html#normal-eq">normal equation</a>, <a class="xref" href="ch01.html#mse-same">\(\frac1n\)</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q22" data-title="Scale every input by c: new weights">
+      <div class="meta"><span class="t">MCQ</span><span>Feature scaling</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/04%20-%20Normal%20Equation%20II%20and%20Gradient.pdf#page=5">Hello ML · Normal Eq. II p.5–8</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=10">Summary · Lin. Reg. p.10</a></div>
+      <p>A least-squares model \(y = w_1x_1 + w_2x_2 + \cdots + w_px_p\) (no intercept, \(X^TX\) invertible) gives weight vector \(\mathbf w\). Every input \(x_1, \dots, x_p\) of every data point is multiplied by a constant \(c > 0\), and the model is refitted. The new weight vector is</p>
+      <ol class="opts"><li>\(\mathbf w_{\text{new}} = \mathbf w\)</li><li>\(\mathbf w_{\text{new}} = \mathbf w/c\)</li><li>\(\mathbf w_{\text{new}} = c\,\mathbf w\)</li><li>\(\mathbf w_{\text{new}} = c^2\mathbf w\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <div class="work">
+          <div class="step"><div>\[\mathbf w_{\text{new}} = (c^2X^TX)^{-1}(cX^TY) = \tfrac1c(X^TX)^{-1}X^TY = \mathbf w/c\]</div><span class="why">\(X_{\text{new}} = cX\)</span></div>
+        </div>
+        <ul><li><strong>A ✗</strong> the weights must shrink to keep predictions the same.</li><li><strong>B ✓</strong>.</li><li><strong>C ✗</strong>, <strong>D ✗</strong> the wrong direction.</li></ul>
+        <p>Uses: <a class="xref" href="ch01.html#scaling">scaling the features</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q23" data-title="Scale every input by c: new predictions">
+      <div class="meta"><span class="t">MCQ</span><span>Feature scaling</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/04%20-%20Normal%20Equation%20II%20and%20Gradient.pdf#page=9">Hello ML · Normal Eq. II p.9–10</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=10">Summary · Lin. Reg. p.10</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=75">Combat · Lin. Regression p.75–76</a></div>
+      <p>A model with no intercept, \(\hat y_i = w_1x_{1}^i + \cdots + w_px_{p}^i\), is fitted by least squares, then every input of every training point is multiplied by \(c > 0\) and the model is refitted. How does the vector \(\hat{\mathbf y}_{\text{new}}\) of training predictions compare with the original \(\hat{\mathbf y}\)?</p>
+      <ol class="opts"><li>\(\hat{\mathbf y}_{\text{new}} = \hat{\mathbf y}\)</li><li>\(\hat{\mathbf y}_{\text{new}} = \hat{\mathbf y}/c\)</li><li>\(\hat{\mathbf y}_{\text{new}} = c\,\hat{\mathbf y}\)</li><li>\(\hat{\mathbf y}_{\text{new}} = c^2\,\hat{\mathbf y}\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <div class="work"><div class="step"><div>\[\hat{\mathbf y}_{\text{new}} = X_{\text{new}}\mathbf w_{\text{new}} = (cX)\,\frac{\mathbf w}{c} = X\mathbf w = \hat{\mathbf y}\]</div><span class="why"></span></div></div>
+        <ul><li><strong>A ✓</strong>.</li><li><strong>B ✗</strong>, <strong>C ✗</strong>, <strong>D ✗</strong> the factor cancels.</li></ul>
+        <p>Uses: <a class="xref" href="ch01.html#scaling">scaling the features</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q24" data-title="Statements about the normal equation">
+      <div class="meta"><span class="t">MCQ</span><span>Normal equation vs iteration</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/05%20-%20Gradient%20Descent%20II.pdf#page=30">Hello ML · Grad. Desc. II p.30</a> <a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/06%20-%20Practice%20Problems%20III.pdf#page=31">Hello ML · Practice III p.31</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=15">Summary · Lin. Reg. p.15</a></div>
+      <p>Consider these statements about the normal-equation method for the coefficients of linear regression.</p>
+      <p>1. There is no need to choose a learning rate. 2. It may become computationally intensive with a large number of features. 3. Iteration is not required.</p>
+      <ol class="opts"><li>1 and 2 are true</li><li>1 and 3 are true</li><li>2 and 3 are true</li><li>1, 2 and 3 are true</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <p>1 ✓ a closed form has no step size. 2 ✓ it costs \(O(nd^2 + d^3)\). 3 ✓ it is one shot.</p>
+        <ul><li><strong>A ✗</strong>, <strong>B ✗</strong>, <strong>C ✗</strong> each leaves out a true statement.</li><li><strong>D ✓</strong>.</li></ul>
+        <p>Uses: <a class="xref" href="ch01.html#complexity-result">cost of the closed form</a>, <a class="xref" href="ch01.html#gradient">analytical vs iterative</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q25" data-title="Gradient of φ = 3x²y − y³z² at (1, −2, −1)">
+      <div class="meta"><span class="t">Work</span><span>Gradient</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/04%20-%20Normal%20Equation%20II%20and%20Gradient.pdf#page=40">Hello ML · Normal Eq. II p.40</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=11">Summary · Lin. Reg. p.11</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=82">Combat · Lin. Regression p.82</a></div>
+      <p>If \(\phi(x, y, z) = 3x^2y - y^3z^2\), find \(\nabla\phi\) at the point \((1, -2, -1)\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\nabla\phi = (-12, -9, -16)\)</p>
+        <div class="work">
+          <div class="step"><div>\[\nabla\phi = \begin{bmatrix}6xy\\ 3x^2 - 3y^2z^2\\ -2y^3z\end{bmatrix}\]</div><span class="why">one partial derivative per variable</span></div>
+          <div class="step"><div>\[\begin{bmatrix}6(1)(-2)\\ 3(1) - 3(4)(1)\\ -2(-8)(-1)\end{bmatrix} = \begin{bmatrix}-12\\ -9\\ -16\end{bmatrix}\]</div><span class="why">substitute \((1, -2, -1)\)</span></div>
+        </div>
+        <p>\(|\nabla\phi| = \sqrt{481}\). Dividing by it gives the unit direction of steepest ascent, \((-12, -9, -16)/\sqrt{481}\), which is not the gradient itself. Uses: <a class="xref" href="ch01.html#gradient-def">gradient</a>, <a class="xref" href="ch01.html#property-1">property 1</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q71" data-title="Directional derivative and the contour of 4x² + y²">
+      <div class="meta"><span class="t">Work</span><span>Gradient, Properties 1 and 2</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/04%20-%20Normal%20Equation%20II%20and%20Gradient.pdf#page=61">Hello ML · Normal Eq. II p.61</a> <a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/04%20-%20Normal%20Equation%20II%20and%20Gradient.pdf#page=36">Hello ML · Normal Eq. II p.36–38</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=84">Combat · Lin. Regression p.84–88</a></div>
+      <p>Let \(f(x, y) = 4x^2 + y^2\) and \(P = (1, 2)\). (a) Find \(\nabla f\) at \(P\) and the contour of \(f\) through \(P\). (b) Find the directional derivative of \(f\) at \(P\) in the direction of the unit vector \(\mathbf u = (\tfrac35, \tfrac45)\). (c) In which unit direction does \(f\) increase fastest at \(P\), and at what rate? (d) Find a unit vector along the contour at \(P\) and show that the directional derivative along it is 0.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) \(\nabla f(P) = (8, 4)\); contour \(4x^2 + y^2 = 8\), an ellipse; (b) 8; (c) along \((2, 1)/\sqrt5\), at the rate \(\sqrt{80} = 4\sqrt5 \approx 8.94\); (d) \((1, -2)/\sqrt5\), derivative 0</p>
+        <div class="work">
+          <div class="step"><div>\[\nabla f = (8x,\ 2y) = (8, 4) \text{ at } (1, 2), \qquad f(1, 2) = 4 + 4 = 8\]</div><span class="why">(a) partial derivatives; the contour is the level \(k = 8\)</span></div>
+          <div class="step"><div>\[D_{\mathbf u}f = \nabla f \cdot \mathbf u = 8\cdot\tfrac35 + 4\cdot\tfrac45 = \tfrac{24}{5} + \tfrac{16}{5} = 8\]</div><span class="why">(b) \(\mathbf u\) is a unit vector: \(\tfrac{9}{25} + \tfrac{16}{25} = 1\)</span></div>
+          <div class="step"><div>\[\frac{\nabla f}{|\nabla f|} = \frac{(8, 4)}{\sqrt{80}} = \frac{(2, 1)}{\sqrt5}, \qquad |\nabla f| = \sqrt{80} = 4\sqrt5 \approx 8.94\]</div><span class="why">(c) Property 1: steepest ascent is along \(\nabla f\) (nonzero here), at the rate \(|\nabla f|\)</span></div>
+          <div class="step"><div>\[8x\,dx + 2y\,dy = 0 \text{ at } (1, 2):\ 8\,dx + 4\,dy = 0 \;\Rightarrow\; (dx, dy) \propto (1, -2)\]</div><span class="why">(d) moving along the contour keeps \(f = 8\), so \(df = 0\)</span></div>
+          <div class="step"><div>\[D_{\mathbf t}f = (8, 4)\cdot\frac{(1, -2)}{\sqrt5} = \frac{8 - 8}{\sqrt5} = 0\]</div><span class="why">Property 2: the gradient is perpendicular to the contour</span></div>
+        </div>
+        <p>The answer to (b), 8, is less than the maximum rate 8.94, as it must be: \(\mathbf u\) is not along \(\nabla f\).</p>
+        <p>Uses: <a class="xref" href="ch01.html#gradient-def">directional derivative</a>, <a class="xref" href="ch01.html#property-1">Property 1</a>, <a class="xref" href="ch01.html#contours">contours and Property 2</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q26" data-title="Gradient of the squared-error loss">
+      <div class="meta"><span class="t">MCQ</span><span>Gradient of SSE</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/04%20-%20Normal%20Equation%20II%20and%20Gradient.pdf#page=45">Hello ML · Normal Eq. II p.45–46</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=101">Combat · Lin. Regression p.101–103</a></div>
+      <p>For linear regression, \(L(\mathbf w) = \sum_i\big(y_i - (w_0 + w_1x_i)\big)^2\), where \(Y\) is the vector of observed values and \(X\) is the design matrix (row \(i\) is \((1, x_i)\)), so \(L(\mathbf w) = (Y - X\mathbf w)^T(Y - X\mathbf w)\). The gradient of \(L\) with respect to \(\mathbf w = (w_0, w_1)^T\) is</p>
+      <ol class="opts"><li>\(2Y^T(X^TX\mathbf w - Y)\)</li><li>\(2X^T(X\mathbf w - Y)\)</li><li>\(Y^T(X\mathbf w - Y)\)</li><li>\(X^T(X\mathbf w - Y)\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <div class="work">
+          <div class="step"><div>\[L = Y^TY - Y^TX\mathbf w - \mathbf w^TX^TY + \mathbf w^TX^TX\mathbf w\]</div><span class="why">expand</span></div>
+          <div class="step"><div>\[\nabla L = -2X^TY + 2X^TX\mathbf w = 2X^T(X\mathbf w - Y)\]</div><span class="why">two equal linear terms; symmetric quadratic</span></div>
+        </div>
+        <ul>
+          <li><strong>A ✗</strong> the shapes do not even multiply (\(Y^T\) is \(1 \times n\), \(X^TX\mathbf w\) is \(2 \times 1\)).</li>
+          <li><strong>B ✓</strong>.</li>
+          <li><strong>C ✗</strong> a scalar, not a vector of length 2.</li>
+          <li><strong>D ✗</strong> the factor 2 is missing (it would be right for \(\tfrac12 L\)).</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#normal-equation">normal-equation derivation</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q27" data-title="One GD step on 5 + x² + y² + 5xy">
+      <div class="meta"><span class="t">NAT</span><span>Gradient descent step</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/04%20-%20Normal%20Equation%20II%20and%20Gradient.pdf#page=88">Hello ML · Normal Eq. II p.88</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=12">Summary · Lin. Reg. p.12</a></div>
+      <p>Gradient descent with a fixed learning rate \(\alpha = 0.1\) is applied to \(f(x, y) = 5 + x^2 + y^2 + 5xy\). Starting at \(x^{(0)} = 1\), \(y^{(0)} = 2\), what is \((x^{(1)}, y^{(1)})\) after one iteration?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \((-0.2,\ 1.1)\)</p>
+        <div class="work">
+          <div class="step"><div>\[\nabla f = (2x + 5y,\ 2y + 5x) = (12, 9) \text{ at } (1, 2)\]</div><span class="why">partial derivatives at the old point</span></div>
+          <div class="step"><div>\[\begin{bmatrix}x\\ y\end{bmatrix}^{(1)} = \begin{bmatrix}1\\ 2\end{bmatrix} - 0.1\begin{bmatrix}12\\ 9\end{bmatrix} = \begin{bmatrix}-0.2\\ 1.1\end{bmatrix}\]</div><span class="why">both coordinates updated together</span></div>
+        </div>
+        <p>This \(f\) has no minimum at all (along \(x = t\), \(y = -t\) it is \(5 - 3t^2\)), so repeated steps need not settle anywhere; the question asks only for one step.</p>
+        <p>Uses: <a class="xref" href="ch01.html#gd-rule">gradient-descent rule</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q28" data-title="Two GD iterations on 3x² + 5x + 2">
+      <div class="meta"><span class="t">NAT</span><span>Gradient descent steps</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=104">Combat · Lin. Regression p.104–105</a></div>
+      <p>Gradient descent with fixed learning rate \(\alpha = 0.2\) minimises \(f(x) = 3x^2 + 5x + 2\), starting at \(x^{(0)} = 1\). What is the absolute change \(|x^{(2)} - x^{(0)}|\) after two iterations?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 1.76</p>
+        <div class="work">
+          <div class="step"><div>\(f'(x) = 6x + 5\)</div><span class="why"></span></div>
+          <div class="step"><div>\[x^{(1)} = 1 - 0.2(11) = -1.2\]</div><span class="why">\(f'(1) = 11\)</span></div>
+          <div class="step"><div>\[x^{(2)} = -1.2 - 0.2(-2.2) = -0.76\]</div><span class="why">\(f'(-1.2) = -2.2\)</span></div>
+          <div class="step"><div>\[|x^{(2)} - x^{(0)}| = |-0.76 - 1| = 1.76\]</div><span class="why"></span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch01.html#gd-rule">gradient-descent rule</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q29" data-title="Step size that reaches x* = 0 in one step">
+      <div class="meta"><span class="t">NAT</span><span>Learning rate</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=106">Combat · Lin. Regression p.106</a></div>
+      <p>\(f(x) = x^2\) has its unique minimum at \(x^* = 0\). Gradient descent is at \(x_t = 2\). What step size \(\eta\) makes \(x_{t+1} = x^*\)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\eta = 0.5\)</p>
+        <div class="work"><div class="step"><div>\[x_{t+1} = 2 - \eta f'(2) = 2 - 4\eta = 0 \;\Rightarrow\; \eta = \tfrac12\]</div><span class="why">\(f'(x) = 2x\)</span></div></div>
+        <p>Uses: <a class="xref" href="ch01.html#learning-rate">learning rate</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q30" data-title="Select the false statements about GD">
+      <div class="meta"><span class="t">MSQ</span><span>Gradient descent facts</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=108">Combat · Lin. Regression p.108</a></div>
+      <p>We minimise a continuous, smooth cost \(J(\mathbf w)\), \(\mathbf w \in \mathbb R^d\), which has one and only one global minimum. Select the <strong>false</strong> statements about gradient descent on \(J\).</p>
+      <ol class="opts" type="1" style="list-style-type:decimal"><li>A step of gradient descent is \(\mathbf w \leftarrow \mathbf w + \epsilon\nabla J(\mathbf w)\), where \(\epsilon > 0\) is the step size.</li><li>If \(J\) is convex with a unique global minimum, gradient descent converges to it when \(\epsilon\) is chosen sufficiently small (for the starting point used).</li><li>If the global minimum is at \(\mathbf w^*\), steps of gradient descent starting from \(\mathbf w = \mathbf w^*\) never change \(\mathbf w\).</li><li>A step of gradient descent never causes \(J(\mathbf w)\) to increase.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 1, 4 (these are the false ones)</p>
+        <p>Here ✓ means "selected: the statement is false".</p>
+        <ul>
+          <li><strong>1 ✓</strong> false: \(+\epsilon\nabla J\) is gradient ascent; descent subtracts.</li>
+          <li><strong>2 ✗</strong> true: on a smooth convex function that has a minimum, a step small enough for the region where the descent runs converges (<a class="xref" href="ch01.html#learning-rate">the standard setting</a>).</li>
+          <li><strong>3 ✗</strong> true: \(\nabla J(\mathbf w^*) = 0\), so the update is zero.</li>
+          <li><strong>4 ✓</strong> false: a large step overshoots. On \(f = x^2\) from \(x = 1\) (\(f = 1\)) with \(\epsilon = 2\): \(x \to 1 - 2(2) = -3\), \(f = 9\).</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#gd-rule">gradient-descent rule</a>, <a class="xref" href="ch01.html#learning-rate">learning rate</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q31" data-title="Smooth f(w₀, w₁): which GD statements are true?">
+      <div class="meta"><span class="t">MSQ</span><span>Gradient descent facts</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/05%20-%20Gradient%20Descent%20II.pdf#page=28">Hello ML · Grad. Desc. II p.28–29</a> <a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/06%20-%20Practice%20Problems%20III.pdf#page=29">Hello ML · Practice III p.29–30</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=15">Summary · Lin. Reg. p.15</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=128">Combat · Lin. Regression p.128–129</a></div>
+      <p>\(f(w_0, w_1)\) is a smooth function, minimised by gradient descent with simultaneous updates of \(w_0\) and \(w_1\). Which statements are true?</p>
+      <ol class="opts" type="1" style="list-style-type:decimal"><li>Even if the learning rate is very large, every iteration decreases \(f(w_0, w_1)\).</li><li>If \(w_0 = w_1\), then by symmetry, after one iteration we still have \(w_0 = w_1\).</li><li>If \(w_0, w_1\) are initialised at a local minimum, one iteration will not change their values.</li><li>Whatever the initial values, as long as the learning rate is small enough, gradient descent converges to the same solution.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 3 only</p>
+        <ul>
+          <li><strong>1 ✗</strong> a large step can overshoot and increase \(f\).</li>
+          <li><strong>2 ✗</strong> equal values do not make the two partial derivatives equal. For example \(f = w_0^2 + w_0w_1\) at \((1, 1)\) has \(\nabla f = (2w_0 + w_1,\ w_0) = (3, 1)\); with \(\alpha = 0.1\) the next point is \((0.7, 0.9)\).</li>
+          <li><strong>3 ✓</strong> at a local minimum \(\nabla f = 0\): no update.</li>
+          <li><strong>4 ✗</strong> \(f\) need not be convex; different starts can reach different local minima.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#local-minima">drawbacks of GD</a>, <a class="xref" href="ch01.html#gd-rule">update rule</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q32" data-title="Order three learning rates from loss curves">
+      <div class="meta"><span class="t">MCQ</span><span>Learning rate</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/05%20-%20Gradient%20Descent%20II.pdf#page=27">Hello ML · Grad. Desc. II p.27</a> <a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/06%20-%20Practice%20Problems%20III.pdf#page=27">Hello ML · Practice III p.27–28</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=15">Summary · Lin. Reg. p.15</a></div>
+      <p>Gradient descent is run on the same loss from the same starting point, with three fixed learning rates \(l_1, l_2, l_3\). Plots A, B and C show the loss against the iteration number for \(l_1, l_2, l_3\) respectively. The loss is \(f(w) = w^2\), started at \(w = 10\) (loss 100), and in runs A and B no step goes past the minimum (every iterate stays on the same side of \(w = 0\)). How do the learning rates compare?</p>
+      <figure>
+<svg style="max-width:660px" viewBox="0 0 660 250" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Loss against iteration for three learning rates. A: loss falls slowly from 100 to about 2 by iteration 9. B: loss falls quickly to about 0 by iteration 5. C: loss rises from 100 to about 2700">
+<defs><marker id="ahqt" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker><marker id="apqt" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#c2185b"/></marker><marker id="agqt" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2f8f2f"/></marker><marker id="abqt" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#1f6fb2"/></marker></defs>
+<rect x="1.5" y="1.5" width="657" height="247" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="58.0" y1="195.0" x2="226.0" y2="195.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqt)"/>
+<line x1="58.0" y1="195.0" x2="58.0" y2="27.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqt)"/>
+<line x1="58.0" y1="195.0" x2="58.0" y2="200.0" stroke="#141414" stroke-width="1.5"/>
+<text x="58.0" y="213.0" font-size="11" text-anchor="middle" fill="#141414">0</text>
+<line x1="111.3" y1="195.0" x2="111.3" y2="200.0" stroke="#141414" stroke-width="1.5"/>
+<text x="111.3" y="213.0" font-size="11" text-anchor="middle" fill="#141414">3</text>
+<line x1="164.7" y1="195.0" x2="164.7" y2="200.0" stroke="#141414" stroke-width="1.5"/>
+<text x="164.7" y="213.0" font-size="11" text-anchor="middle" fill="#141414">6</text>
+<line x1="218.0" y1="195.0" x2="218.0" y2="200.0" stroke="#141414" stroke-width="1.5"/>
+<text x="218.0" y="213.0" font-size="11" text-anchor="middle" fill="#141414">9</text>
+<line x1="53.0" y1="195.0" x2="58.0" y2="195.0" stroke="#141414" stroke-width="1.5"/>
+<text x="50.0" y="199.0" font-size="11" text-anchor="end" fill="#141414">0</text>
+<line x1="53.0" y1="115.0" x2="58.0" y2="115.0" stroke="#141414" stroke-width="1.5"/>
+<text x="50.0" y="119.0" font-size="11" text-anchor="end" fill="#141414">50</text>
+<line x1="53.0" y1="35.0" x2="58.0" y2="35.0" stroke="#141414" stroke-width="1.5"/>
+<text x="50.0" y="39.0" font-size="11" text-anchor="end" fill="#141414">100</text>
+<text x="224.0" y="227.0" font-size="13" text-anchor="end" fill="#141414" font-style="italic">iteration</text>
+<text x="66.0" y="25.0" font-size="13" text-anchor="start" fill="#141414" font-style="italic">loss</text>
+<path d="M58.0 35.0 L75.8 92.6 L93.6 129.4 L111.3 153.4 L129.1 167.8 L146.9 179.0 L164.7 183.8 L182.4 188.6 L200.2 190.2 L218.0 191.8" stroke="#1f6fb2" stroke-width="2.5" fill="none"/>
+<text x="180.0" y="28.0" font-size="13" text-anchor="middle" fill="#141414" font-weight="700">A (l₁)</text>
+<line x1="273.0" y1="195.0" x2="441.0" y2="195.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqt)"/>
+<line x1="273.0" y1="195.0" x2="273.0" y2="27.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqt)"/>
+<line x1="273.0" y1="195.0" x2="273.0" y2="200.0" stroke="#141414" stroke-width="1.5"/>
+<text x="273.0" y="213.0" font-size="11" text-anchor="middle" fill="#141414">0</text>
+<line x1="326.3" y1="195.0" x2="326.3" y2="200.0" stroke="#141414" stroke-width="1.5"/>
+<text x="326.3" y="213.0" font-size="11" text-anchor="middle" fill="#141414">3</text>
+<line x1="379.7" y1="195.0" x2="379.7" y2="200.0" stroke="#141414" stroke-width="1.5"/>
+<text x="379.7" y="213.0" font-size="11" text-anchor="middle" fill="#141414">6</text>
+<line x1="433.0" y1="195.0" x2="433.0" y2="200.0" stroke="#141414" stroke-width="1.5"/>
+<text x="433.0" y="213.0" font-size="11" text-anchor="middle" fill="#141414">9</text>
+<line x1="268.0" y1="195.0" x2="273.0" y2="195.0" stroke="#141414" stroke-width="1.5"/>
+<text x="265.0" y="199.0" font-size="11" text-anchor="end" fill="#141414">0</text>
+<line x1="268.0" y1="115.0" x2="273.0" y2="115.0" stroke="#141414" stroke-width="1.5"/>
+<text x="265.0" y="119.0" font-size="11" text-anchor="end" fill="#141414">50</text>
+<line x1="268.0" y1="35.0" x2="273.0" y2="35.0" stroke="#141414" stroke-width="1.5"/>
+<text x="265.0" y="39.0" font-size="11" text-anchor="end" fill="#141414">100</text>
+<text x="439.0" y="227.0" font-size="13" text-anchor="end" fill="#141414" font-style="italic">iteration</text>
+<text x="281.0" y="25.0" font-size="13" text-anchor="start" fill="#141414" font-style="italic">loss</text>
+<path d="M273.0 35.0 L290.8 137.4 L308.6 174.2 L326.3 187.0 L344.1 191.8 L361.9 194.0 L379.7 194.7 L397.4 194.8 L415.2 195.0 L433.0 195.0" stroke="#1f6fb2" stroke-width="2.5" fill="none"/>
+<text x="395.0" y="28.0" font-size="13" text-anchor="middle" fill="#141414" font-weight="700">B (l₂)</text>
+<line x1="488.0" y1="195.0" x2="656.0" y2="195.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqt)"/>
+<line x1="488.0" y1="195.0" x2="488.0" y2="27.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqt)"/>
+<line x1="488.0" y1="195.0" x2="488.0" y2="200.0" stroke="#141414" stroke-width="1.5"/>
+<text x="488.0" y="213.0" font-size="11" text-anchor="middle" fill="#141414">0</text>
+<line x1="541.3" y1="195.0" x2="541.3" y2="200.0" stroke="#141414" stroke-width="1.5"/>
+<text x="541.3" y="213.0" font-size="11" text-anchor="middle" fill="#141414">3</text>
+<line x1="594.7" y1="195.0" x2="594.7" y2="200.0" stroke="#141414" stroke-width="1.5"/>
+<text x="594.7" y="213.0" font-size="11" text-anchor="middle" fill="#141414">6</text>
+<line x1="648.0" y1="195.0" x2="648.0" y2="200.0" stroke="#141414" stroke-width="1.5"/>
+<text x="648.0" y="213.0" font-size="11" text-anchor="middle" fill="#141414">9</text>
+<line x1="483.0" y1="195.0" x2="488.0" y2="195.0" stroke="#141414" stroke-width="1.5"/>
+<text x="480.0" y="199.0" font-size="11" text-anchor="end" fill="#141414">0</text>
+<line x1="483.0" y1="137.9" x2="488.0" y2="137.9" stroke="#141414" stroke-width="1.5"/>
+<text x="480.0" y="141.9" font-size="11" text-anchor="end" fill="#141414">1000</text>
+<line x1="483.0" y1="80.7" x2="488.0" y2="80.7" stroke="#141414" stroke-width="1.5"/>
+<text x="480.0" y="84.7" font-size="11" text-anchor="end" fill="#141414">2000</text>
+<text x="654.0" y="227.0" font-size="13" text-anchor="end" fill="#141414" font-style="italic">iteration</text>
+<text x="496.0" y="25.0" font-size="13" text-anchor="start" fill="#141414" font-style="italic">loss</text>
+<path d="M488.0 189.3 L505.8 186.7 L523.6 183.0 L541.3 177.9 L559.1 170.7 L576.9 159.9 L594.7 143.9 L612.4 120.7 L630.2 86.4 L648.0 42.4" stroke="#1f6fb2" stroke-width="2.5" fill="none"/>
+<text x="610.0" y="28.0" font-size="13" text-anchor="middle" fill="#141414" font-weight="700">C (l₃)</text>
+</svg>
+      </figure>
+      <ol class="opts"><li>\(l_2 \lt l_1 \lt l_3\)</li><li>\(l_1 \lt l_2 \lt l_3\)</li><li>\(l_1 = l_2 \lt l_3\)</li><li>\(l_1 = l_2 = l_3\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>On \(f(w) = w^2\) one step is \(w \leftarrow (1 - 2l)w\), so the loss is multiplied by \((1 - 2l)^2\) every step.</p>
+        <div class="work">
+          <div class="step"><div>no overshoot: \(0 \le 1 - 2l \lt 1\), i.e. \(0 \lt l \le \tfrac12\)</div><span class="why">on this range a larger \(l\) gives a smaller factor, a faster fall</span></div>
+          <div class="step"><div>A falls slowly (factor 0.64), B fast (factor 0.36) \(\Rightarrow l_1 \lt l_2\)</div><span class="why">the curves are drawn for \(l_1 = 0.1\), \(l_2 = 0.2\)</span></div>
+          <div class="step"><div>C grows: \(|1 - 2l_3| \gt 1 \Rightarrow l_3 \gt 1\)</div><span class="why">overshooting farther each step (drawn for \(l_3 = 1.1\))</span></div>
+        </div>
+        <p>So \(l_1 \lt l_2 \le \tfrac12 \lt l_3\). The no-overshoot condition matters: a factor of 0.64 also comes from \(l = 0.9\), with \(w\) changing sign every step, and then the slow curve could belong to the larger rate.</p>
+        <ul>
+          <li><strong>A ✗</strong> puts the fast curve's rate below the slow one.</li>
+          <li><strong>B ✓</strong>.</li>
+          <li><strong>C ✗</strong>, <strong>D ✗</strong> equal rates from the same start on the same loss would give identical curves.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#lr-rule">choosing \(\alpha\)</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q33" data-title="Gradient descent on a staircase loss">
+      <div class="meta"><span class="t">MCQ</span><span>Flat regions</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/05%20-%20Gradient%20Descent%20II.pdf#page=32">Hello ML · Grad. Desc. II p.32</a> <a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/06%20-%20Practice%20Problems%20III.pdf#page=33">Hello ML · Practice III p.33</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=16">Summary · Lin. Reg. p.16</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=130">Combat · Lin. Regression p.130</a></div>
+      <p>Basic gradient descent \(\theta \leftarrow \theta - \alpha J'(\theta)\) with a fixed \(\alpha > 0\) is run on the staircase-shaped loss below (flat shelves joined by slopes; the minimum is the flat stretch between \(-1\) and 1).</p>
+      <figure>
+<svg style="max-width:560px" viewBox="0 0 560 260" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="A staircase-shaped loss: flat shelves at heights 6, 4 and 2 on each side joined by slopes, with the lowest flat region between theta = -1 and 1 at height 0">
+<defs><marker id="ahqs" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker><marker id="apqs" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#c2185b"/></marker><marker id="agqs" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2f8f2f"/></marker><marker id="abqs" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#1f6fb2"/></marker></defs>
+<rect x="1.5" y="1.5" width="557" height="257" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="45.0" y1="215.0" x2="523.0" y2="215.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqs)"/>
+<line x1="45.0" y1="215.0" x2="45.0" y2="17.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqs)"/>
+<line x1="59.7" y1="215.0" x2="59.7" y2="220.0" stroke="#141414" stroke-width="1.5"/>
+<text x="59.7" y="233.0" font-size="11" text-anchor="middle" fill="#141414">−15</text>
+<line x1="133.1" y1="215.0" x2="133.1" y2="220.0" stroke="#141414" stroke-width="1.5"/>
+<text x="133.1" y="233.0" font-size="11" text-anchor="middle" fill="#141414">−10</text>
+<line x1="206.6" y1="215.0" x2="206.6" y2="220.0" stroke="#141414" stroke-width="1.5"/>
+<text x="206.6" y="233.0" font-size="11" text-anchor="middle" fill="#141414">−5</text>
+<line x1="280.0" y1="215.0" x2="280.0" y2="220.0" stroke="#141414" stroke-width="1.5"/>
+<text x="280.0" y="233.0" font-size="11" text-anchor="middle" fill="#141414">0</text>
+<line x1="353.4" y1="215.0" x2="353.4" y2="220.0" stroke="#141414" stroke-width="1.5"/>
+<text x="353.4" y="233.0" font-size="11" text-anchor="middle" fill="#141414">5</text>
+<line x1="426.9" y1="215.0" x2="426.9" y2="220.0" stroke="#141414" stroke-width="1.5"/>
+<text x="426.9" y="233.0" font-size="11" text-anchor="middle" fill="#141414">10</text>
+<line x1="500.3" y1="215.0" x2="500.3" y2="220.0" stroke="#141414" stroke-width="1.5"/>
+<text x="500.3" y="233.0" font-size="11" text-anchor="middle" fill="#141414">15</text>
+<line x1="40.0" y1="172.8" x2="45.0" y2="172.8" stroke="#141414" stroke-width="1.5"/>
+<text x="37.0" y="176.8" font-size="11" text-anchor="end" fill="#141414">2</text>
+<line x1="40.0" y1="130.6" x2="45.0" y2="130.6" stroke="#141414" stroke-width="1.5"/>
+<text x="37.0" y="134.6" font-size="11" text-anchor="end" fill="#141414">4</text>
+<line x1="40.0" y1="88.3" x2="45.0" y2="88.3" stroke="#141414" stroke-width="1.5"/>
+<text x="37.0" y="92.3" font-size="11" text-anchor="end" fill="#141414">6</text>
+<line x1="40.0" y1="46.1" x2="45.0" y2="46.1" stroke="#141414" stroke-width="1.5"/>
+<text x="37.0" y="50.1" font-size="11" text-anchor="end" fill="#141414">8</text>
+<text x="521.0" y="247.0" font-size="13" text-anchor="end" fill="#141414" font-style="italic">θ</text>
+<text x="53.0" y="15.0" font-size="13" text-anchor="start" fill="#141414" font-style="italic">J(θ)</text>
+<path d="M59.7 46.1 L89.1 88.3 L118.4 88.3 L147.8 130.6 L177.2 130.6 L206.6 172.8 L235.9 172.8 L265.3 215.0 L294.7 215.0 L324.1 172.8 L353.4 172.8 L382.8 130.6 L412.2 130.6 L441.6 88.3 L470.9 88.3 L500.3 46.1" stroke="#1f6fb2" stroke-width="3" fill="none"/>
+</svg>
+      </figure>
+      <p>(a) If \(\theta\) starts in a flat region that is not a minimum, will gradient descent terminate at a minimum? &nbsp; (b) If \(\theta\) starts in a sloped region, will it find the minimum?</p>
+      <ol class="opts"><li>Never</li><li>Maybe</li><li>Yes, with enough iterations</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) A, never; (b) B, maybe</p>
+        <p>(a) On a flat region \(J' = 0\), so \(\theta^{\text{new}} = \theta^{\text{old}} - \alpha\cdot 0 = \theta^{\text{old}}\): it never moves. <strong>A ✓</strong>; B ✗ and C ✗, since no step is ever taken.</p>
+        <p>(b) On a slope the gradient is nonzero, so it moves downhill, but it stops on whatever flat shelf it lands on. For example, starting at \(\theta = -6\) (slope \(-1\)): \(\alpha = 2\) lands at \(-4\), a flat shelf, and stays there; \(\alpha = 6\) lands at 0, the minimum. <strong>B ✓</strong>; A ✗ (it can reach the bottom), C ✗ (more iterations do not help once it is on a shelf).</p>
+        <p>Uses: <a class="xref" href="ch01.html#local-minima">flat regions</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q34" data-title="LMS: first update from w = 0">
+      <div class="meta"><span class="t">NAT</span><span>GD for linear regression</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/05%20-%20Gradient%20Descent%20II.pdf#page=23">Hello ML · Grad. Desc. II p.23–25</a> <a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/06%20-%20Practice%20Problems%20III.pdf#page=19">Hello ML · Practice III p.19–24</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=14">Summary · Lin. Reg. p.14</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=123">Combat · Lin. Regression p.123–125</a></div>
+      <p>Three training instances, each with three features and a label, are given below. Apply gradient descent with the least-mean-squares rule, starting from \(\mathbf w = [0, 0, 0]\). The error function is \(E = \frac12\sum_{i=1}^n E_i^2\), with prediction \(\hat y_i = \mathbf w^T\mathbf x_i\) (no intercept) and \(E_i = y_i - \hat y_i\). With learning rate \(\eta = 1\), what is \(\mathbf w\) after one (batch) iteration?</p>
+      <table class="rel"><tr><th>id</th><th>\(\mathbf x\)</th><th>\(y\)</th></tr><tr><td>0</td><td>\([1, 0, 1]\)</td><td>1</td></tr><tr><td>1</td><td>\([0, 1, 1]\)</td><td>0</td></tr><tr><td>2</td><td>\([1, 0, 0]\)</td><td>1</td></tr></table>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\mathbf w = [2, 0, 1]\)</p>
+        <div class="work">
+          <div class="step"><div>\(\hat y_i = 0\) for all \(i\), so \(E_i = y_i = (1, 0, 1)\)</div><span class="why">start at \(\mathbf w = 0\)</span></div>
+          <div class="step"><div>\[\nabla_{\mathbf w}E = -\textstyle\sum_i E_i\mathbf x_i\]</div><span class="why">the \(\frac12\) cancels the 2</span></div>
+          <div class="step"><div>\[\mathbf w^{\text{new}} = \mathbf 0 + 1\cdot\big([1,0,1] + [1,0,0]\big) = [2, 0, 1]\]</div><span class="why">\(\mathbf w - \eta\nabla E\); the second point has \(E_1 = 0\)</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch01.html#gd-linreg">GD for linear regression</a>, <a class="xref" href="ch01.html#loss-scale-trap">the constant in front</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q35" data-title="MSE: first update from w = 0">
+      <div class="meta"><span class="t">NAT</span><span>GD for linear regression</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/05%20-%20Gradient%20Descent%20II.pdf#page=26">Hello ML · Grad. Desc. II p.26</a> <a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/06%20-%20Practice%20Problems%20III.pdf#page=25">Hello ML · Practice III p.25–26</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=14">Summary · Lin. Reg. p.14</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=127">Combat · Lin. Regression p.127</a></div>
+      <p>Apply gradient descent to minimise the mean squared error \(\frac1n\sum_i(y_i - \hat y_i)^2\) for the data below, starting from \(\mathbf w = [0, 0]\), with \(\hat y_i = \mathbf w^T\mathbf x_i\), \(\mathbf x_i = [x_{i1}, x_{i2}]\) (no intercept). With learning rate 0.5, what is \(\mathbf w\) after one iteration?</p>
+      <table class="rel"><tr><th>\(x_1\)</th><td>2</td><td>1</td><td>3</td></tr><tr><th>\(x_2\)</th><td>3</td><td>2</td><td>1</td></tr><tr><th>\(y\)</th><td>1</td><td>0</td><td>1</td></tr></table>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\mathbf w = [5/3,\ 4/3] \approx [1.667,\ 1.333]\)</p>
+        <div class="work">
+          <div class="step"><div>\(E_i = y_i = (1, 0, 1)\)</div><span class="why">all predictions are 0 at the start</span></div>
+          <div class="step"><div>\[\textstyle\sum_iE_i\mathbf x_i = [2, 3] + [3, 1] = [5, 4] = X^TY\]</div><span class="why"></span></div>
+          <div class="step"><div>\[\nabla\text{MSE} = -\tfrac{2}{3}\textstyle\sum_iE_i\mathbf x_i = -\tfrac{2}{3}[5, 4]\]</div><span class="why">\(n = 3\)</span></div>
+          <div class="step"><div>\[\mathbf w^{\text{new}} = \mathbf 0 - 0.5\left(-\tfrac23[5, 4]\right) = \tfrac13[5, 4]\]</div><span class="why"></span></div>
+        </div>
+        <p>With the plain sum \(\sum\varepsilon_i^2\) instead, the same step would be \([5, 4]\): read which loss is used. Uses: <a class="xref" href="ch01.html#loss-scale-trap">the constant in front</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q36" data-title="Local optima, batch GD and SGD">
+      <div class="meta"><span class="t">MCQ</span><span>Convergence</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/07%20-%20Gradient%20Descent%20III.pdf#page=26">Hello ML · Grad. Desc. III p.26</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=18">Summary · Lin. Reg. p.18</a></div>
+      <p>Which statements are correct? Assume each method uses a suitable fixed learning rate, and that the convex losses are smooth and have a minimum.</p>
+      <p>(1) Minimising the sum of squared errors of a linear regression problem (design matrix of full column rank) by gradient descent can give multiple local-optimum solutions.<br>(2) For convex (bowl-shaped) losses, stochastic gradient descent is guaranteed to eventually converge to the global optimum.<br>(3) For convex losses, batch gradient descent is guaranteed to eventually converge to the global optimum, while stochastic gradient descent is not.</p>
+      <ol class="opts"><li>(1) and (2)</li><li>(1) and (3)</li><li>(1) only</li><li>(3) only</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <p>(1) ✗ the loss is convex and, with full column rank, has a single minimum. (2) ✗ with a fixed rate SGD is not guaranteed to settle; it typically keeps hovering near the optimum. (3) ✓.</p>
+        <ul><li><strong>A ✗</strong>, <strong>B ✗</strong>, <strong>C ✗</strong> each contains (1).</li><li><strong>D ✓</strong>.</li></ul>
+        <p>Without full column rank there would be a whole line of tied global minimisers. Uses: <a class="xref" href="ch01.html#linreg-gd">GD for linear regression</a>, <a class="xref" href="ch01.html#gd-types">batch vs stochastic</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q37" data-title="Two optimisation paths on contours">
+      <div class="meta"><span class="t">MCQ</span><span>Reading paths</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/07%20-%20Gradient%20Descent%20III.pdf#page=30">Hello ML · Grad. Desc. III p.30</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=20">Summary · Lin. Reg. p.20</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=137">Combat · Lin. Regression p.137</a></div>
+      <p>The figures show the contours of a loss surface and the path of the parameters for two runs of an optimisation algorithm. The star is the final parameter value.</p>
+      <figure>
+<svg style="max-width:600px" viewBox="0 0 600 300" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Two contour plots of the same loss in the (intercept, slope) plane. Path A zig-zags widely and ends at a star at the centre of the contours. Path B is smooth and nearly straight and ends at a star short of the centre">
+<defs><marker id="ahqa" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker><marker id="apqa" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#c2185b"/></marker><marker id="agqa" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2f8f2f"/></marker><marker id="abqa" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#1f6fb2"/></marker></defs>
+<rect x="1.5" y="1.5" width="597" height="297" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<ellipse cx="155.2" cy="113.0" rx="17.3" ry="12.5" fill="none" stroke="#9aa7b3" stroke-width="1.4"/>
+<ellipse cx="155.2" cy="113.0" rx="38.4" ry="27.9" fill="none" stroke="#9aa7b3" stroke-width="1.4"/>
+<ellipse cx="155.2" cy="113.0" rx="62.4" ry="45.3" fill="none" stroke="#9aa7b3" stroke-width="1.4"/>
+<ellipse cx="155.2" cy="113.0" rx="91.2" ry="66.2" fill="none" stroke="#9aa7b3" stroke-width="1.4"/>
+<ellipse cx="155.2" cy="113.0" rx="124.8" ry="90.6" fill="none" stroke="#9aa7b3" stroke-width="1.4"/>
+<path d="M270.4 179.0 L203.2 226.7 L232.0 193.7 L59.2 91.0 L88.0 72.7 L97.6 135.0 L232.0 135.0 L126.4 76.3 L184.0 142.3 L136.0 127.7 L164.8 83.7 L140.8 116.7 L153.3 102.0 L153.3 109.3" stroke="#141414" stroke-width="1.8" fill="none" stroke-linejoin="round"/>
+<text x="153.3" y="115.3" font-size="17" text-anchor="middle" fill="#c2185b">★</text>
+<line x1="40.0" y1="245.0" x2="288.0" y2="245.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqa)"/>
+<line x1="40.0" y1="245.0" x2="40.0" y2="17.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqa)"/>
+<text x="286.0" y="265.0" font-size="13" text-anchor="end" fill="#141414" font-style="italic">intercept</text>
+<text x="48.0" y="15.0" font-size="13" text-anchor="start" fill="#141414" font-style="italic">slope</text>
+<text x="160.0" y="275.0" font-size="13" text-anchor="middle" fill="#141414" font-weight="700">Path A</text>
+<ellipse cx="445.2" cy="113.0" rx="17.3" ry="12.5" fill="none" stroke="#9aa7b3" stroke-width="1.4"/>
+<ellipse cx="445.2" cy="113.0" rx="38.4" ry="27.9" fill="none" stroke="#9aa7b3" stroke-width="1.4"/>
+<ellipse cx="445.2" cy="113.0" rx="62.4" ry="45.3" fill="none" stroke="#9aa7b3" stroke-width="1.4"/>
+<ellipse cx="445.2" cy="113.0" rx="91.2" ry="66.2" fill="none" stroke="#9aa7b3" stroke-width="1.4"/>
+<ellipse cx="445.2" cy="113.0" rx="124.8" ry="90.6" fill="none" stroke="#9aa7b3" stroke-width="1.4"/>
+<path d="M560.4 179.0 L546.0 173.9 L531.6 168.0 L517.2 162.1 L502.8 157.0 L488.4 151.9 L485.5 149.7" stroke="#141414" stroke-width="1.8" fill="none" stroke-linejoin="round"/>
+<text x="485.5" y="155.7" font-size="17" text-anchor="middle" fill="#c2185b">★</text>
+<line x1="330.0" y1="245.0" x2="578.0" y2="245.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqa)"/>
+<line x1="330.0" y1="245.0" x2="330.0" y2="17.0" stroke="#141414" stroke-width="2" marker-end="url(#ahqa)"/>
+<text x="576.0" y="265.0" font-size="13" text-anchor="end" fill="#141414" font-style="italic">intercept</text>
+<text x="338.0" y="15.0" font-size="13" text-anchor="start" fill="#141414" font-style="italic">slope</text>
+<text x="450.0" y="275.0" font-size="13" text-anchor="middle" fill="#141414" font-weight="700">Path B</text>
+</svg>
+      </figure>
+      <p>(a) How many parameters does the model have? &nbsp;(1) 1 &nbsp;(2) 2 &nbsp;(3) 3 &nbsp;(4) 4<br>(b) Path A more likely came from: &nbsp;(1) gradient descent &nbsp;(2) stochastic gradient descent<br>(c) Which path got closer to the optimal solution? &nbsp;(1) Path A &nbsp;(2) Path B</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 2; (b) stochastic gradient descent; (c) Path A</p>
+        <ul>
+          <li>(a) <strong>2 ✓</strong>: the contours live in a plane with two axes, intercept and slope. 1, 3, 4 ✗.</li>
+          <li>(b) <strong>SGD ✓</strong> (the more likely source): a wandering path that crosses the contours at odd angles is typical of noisy single-point updates. Batch GD ✗: every one of its steps leaves its contour at right angles, like Path B. (Batch GD can also zig-zag in a narrow valley, but each step is still perpendicular to its contour.)</li>
+          <li>(c) <strong>Path A ✓</strong>: its star is at the centre of the contours. Path B ✗ stops short.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#gd-types">batch, mini-batch, stochastic</a>, <a class="xref" href="ch01.html#contours">contours</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q70" data-title="Steps in one epoch">
+      <div class="meta"><span class="t">Work</span><span>Epochs and steps</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/07%20-%20Gradient%20Descent%20III.pdf#page=23">Hello ML · Grad. Desc. III p.23</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=135">Combat · Lin. Regression p.135</a></div>
+      <p>A training set has \(N = 1000\) points. One epoch is one pass through the shuffled data in which every point is used exactly once; when the batch size does not divide \(N\), the last, smaller batch is kept. How many parameter updates (steps) are made in one epoch by (a) batch gradient descent, (b) mini-batch gradient descent with \(B = 100\), (c) mini-batch gradient descent with \(B = 300\), (d) stochastic gradient descent? (e) How many steps does (c) make in 5 epochs?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 1; (b) 10; (c) 4; (d) 1000; (e) 20</p>
+        <div class="work">
+          <div class="step"><div>(a) one update uses \(\sum_{i=1}^{1000}\varepsilon_i^2\)</div><span class="why">batch: 1 step per epoch</span></div>
+          <div class="step"><div>(b) \(\ell_1, \ell_2, \dots, \ell_{10}\), each over 100 points: \(1000/100 = 10\)</div><span class="why">\(B\) divides \(N\)</span></div>
+          <div class="step"><div>(c) batches of 300, 300, 300 and 100: \(\lceil 1000/300\rceil = 4\)</div><span class="why">the last, smaller batch is one more step</span></div>
+          <div class="step"><div>(d) one update per point: 1000</div><span class="why">SGD: \(N\) steps</span></div>
+          <div class="step"><div>(e) \(5 \times 4 = 20\)</div><span class="why">the same count every epoch</span></div>
+        </div>
+        <p>Writing \(N//B\) for (c) would give 3 and drop the last 100 points from every epoch.</p>
+        <p>Uses: <a class="xref" href="ch01.html#gd-types">batch, mini-batch, stochastic</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q38" data-title="Statements about (batch) gradient descent">
+      <div class="meta"><span class="t">MCQ</span><span>Gradient descent facts</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/05%20-%20Gradient%20Descent%20II.pdf#page=31">Hello ML · Grad. Desc. II p.31</a> <a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/06%20-%20Practice%20Problems%20III.pdf#page=32">Hello ML · Practice III p.32</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=16">Summary · Lin. Reg. p.16</a></div>
+      <p>Which statements about the (batch) gradient-descent algorithm are correct?</p>
+      <p>1. The parameter vector is moved in the direction of the gradient after each iteration. 2. The learning rate must be chosen so that it does not change during the optimisation. 3. The parameter vector is moved in the direction opposite to the gradient after each iteration. 4. Every update of the parameter vector uses all the training examples.</p>
+      <ol class="opts"><li>1 and 2</li><li>1 and 3</li><li>2 and 4</li><li>3 and 4</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <p>1 ✗ we move against the gradient. 2 ✗ a learning rate may change during training (schedules, decay); a fixed one is not required. 3 ✓. 4 ✓ batch GD sums over all examples.</p>
+        <ul><li><strong>A ✗</strong>, <strong>B ✗</strong>, <strong>C ✗</strong> each contains a false statement.</li><li><strong>D ✓</strong>.</li></ul>
+        <p>Uses: <a class="xref" href="ch01.html#gd-rule">update rule</a>, <a class="xref" href="ch01.html#gd-types">batch GD</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q39" data-title="How many components does the gradient have?">
+      <div class="meta"><span class="t">MCQ</span><span>Gradient size</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/07%20-%20Gradient%20Descent%20III.pdf#page=28">Hello ML · Grad. Desc. III p.28</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=19">Summary · Lin. Reg. p.19</a></div>
+      <p>For a model with \(K\) parameters and a dataset of \(n\) points in \(d\) dimensions, how many dimensions does the gradient of the loss have?</p>
+      <ol class="opts"><li>1</li><li>\(K\)</li><li>\(K + 1\)</li><li>\(d\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <ul>
+          <li><strong>A ✗</strong> the loss is a scalar, but its gradient has one component per parameter.</li>
+          <li><strong>B ✓</strong> \(\nabla L \in \mathbb R^K\).</li>
+          <li><strong>C ✗</strong> an intercept, if any, is already one of the \(K\) parameters.</li>
+          <li><strong>D ✗</strong> the number of features need not equal the number of parameters (with an intercept \(K = d + 1\)).</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#gradient-def">gradient</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q40" data-title="Does each SGD step lower the loss?">
+      <div class="meta"><span class="t">MCQ</span><span>SGD</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/07%20-%20Gradient%20Descent%20III.pdf#page=28">Hello ML · Grad. Desc. III p.28</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=19">Summary · Lin. Reg. p.19</a></div>
+      <p>Each iteration of stochastic gradient descent:</p>
+      <ol class="opts"><li>strictly increases the loss</li><li>strictly decreases the loss</li><li>may increase or decrease the loss</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <ul><li><strong>A ✗</strong>, <strong>B ✗</strong> neither is guaranteed.</li><li><strong>C ✓</strong> a step that helps one point may hurt the others, so the full loss can go up or down.</li></ul>
+        <p>Uses: <a class="xref" href="ch01.html#gd-types">stochastic GD</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q41" data-title="Update rule for 1/(1 + e^{yF})">
+      <div class="meta"><span class="t">MCQ</span><span>Chain rule, update sign</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=110">Combat · Lin. Regression p.110–111</a></div>
+      <p>In a binary classification problem the prediction function is \(F(x) = w_0 + \sum_{j=1}^d w_jx_j\), with labels \(y^i \in \{-1, +1\}\). The loss for a sample \((x^i, y^i)\) is \(L = \dfrac{1}{1 + \exp(y^iF(x^i))}\), summed over the samples. Which is the gradient-descent update for \(w_k\) (\(k = 1, \dots, d\)) with learning rate \(\eta\)?</p>
+      <ol class="opts"><li>\(w_k^{(t+1)} = w_k^{(t)} - \eta\sum_iy^ix_k^i\)</li><li>\(w_k^{(t+1)} = w_k^{(t)} + \eta\sum_iy^ix_k^i\dfrac{1}{1 + \exp(y^iF(x^i))}\)</li><li>\(w_k^{(t+1)} = w_k^{(t)} - \eta\sum_iy^ix_k^i\dfrac{\exp(y^iF(x^i))}{(1 + \exp(y^iF(x^i)))^2}\)</li><li>\(w_k^{(t+1)} = w_k^{(t)} + \eta\sum_iy^ix_k^i\dfrac{\exp(y^iF(x^i))}{(1 + \exp(y^iF(x^i)))^2}\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <div class="work">
+          <div class="step"><div>\[\frac{\partial L}{\partial F} = -\frac{y\,e^{yF}}{(1 + e^{yF})^2}\]</div><span class="why">derivative of \((1 + e^{yF})^{-1}\)</span></div>
+          <div class="step"><div>\[\frac{\partial L}{\partial w_k} = \frac{\partial L}{\partial F}\cdot x_k = -\frac{y\,x_k\,e^{yF}}{(1 + e^{yF})^2}\]</div><span class="why">\(\partial F/\partial w_k = x_k\)</span></div>
+          <div class="step"><div>\[w_k \leftarrow w_k - \eta\sum_i\frac{\partial L_i}{\partial w_k} = w_k + \eta\sum_iy^ix_k^i\frac{e^{y^iF(x^i)}}{(1 + e^{y^iF(x^i)})^2}\]</div><span class="why">minus a negative gives plus</span></div>
+        </div>
+        <ul>
+          <li><strong>A ✗</strong> no derivative of the loss at all.</li>
+          <li><strong>B ✗</strong> the factor is the loss itself, not its derivative.</li>
+          <li><strong>C ✗</strong> right magnitude, wrong sign: this is ascent.</li>
+          <li><strong>D ✓</strong>.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#gd-rule">update rule</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q72" data-title="Which L.I.N.E. assumption fails?">
+      <div class="meta"><span class="t">Work</span><span>L.I.N.E. assumptions</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=20">Combat · LogReg &amp; SVM p.20</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=23">Combat · LogReg &amp; SVM p.23–24</a></div>
+      <p>Least squares is the maximum-likelihood fit when the errors \(\varepsilon_i = y_i - \hat y_i\) satisfy the L.I.N.E. assumptions. For each situation, name the assumption that fails. (a) The model is \(\hat y = w_0 + e^{w_1x}\). (b) The data is recorded day by day, and today's error tends to have the same sign as yesterday's. (c) The spread of the errors grows as \(x\) grows. (d) The errors follow the exponential density \(\lambda e^{-\lambda\varepsilon}\), \(\varepsilon \ge 0\). In case (d), is least squares still the maximum-likelihood fit?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) Linearity; (b) Independence; (c) Equal variance; (d) Normality, and no: the maximum-likelihood fit becomes "minimise \(\sum(y_i - \hat y_i)\) with the line at or below every point"</p>
+        <ul>
+          <li><strong>(a) Linearity</strong> means linear in the <strong>parameters</strong>. \(e^{w_1x}\) is not linear in \(w_1\). (By contrast \(w_0 + w_1\log x\) is fine.)</li>
+          <li><strong>(b) Independence</strong>: errors that follow each other in time are correlated (autocorrelation). The likelihood is a product of densities only because the errors are independent.</li>
+          <li><strong>(c) Equal variance</strong> (homoscedasticity): one common \(\sigma^2\) is what lets the factor \(\frac{1}{2\sigma^2}\) come out of the sum; with a different \(\sigma_i^2\) for each point, each squared error would get its own weight.</li>
+          <li><strong>(d) Normality</strong>: the square comes from the \(\varepsilon^2\) in the normal exponent. With the exponential density the log-likelihood has \(-\lambda\sum\varepsilon_i\) instead, and every residual must be \(\ge 0\).</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#line-table">L.I.N.E.</a>, <a class="xref" href="ch01.html#mle-sse">least squares is maximum likelihood</a>, <a class="xref" href="ch01.html#other-noise">other noise, other loss</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q42" data-title="Laplace noise: which statements hold?">
+      <div class="meta"><span class="t">MSQ</span><span>Noise model → loss</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=21">Combat · LogReg &amp; SVM p.21–22</a></div>
+      <p>A linear regression model \(y_i = wx_i + \epsilon_i\) is trained on \(\{(x_i, y_i)\}_{i=1}^n\). Instead of Gaussian noise, the \(\epsilon_i\) are assumed i.i.d. Laplace (double exponential) with density \(f(\epsilon) = \frac{1}{2b}\exp(-|\epsilon|/b)\), \(b > 0\) a constant. Which statements are correct?</p>
+      <ol class="opts"><li>The maximum-likelihood estimate of \(w\) is the same as minimising the sum of absolute errors \(\sum|y_i - wx_i|\).</li><li>The fitted line is more sensitive to outliers than with Gaussian noise.</li><li>If \(x_i = 1\) for all \(i\), the optimal \(w\) is the median of \(y_1, \dots, y_n\).</li><li>The resulting loss is differentiable everywhere, so it is easier to solve by gradient descent than ordinary least squares.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C</p>
+        <div class="work">
+          <div class="step"><div>\[\arg\max_w\prod_i\tfrac{1}{2b}e^{-|y_i - wx_i|/b}\]</div><span class="why">conditional likelihood</span></div>
+          <div class="step"><div>\[= \arg\max_w\Big(n\log\tfrac{1}{2b} - \tfrac1b\textstyle\sum_i|y_i - wx_i|\Big)\]</div><span class="why">take the log</span></div>
+          <div class="step"><div>\[= \arg\min_w\textstyle\sum_i|y_i - wx_i|\]</div><span class="why">drop the constant; \(\frac1b > 0\)</span></div>
+        </div>
+        <ul>
+          <li><strong>A ✓</strong> shown above.</li>
+          <li><strong>B ✗</strong> absolute errors grow linearly, squares quadratically: a large residual pulls the squared-error fit much harder. The Laplace fit is <em>less</em> sensitive.</li>
+          <li><strong>C ✓</strong> \(\sum|y_i - w|\) is minimised by a median (with an even \(n\), any value between the two middle ones).</li>
+          <li><strong>D ✗</strong> \(|\cdot|\) has a corner where a residual is 0.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#other-noise">other noise, other loss</a>, <a class="xref" href="ch10.html#l1-median">absolute values give the median</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch01-q43" data-title="Exponential noise: where does the line sit?">
+      <div class="meta"><span class="t">MSQ</span><span>Noise model → loss</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=23">Combat · LogReg &amp; SVM p.23–24</a></div>
+      <p>A dataset \(\{(\mathbf x^{(i)}, y^{(i)})\}_{i=1}^m\) is modelled by \(y = \mathbf w^T\mathbf x + \epsilon\), where \(\mathbf x\) includes a constant 1 (so the model has an intercept). Instead of Gaussian noise, the errors are independent and follow an exponential distribution: \(f(\epsilon) = \lambda e^{-\lambda\epsilon}\) for \(\epsilon \ge 0\) and \(f(\epsilon) = 0\) for \(\epsilon \lt 0\), with \(\lambda \gt 0\). The parameters are fitted by maximum likelihood. Which statements must hold for the fitted line?</p>
+      <ol class="opts"><li>The fitted line lies below or touches every data point, and never passes above any of them.</li><li>The fitted line passes through the mean of the data points.</li><li>The model cannot predict a value higher than the observed value at any training point.</li><li>Half the points are above the line and half below.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C</p>
+        <div class="work">
+          <div class="step"><div>\[\prod_i\lambda e^{-\lambda(y_i - \mathbf w^T\mathbf x^i)}\ \text{ if every } y_i - \mathbf w^T\mathbf x^i \ge 0,\ \text{ else } 0\]</div><span class="why">a negative residual has density 0, so the likelihood would be 0</span></div>
+          <div class="step"><div>\[\Rightarrow\ \min_{\mathbf w}\textstyle\sum_i(y_i - \mathbf w^T\mathbf x^i)\ \text{ subject to } y_i \ge \hat y_i \text{ for all } i\]</div><span class="why">take the log</span></div>
+        </div>
+        <ul>
+          <li><strong>A ✓</strong> every residual is \(\ge 0\).</li>
+          <li><strong>B ✗</strong> the line sits at or below every point, so at the mean point it is at or below \(\bar y\), with equality only when every point lies on the line.</li>
+          <li><strong>C ✓</strong> same constraint, \(\hat y_i \le y_i\).</li>
+          <li><strong>D ✗</strong> no point is below the line.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#other-noise">other noise, other loss</a></p>
+      </details>
+    </div>
+
+    <!-- ======================= EXTRA ======================= -->
+    <h2 id="extra">Extra practice</h2>
+
+    <div class="q extra" id="ch01-q44" data-title="Which tasks are classification?">
+      <div class="meta"><span class="t">MSQ</span><span>Regression vs classification</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/01%20-%20Say%20Hi%20to%20ML.pdf#page=89">Hello ML · Say Hi p.89</a></div>
+      <p>Which of the following are classification tasks? (For (d), assume there are no labelled examples of abnormal points.)</p>
+      <ol class="opts"><li>Predicting the outcome of an election.</li><li>Predicting the weight of a giraffe based on its height.</li><li>Predicting the emotion conveyed by a sentence.</li><li>Identifying abnormal data points.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C</p>
+        <ul>
+          <li><strong>A ✓</strong> the outcome is a category.</li>
+          <li><strong>B ✗</strong> weight is continuous: regression.</li>
+          <li><strong>C ✓</strong> emotion is one of a set of classes.</li>
+          <li><strong>D ✗</strong> with no labels this is finding unusual points in unlabelled data, an unsupervised task. (With labelled normal / abnormal examples it would be classification.)</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#reg-vs-cls">regression vs classification</a>, <a class="xref" href="ch01.html#types">supervised vs unsupervised</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q45" data-title="Nature of the regression output">
+      <div class="meta"><span class="t">MCQ</span><span>Regression output</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/02%20-%20Simple%20Linear%20Regression%20and%20Practice.pdf#page=41">Hello ML · Simple LinReg p.41</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=4">Summary · Lin. Reg. p.4</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=29">Combat · Lin. Regression p.29</a></div>
+      <p>In regression analysis, what is the nature of the output variable?</p>
+      <ol class="opts"><li>Discrete categories (class labels)</li><li>Continuous and confined within a specific range</li><li>Continuous (a numeric quantity)</li><li>Can be either class labels or numeric values</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <ul><li><strong>A ✗</strong> class labels mean classification.</li><li><strong>B ✗</strong> no fixed range is required.</li><li><strong>C ✓</strong> a number on a scale; a count, such as ice creams sold, is treated the same way.</li><li><strong>D ✗</strong> the output type is exactly what separates the two tasks.</li></ul>
+        <p>Uses: <a class="xref" href="ch01.html#reg-vs-cls">regression vs classification</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q46" data-title="Slope from the mean point">
+      <div class="meta"><span class="t">NAT</span><span>Mean point on the line</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/02%20-%20Simple%20Linear%20Regression%20and%20Practice.pdf#page=42">Hello ML · Simple LinReg p.42</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=4">Summary · Lin. Reg. p.4</a></div>
+      <p>For the least-squares line \(y = a + bx\), the mean of \(X\) is 3.00, the mean of \(Y\) is 4.00, and \(a = 2.00\). What is the slope \(b\)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(b = \tfrac23 \approx 0.667\)</p>
+        <div class="work"><div class="step"><div>\[\bar y = a + b\bar x \;\Rightarrow\; b = \frac{4 - 2}{3} = \frac23\]</div><span class="why">the line passes through \((\bar x, \bar y)\)</span></div></div>
+        <p>Uses: <a class="xref" href="ch01.html#remember">bar equations</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q47" data-title="MSE of ŷ = 2x + 1, labels (3, 4, 8, 7)">
+      <div class="meta"><span class="t">MCQ</span><span>Mean squared error</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=4">Summary · Lin. Reg. p.4</a></div>
+      <p>For \(X = [1, 2, 3, 4]^T\) and \(Y = [3, 4, 8, 7]^T\), the model is \(\hat y = 2x + 1\). What is the mean squared error?</p>
+      <ol class="opts"><li>0.75</li><li>1.5</li><li>2.5</li><li>3.0</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <div class="work">
+          <div class="step"><div>\(\hat y = [3, 5, 7, 9]\), residuals \(y - \hat y = [0, -1, 1, -2]\)</div><span class="why"></span></div>
+          <div class="step"><div>\[\text{MSE} = \tfrac14(0 + 1 + 1 + 4) = 1.5\]</div><span class="why">divide by \(n = 4\)</span></div>
+        </div>
+        <ul><li><strong>A ✗</strong> 0.75 would be SSE/8.</li><li><strong>B ✓</strong> SSE/\(n\) = 6/4.</li><li><strong>C ✗</strong> 2.5 is not 6 divided by 4.</li><li><strong>D ✗</strong> 3.0 is SSE/2, not SSE/\(n\).</li></ul>
+        <p>Uses: <a class="xref" href="ch01.html#mse-same">mean squared error</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q48" data-title="MSE of ŷ = 2x + 1, labels (3, 4, 8, 11)">
+      <div class="meta"><span class="t">MCQ</span><span>Mean squared error</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/02%20-%20Simple%20Linear%20Regression%20and%20Practice.pdf#page=43">Hello ML · Simple LinReg p.43</a></div>
+      <p>For \(X = [1, 2, 3, 4]^T\) and \(Y = [3, 4, 8, 11]^T\), the model is \(\hat y = 2x + 1\). What is the mean squared error?</p>
+      <ol class="opts"><li>0.75</li><li>1.5</li><li>2.5</li><li>3.0</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <div class="work"><div class="step"><div>residuals \([0, -1, 1, 2]\); \(\text{MSE} = \tfrac{0 + 1 + 1 + 4}{4} = 1.5\)</div><span class="why">the sign of the last residual does not matter once squared</span></div></div>
+        <ul><li><strong>A ✗</strong> 0.75 would be SSE/8.</li><li><strong>B ✓</strong> SSE/\(n\) = 6/4.</li><li><strong>C ✗</strong> 2.5 is not 6 divided by 4.</li><li><strong>D ✗</strong> 3.0 is SSE/2, not SSE/\(n\).</li></ul>
+        <p>Uses: <a class="xref" href="ch01.html#mse-same">mean squared error</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q49" data-title="Driving hours and back pain (48 variant)">
+      <div class="meta"><span class="t">MCQ</span><span>Simple linear regression</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=6">Summary · Lin. Reg. p.6</a></div>
+      <p>A study relates hours spent driving \(X\) to a back-pain risk score \(Y\) (0 to 100). Fit a least-squares line and estimate the risk score for 20 hours of driving. Which value is closest?</p>
+      <table class="rel"><tr><th>\(X\)</th><td>10</td><td>9</td><td>2</td><td>15</td><td>10</td><td>16</td><td>11</td><td>16</td></tr><tr><th>\(Y\)</th><td>95</td><td>80</td><td>10</td><td>45</td><td>45</td><td>48</td><td>38</td><td>93</td></tr></table>
+      <ol class="opts"><li>79.42</li><li>108.33</li><li>104.33</li><li>82.38</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <div class="work">
+          <div class="step"><div>\(\bar x = 11.125\), \(\bar y = 56.75\)</div><span class="why">\(n = 8\)</span></div>
+          <div class="step"><div>\[b = \frac{438.25}{152.875} \approx 2.867\]</div><span class="why">Cov / Var (centred sums)</span></div>
+          <div class="step"><div>\[a = 56.75 - 2.867 \times 11.125 \approx 24.86\]</div><span class="why">through \((\bar x, \bar y)\)</span></div>
+          <div class="step"><div>\[\hat y(20) \approx 24.86 + 2.867 \times 20 \approx 82.19\]</div><span class="why"></span></div>
+        </div>
+        <ul><li><strong>A ✗</strong>, <strong>B ✗</strong>, <strong>C ✗</strong> farther away.</li><li><strong>D ✓</strong> 82.38 is the closest.</li></ul>
+        <p>Uses: <a class="xref" href="ch01.html#bar-equations">Cov / Var</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q50" data-title="Driving hours and back pain (98 variant)">
+      <div class="meta"><span class="t">MCQ</span><span>Simple linear regression</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/02%20-%20Simple%20Linear%20Regression%20and%20Practice.pdf#page=48">Hello ML · Simple LinReg p.48</a></div>
+      <p>Same study, with the sixth risk score 98 instead of 48. Fit a least-squares line and estimate the risk score for 20 hours of driving. Which value is closest?</p>
+      <table class="rel"><tr><th>\(X\)</th><td>10</td><td>9</td><td>2</td><td>15</td><td>10</td><td>16</td><td>11</td><td>16</td></tr><tr><th>\(Y\)</th><td>95</td><td>80</td><td>10</td><td>45</td><td>45</td><td>98</td><td>38</td><td>93</td></tr></table>
+      <ol class="opts"><li>79.42</li><li>108.38</li><li>104.38</li><li>82.38</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <div class="work">
+          <div class="step"><div>\(\bar x = 11.125\), \(\bar y = 63\)</div><span class="why"></span></div>
+          <div class="step"><div>\[b = \frac{682}{152.875} \approx 4.461\]</div><span class="why">Cov / Var (centred sums)</span></div>
+          <div class="step"><div>\[a = 63 - 4.461 \times 11.125 \approx 13.37\]</div><span class="why">through \((\bar x, \bar y)\)</span></div>
+          <div class="step"><div>\[\hat y(20) \approx 13.37 + 4.461 \times 20 \approx 102.59\]</div><span class="why"></span></div>
+        </div>
+        <ul><li><strong>A ✗</strong>, <strong>D ✗</strong> too low.</li><li><strong>B ✗</strong> farther (5.79 away).</li><li><strong>C ✓</strong> 104.38 is the closest (1.79 away).</li></ul>
+        <p>Uses: <a class="xref" href="ch01.html#bar-equations">Cov / Var</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q51" data-title="Shift by (α, β) when only w₁ ≠ b₁ is known">
+      <div class="meta"><span class="t">Work</span><span>Data changes: shift</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=5">Summary · Lin. Reg. p.5</a></div>
+      <p>A least-squares model \(y = w_1x + b_1\) is fitted to \(D_1 = \{(x^{(i)}, y^{(i)})\}_{i=1}^m\), which has at least two different \(x\) values. Then \(D_2 = \{(x^{(i)} + \alpha, y^{(i)} + \beta)\}\) with \(\alpha, \beta > 0\), and \(y = w_2x + b_2\) is fitted to \(D_2\). You are told only that \(w_1 \ne b_1\). What can you say about \(w_2\) and \(b_2\)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(w_2 = w_1\) always; \(b_2 = b_1 + \beta - w_1\alpha\), which differs from \(b_1\) unless \(\beta = w_1\alpha\)</p>
+        <div class="work">
+          <div class="step"><div>centred values unchanged ⇒ \(w_2 = w_1\)</div><span class="why">Cov/Var</span></div>
+          <div class="step"><div>\[\bar y + \beta = w_1(\bar x + \alpha) + b_2 \;\Rightarrow\; b_2 = b_1 + \beta - w_1\alpha\]</div><span class="why"></span></div>
+        </div>
+        <p>The condition \(w_1 \ne b_1\) says nothing about whether \(\beta = w_1\alpha\). So "\(w_1 = w_2,\ b_1 \ne b_2\)" is the usual case, but "\(w_1 = w_2,\ b_1 = b_2\)" is possible when \(\beta = w_1\alpha\). The clean version of this question states \(\beta \ne w_1\alpha\) (<a class="xref" href="#ch01-q12">core question 12</a>). Uses: <a class="xref" href="ch01.html#data-changes">how the fit reacts</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q52" data-title="Fit ŷ = w₀ + w₁x to points on a line">
+      <div class="meta"><span class="t">NAT</span><span>Simple linear regression</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=10">Summary · Lin. Reg. p.10</a></div>
+      <p>Find the \(w_0, w_1\) of \(\hat y = w_0 + w_1x\) that minimise the MSE for \(x = 1, 2, 3, 4\) and \(y = 5, 6, 7, 8\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(w_0 = 4\), \(w_1 = 1\)</p>
+        <div class="work">
+          <div class="step"><div>\[\bar x = 2.5,\ \bar y = 6.5,\qquad w_1 = \frac{\sum(x - \bar x)(y - \bar y)}{\sum(x - \bar x)^2} = \frac{5}{5} = 1\]</div><span class="why"></span></div>
+          <div class="step"><div>\[w_0 = 6.5 - 2.5 = 4\]</div><span class="why">the points lie exactly on \(y = 4 + x\): MSE = 0</span></div>
+        </div>
+        <p>Compare the log model on the same data, <a class="xref" href="#ch01-q11">core question 11</a>. Uses: <a class="xref" href="ch01.html#bar-equations">bar equations</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q53" data-title="Three vector gradients">
+      <div class="meta"><span class="t">Work</span><span>Vector derivatives</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/03%20-%20Normal%20Equation.pdf#page=13">Hello ML · Normal Eq. p.13–15</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=7">Summary · Lin. Reg. p.7</a></div>
+      <p>With \(\mathbf x, \mathbf y\) vectors and \(A\) a matrix of matching size, find \(\nabla_{\mathbf x}f\) for (a) \(f = \mathbf y^T\mathbf y - \mathbf y^TA\mathbf x\), (b) \(f = -\mathbf x^TA^T\mathbf y\), (c) \(f = \mathbf x^TA^TA\mathbf x\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) \(-A^T\mathbf y\); (b) \(-A^T\mathbf y\); (c) \(2A^TA\mathbf x\)</p>
+        <div class="work">
+          <div class="step"><div>(a) \(\nabla(\mathbf y^T\mathbf y) = 0\), \(\nabla(-\mathbf y^TA\mathbf x) = -(\mathbf y^TA)^T = -A^T\mathbf y\)</div><span class="why">constant; linear term with \(\mathbf x\) on the right</span></div>
+          <div class="step"><div>(b) \(-\mathbf x^T(A^T\mathbf y)\) is linear with coefficient vector \(-A^T\mathbf y\)</div><span class="why">\(\nabla(\mathbf x^T\alpha) = \alpha\)</span></div>
+          <div class="step"><div>(c) \(C = A^TA\) is symmetric ⇒ \((C + C^T)\mathbf x = 2A^TA\mathbf x\)</div><span class="why">quadratic form</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch01.html#key-results">three gradients</a>, <a class="xref" href="ch01.html#transpose-thumb">linear-term rule</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q54" data-title="Normal equation, second label 0.03">
+      <div class="meta"><span class="t">NAT</span><span>Normal equation</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=9">Summary · Lin. Reg. p.9</a></div>
+      <p>Estimate \(w_1, w_2\) of \(f_{\mathbf w}(\mathbf x) = w_1x_1 + w_2x_2\) (no intercept) by minimising the mean squared error on the data below (four decimal places).</p>
+      <table class="rel">
+        <tr><th>\(x_1\)</th><td>−3.5</td><td>2.1</td><td>−4.3</td><td>1.7</td><td>0.1</td></tr>
+        <tr><th>\(x_2\)</th><td>1.9</td><td>−3.3</td><td>5.1</td><td>2.2</td><td>−0.1</td></tr>
+        <tr><th>\(y\)</th><td>0.21</td><td>0.03</td><td>0.97</td><td>0.98</td><td>0.45</td></tr>
+      </table>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(w_1 \approx 0.1282\), \(w_2 \approx 0.2520\)</p>
+        <div class="work">
+          <div class="step"><div>\[X^TX = \begin{bmatrix}38.05 & -31.78\\ -31.78 & 45.36\end{bmatrix},\qquad X^TY = \begin{bmatrix}-3.132\\ 7.358\end{bmatrix}\]</div><span class="why">only \(y_2\) changed, so only \(X^TY\) changes; \(\det = 715.9796\)</span></div>
+          <div class="step"><div>\[w_1 = \frac{91.76972}{715.9796} \approx 0.1282\]</div><span class="why">numerator \(45.36(-3.132) + 31.78(7.358)\)</span></div>
+          <div class="step"><div>\[w_2 = \frac{180.43694}{715.9796} \approx 0.2520\]</div><span class="why">numerator \(31.78(-3.132) + 38.05(7.358)\)</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch01.html#normal-eq">normal equation</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q55" data-title="Scaling with an intercept, one feature, different factors">
+      <div class="meta"><span class="t">Work</span><span>Feature scaling</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=77">Combat · Lin. Regression p.77</a></div>
+      <p>The model \(\hat y = w_0 + w_1x_1 + \cdots + w_dx_d\) is fitted by least squares (\(X^TX\) invertible). After refitting, how do the training predictions change if (a) every input feature is multiplied by \(c > 0\); (b) only the first feature is multiplied by \(c > 0\); (c) the first feature is multiplied by \(c_1\) and the second by \(c_2\) (both nonzero)? Prove the general case.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: in all three cases the predictions are unchanged</p>
+        <div class="work">
+          <div class="step"><div>\(X_{\text{new}} = XD\), \(D = \operatorname{diag}(1, c_1, c_2, \dots)\)</div><span class="why">the ones column gets factor 1; unscaled features get 1</span></div>
+          <div class="step"><div>\[\mathbf w_{\text{new}} = (DX^TXD)^{-1}DX^TY\]</div><span class="why">\(X_{\text{new}}^T = DX^T\), since \(D^T = D\)</span></div>
+          <div class="step"><div>\[= D^{-1}(X^TX)^{-1}D^{-1}D\,X^TY = D^{-1}\mathbf w\]</div><span class="why">\((ABC)^{-1} = C^{-1}B^{-1}A^{-1}\); \(D\) invertible</span></div>
+          <div class="step"><div>\[\hat Y_{\text{new}} = XD\,D^{-1}\mathbf w = X\mathbf w = \hat Y\]</div><span class="why"></span></div>
+        </div>
+        <p>(a) \(w_0\) is unchanged and every other weight is divided by \(c\). (b) Only \(w_1\) is divided by \(c\). (c) \(w_1/c_1\), \(w_2/c_2\). Uses: <a class="xref" href="ch01.html#scaling">scaling the features</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q56" data-title="Gradient of the log-cosh loss">
+      <div class="meta"><span class="t">Work</span><span>Chain rule</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/04%20-%20Normal%20Equation%20II%20and%20Gradient.pdf#page=41">Hello ML · Normal Eq. II p.41–44</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=12">Summary · Lin. Reg. p.12</a></div>
+      <p>For the \(i\)-th data point, \(\ell = \ln\big(\cosh(\hat y^{(i)} - y^{(i)})\big)\) (natural log) with \(\hat y^{(i)} = \mathbf w^T\mathbf x^{(i)}\). Find \(\nabla_{\mathbf w}\ell\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\nabla_{\mathbf w}\ell = \tanh(\hat y^{(i)} - y^{(i)})\,\mathbf x^{(i)}\)</p>
+        <div class="work">
+          <div class="step"><div>\[\frac{d}{du}\ln\cosh u = \frac{\sinh u}{\cosh u} = \tanh u\]</div><span class="why">\(u = \hat y^{(i)} - y^{(i)}\)</span></div>
+          <div class="step"><div>\[\nabla_{\mathbf w}u = \nabla_{\mathbf w}(\mathbf w^T\mathbf x^{(i)}) = \mathbf x^{(i)}\]</div><span class="why">linear form</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch01.html#linear-form">linear form</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q57" data-title="Gradient and update for Σ log(1 + wᵀxᵢ)">
+      <div class="meta"><span class="t">Work</span><span>Chain rule, update</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/04%20-%20Normal%20Equation%20II%20and%20Gradient.pdf#page=48">Hello ML · Normal Eq. II p.48</a> <a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/04%20-%20Normal%20Equation%20II%20and%20Gradient.pdf#page=90">Hello ML · Normal Eq. II p.90</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=13">Summary · Lin. Reg. p.13</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=109">Combat · Lin. Regression p.109</a></div>
+      <p>For inputs \(\mathbf x_i \in \mathbb R^d\) and weights \(\mathbf w \in \mathbb R^d\), \(L(\mathbf w) = \sum_{i=1}^n\ln(1 + \mathbf w^T\mathbf x_i)\) (natural log), for weights with \(1 + \mathbf w^T\mathbf x_i \gt 0\) for every \(i\). (a) Derive \(\nabla L(\mathbf w)\). (b) Write the gradient-descent update with learning rate \(\eta\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) \(\nabla L = \sum_i\dfrac{\mathbf x_i}{1 + \mathbf w^T\mathbf x_i}\); (b) \(\mathbf w^{\text{new}} = \mathbf w^{\text{old}} - \eta\sum_i\dfrac{\mathbf x_i}{1 + \mathbf w^{\text{old}\,T}\mathbf x_i}\)</p>
+        <div class="work">
+          <div class="step"><div>\[\frac{d}{du}\ln(1 + u) = \frac{1}{1 + u},\qquad \nabla_{\mathbf w}(\mathbf w^T\mathbf x_i) = \mathbf x_i\]</div><span class="why">chain rule, term by term</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch01.html#gd-rule">update rule</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q58" data-title="Gradient for a sine model">
+      <div class="meta"><span class="t">Work</span><span>Chain rule</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/04%20-%20Normal%20Equation%20II%20and%20Gradient.pdf#page=53">Hello ML · Normal Eq. II p.53</a></div>
+      <p>For data \(\{(x_i, y_i)\}_{i=1}^n\) and \(L(\mathbf w) = \frac1n\sum_{i=1}^n\big(y_i - \sin(w_0 + w_1x_i)\big)^2\), find the gradient with respect to \(\mathbf w = [w_0, w_1]\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\nabla L = -\dfrac2n\sum_i\big(y_i - \sin z_i\big)\cos z_i\begin{bmatrix}1\\ x_i\end{bmatrix}\), with \(z_i = w_0 + w_1x_i\)</p>
+        <div class="work">
+          <div class="step"><div>\[\frac{\partial}{\partial w_j}(y_i - \sin z_i)^2 = 2(y_i - \sin z_i)(-\cos z_i)\frac{\partial z_i}{\partial w_j}\]</div><span class="why">chain rule twice</span></div>
+          <div class="step"><div>\(\partial z_i/\partial w_0 = 1\), \(\partial z_i/\partial w_1 = x_i\)</div><span class="why"></span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch01.html#gd-linreg">component-wise gradient</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q59" data-title="Gradient of 1/(1 + e^{yF})">
+      <div class="meta"><span class="t">Work</span><span>Chain rule</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/04%20-%20Normal%20Equation%20II%20and%20Gradient.pdf#page=54">Hello ML · Normal Eq. II p.54</a></div>
+      <p>Let \(F(x) = w_0 + \sum_{j=1}^dw_jx_j\) and \(L(y^i, F(x^i)) = \dfrac{1}{1 + \exp(y^iF(x^i))}\), where \(d\) is the number of features and \(i\) indexes the training sample. Find the gradient of \(L\) with respect to \(\mathbf w = (w_0, w_1, \dots, w_d)\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(\nabla_{\mathbf w}L = -\dfrac{y^i\,e^{y^iF(x^i)}}{(1 + e^{y^iF(x^i)})^2}\,(1, x_1^i, \dots, x_d^i)^T\)</p>
+        <div class="work">
+          <div class="step"><div>\[\frac{\partial L}{\partial F} = -\frac{y\,e^{yF}}{(1 + e^{yF})^2}\]</div><span class="why">derivative of \((1 + e^{yF})^{-1}\)</span></div>
+          <div class="step"><div>\(\partial F/\partial w_0 = 1\), \(\partial F/\partial w_j = x_j\)</div><span class="why"></span></div>
+        </div>
+        <p>The update built from this is <a class="xref" href="#ch01-q41">core question 41</a>. Uses: <a class="xref" href="ch01.html#gd-rule">update rule</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q60" data-title="Which statements about GD are true?">
+      <div class="meta"><span class="t">MSQ</span><span>Gradient descent facts</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/07%20-%20Gradient%20Descent%20III.pdf#page=27">Hello ML · Grad. Desc. III p.27</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=18">Summary · Lin. Reg. p.18</a></div>
+      <p>Which statements about gradient descent are true?</p>
+      <ol class="opts"><li>Gradient descent can be slow to run on datasets with a large number of samples.</li><li>When training, we should not update the bias term (intercept) using gradient descent.</li><li>Reducing the learning rate does not always guarantee a reduction in error.</li><li>Gradient descent needs only one update step to converge, unlike stochastic gradient descent.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C</p>
+        <ul>
+          <li><strong>A ✓</strong> every batch step sums over all samples.</li>
+          <li><strong>B ✗</strong> the intercept is a parameter like any other and is updated.</li>
+          <li><strong>C ✓</strong> on \(f = x^2\) from \(x = 2\): \(\alpha = 0.5\) lands at 0 (\(f = 0\)), but the smaller \(\alpha = 0.25\) lands at 1 (\(f = 1\)).</li>
+          <li><strong>D ✗</strong> it is iterative.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#learning-rate">learning rate</a>, <a class="xref" href="ch01.html#gd-types">batch GD</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q61" data-title="What gradient descent is for">
+      <div class="meta"><span class="t">MCQ</span><span>Gradient descent</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/07%20-%20Gradient%20Descent%20III.pdf#page=28">Hello ML · Grad. Desc. III p.28</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=18">Summary · Lin. Reg. p.18</a></div>
+      <p>In modelling, gradient descent is used to:</p>
+      <ol class="opts"><li>compute the loss</li><li>maximise the gradient of the loss</li><li>maximise the loss</li><li>minimise the loss</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <ul><li><strong>A ✗</strong> computing the loss is a step, not the goal.</li><li><strong>B ✗</strong>, <strong>C ✗</strong> it goes downhill.</li><li><strong>D ✓</strong>.</li></ul>
+        <p>Uses: <a class="xref" href="ch01.html#gradient-descent">gradient descent</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q62" data-title="Where the SGD gradient comes from">
+      <div class="meta"><span class="t">MCQ</span><span>SGD</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/07%20-%20Gradient%20Descent%20III.pdf#page=28">Hello ML · Grad. Desc. III p.28</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=19">Summary · Lin. Reg. p.19</a></div>
+      <p>In stochastic gradient descent, the gradient of the loss is</p>
+      <ol class="opts"><li>always negative</li><li>always equal to zero</li><li>computed on a sample (subset) of the dataset</li><li>computed on the entire dataset</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <ul><li><strong>A ✗</strong> it can have any sign.</li><li><strong>B ✗</strong> only at a stationary point of that sample's loss.</li><li><strong>C ✓</strong> a single point (or a small subset).</li><li><strong>D ✗</strong> that is batch GD.</li></ul>
+        <p>Uses: <a class="xref" href="ch01.html#gd-types">stochastic GD</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q63" data-title="When to prefer SGD">
+      <div class="meta"><span class="t">MCQ</span><span>SGD</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/07%20-%20Gradient%20Descent%20III.pdf#page=29">Hello ML · Grad. Desc. III p.29</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=19">Summary · Lin. Reg. p.19</a></div>
+      <p>Which setting best justifies stochastic gradient descent instead of gradient descent?</p>
+      <ol class="opts"><li>All entries of the gradient are negative.</li><li>The dataset is large.</li><li>The data was collected by simple random sampling.</li><li>The loss function is not defined.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <ul><li><strong>A ✗</strong> the sign is irrelevant.</li><li><strong>B ✓</strong> each SGD step costs one point instead of all \(n\).</li><li><strong>C ✗</strong> how the data was sampled does not decide this.</li><li><strong>D ✗</strong> SGD needs a loss too.</li></ul>
+        <p>Uses: <a class="xref" href="ch01.html#gd-types">batch vs stochastic</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q64" data-title="What decides reaching the global minimum?">
+      <div class="meta"><span class="t">MSQ</span><span>Convergence</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/07%20-%20Gradient%20Descent%20III.pdf#page=29">Hello ML · Grad. Desc. III p.29</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=19">Summary · Lin. Reg. p.19</a></div>
+      <p>Which of the following could affect whether gradient descent converges to the global minimum?</p>
+      <ol class="opts"><li>The learning rate.</li><li>The initialisation of the parameters.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B</p>
+        <ul><li><strong>A ✓</strong> too large a rate oscillates or diverges.</li><li><strong>B ✓</strong> on a non-convex loss the start decides which minimum is reached.</li></ul>
+        <p>Uses: <a class="xref" href="ch01.html#local-minima">drawbacks</a>, <a class="xref" href="ch01.html#lr-rule">choosing \(\alpha\)</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q65" data-title="Batch vs stochastic: which converges?">
+      <div class="meta"><span class="t">MCQ</span><span>Convergence</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/07%20-%20Gradient%20Descent%20III.pdf#page=31">Hello ML · Grad. Desc. III p.31</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=20">Summary · Lin. Reg. p.20</a></div>
+      <p>Given a suitable (optimal) fixed learning rate, which statement is true? Here a convex loss means a smooth convex loss that has a minimum.</p>
+      <ol class="opts" type="i" style="list-style-type:lower-roman"><li>Batch GD is always guaranteed to converge to the global optimum of a loss function.</li><li>Stochastic GD is always guaranteed to converge to the global optimum.</li><li>For convex losses, batch GD is guaranteed to eventually converge to the global optimum, while stochastic GD is not.</li><li>For convex losses, stochastic GD is guaranteed to converge, while batch GD is not.</li><li>For convex losses, both converge to the global optimum.</li><li>For convex losses, neither converges.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (iii)</p>
+        <ul>
+          <li><strong>(i) ✗</strong> a non-convex loss can trap it in a local minimum.</li>
+          <li><strong>(ii) ✗</strong> SGD is noisy and need not settle.</li>
+          <li><strong>(iii) ✓</strong>.</li>
+          <li><strong>(iv) ✗</strong> the reverse of (iii).</li>
+          <li><strong>(v) ✗</strong> SGD with a fixed rate is not guaranteed to settle; it typically keeps hovering near the optimum.</li>
+          <li><strong>(vi) ✗</strong> batch GD does converge.</li>
+        </ul>
+        <p>Uses: <a class="xref" href="ch01.html#gd-types">batch vs stochastic</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q66" data-title="SGD with η = 1/t on ½(w − yᵢ)²">
+      <div class="meta"><span class="t">NAT</span><span>SGD</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=112">Combat · Lin. Regression p.112</a></div>
+      <p>Minimise \(L(w) = \sum_{i=1}^n\frac12(w - y_i)^2\) over a scalar \(w\) by stochastic gradient descent, starting from \(w = 0\). Step \(t\) (\(t = 1, 2, \dots, 20\)) uses the single point \(y_t = t\) and learning rate \(\eta = 1/t\). What is \(w\) after these 20 updates?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 10.5</p>
+        <div class="work">
+          <div class="step"><div>\[w \leftarrow w - \frac1t(w - y_t) = \Big(1 - \frac1t\Big)w + \frac1t\,y_t\]</div><span class="why">gradient of \(\frac12(w - y_t)^2\) is \(w - y_t\)</span></div>
+          <div class="step"><div>after step \(t\), \(w\) is the running mean \(\frac{y_1 + \cdots + y_t}{t}\)</div><span class="why">step 1 gives \(y_1\); each step updates the mean</span></div>
+          <div class="step"><div>\[w = \frac{1 + 2 + \cdots + 20}{20} = \frac{210}{20} = 10.5\]</div><span class="why"></span></div>
+        </div>
+        <p>If the counting is "\(w^{(1)} = 0\), find \(w^{(20)}\)", only 19 updates have been made and the answer is the mean of 1 to 19, which is 10. Uses: <a class="xref" href="ch01.html#gd-types">stochastic GD</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q67" data-title="Partial derivatives">
+      <div class="meta"><span class="t">Work</span><span>Partial derivatives</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/02%20-%20Simple%20Linear%20Regression%20and%20Practice.pdf#page=8">Hello ML · Simple LinReg p.8–10</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/01%20-%20Linear%20Regression.pdf#page=2">Summary · Lin. Reg. p.2</a></div>
+      <p>Find all first partial derivatives of (a) \(f(x, y) = 3x + 4y\); (b) \(f(x, y) = x^2y + \sin x + \cos y\); (c) \(f(x, y, z) = x\cos z + x^2y^3e^z\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) \((3, 4)\); (b) \((2xy + \cos x,\ x^2 - \sin y)\); (c) \((\cos z + 2xy^3e^z,\ 3x^2y^2e^z,\ -x\sin z + x^2y^3e^z)\)</p>
+        <p>Differentiate in one variable, treating the others as constants. Uses: <a class="xref" href="ch01.html#partials">partial derivatives</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q68" data-title="Ice-cream sales at 33°C and 38°C">
+      <div class="meta"><span class="t">NAT</span><span>Simple linear regression</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/02%20-%20Simple%20Linear%20Regression%20and%20Practice.pdf#page=16">Hello ML · Simple LinReg p.16–17</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=32">Combat · Lin. Regression p.32–36</a></div>
+      <p>Fit a least-squares line of ice-cream sales \(y\) on temperature \(x\) and predict the sales at 33°C and at 38°C (two decimal places).</p>
+      <table class="rel">
+        <tr><th>\(x\) (°C)</th><td>21</td><td>16</td><td>14</td><td>30</td><td>32</td><td>21</td><td>25</td><td>27</td><td>35</td><td>15</td></tr>
+        <tr><th>\(y\)</th><td>42</td><td>18</td><td>25</td><td>74</td><td>112</td><td>71</td><td>58</td><td>46</td><td>82</td><td>59</td></tr>
+      </table>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: about 85.59 at 33°C and 99.90 at 38°C</p>
+        <div class="work">
+          <div class="step"><div>\[b = \frac{140.88}{49.24} = \frac{3522}{1231} \approx 2.8611\]</div><span class="why">Cov / Var, with \(\bar x = 23.6\), \(\bar y = 58.7\)</span></div>
+          <div class="step"><div>\[a = 58.7 - 23.6\,b = -\frac{21719}{2462} \approx -8.8217\]</div><span class="why">through \((\bar x, \bar y)\)</span></div>
+          <div class="step"><div>\[\hat y(33) \approx 85.59,\qquad \hat y(38) \approx 99.90\]</div><span class="why">exact: \(\tfrac{210733}{2462}\) and \(\tfrac{245953}{2462}\)</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch01.html#ex-icecream">worked example</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch01-q69" data-title="House price from area and bedrooms">
+      <div class="meta"><span class="t">NAT</span><span>Multiple linear regression</span><a class="src" href="../../TAAI%20Notes/01%20-%20Hello%20to%20Machine%20Learning/01%20-%20Say%20Hi%20to%20ML.pdf#page=49">Hello ML · Say Hi p.49</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Linear%20Regression%20anno.pdf#page=14">Combat · Lin. Regression p.14–15</a></div>
+      <p>Fit \(\hat y = w_0 + w_1(\text{area}) + w_2(\text{bedrooms})\) by ordinary least squares to the data below, and predict the price (k$) of a 1900 sq ft house with 3 bedrooms.</p>
+      <table class="rel">
+        <tr><th>area (sq ft)</th><td>1200</td><td>1500</td><td>1800</td><td>2100</td><td>2400</td><td>2700</td></tr>
+        <tr><th>bedrooms</th><td>2</td><td>3</td><td>3</td><td>4</td><td>4</td><td>5</td></tr>
+        <tr><th>price (k$)</th><td>260</td><td>330</td><td>390</td><td>460</td><td>520</td><td>590</td></tr>
+      </table>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 410</p>
+        <div class="work">
+          <div class="step"><div>\[\mathbf w^* = (X^TX)^{-1}X^TY = (0,\ 0.2,\ 10)\]</div><span class="why">\(X\) is \(6 \times 3\) with a ones column</span></div>
+          <div class="step"><div>check: \(0.2 \times 1200 + 10 \times 2 = 260\), …, \(0.2 \times 2700 + 10 \times 5 = 590\)</div><span class="why">every point lies exactly on this plane, so all residuals are 0 and no other plane does as well</span></div>
+          <div class="step"><div>\[\hat y = 0.2 \times 1900 + 10 \times 3 = 380 + 30 = 410\]</div><span class="why"></span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch01.html#normal-eq">normal equation</a>, <a class="xref" href="ch01.html#multiple-lr">multiple regression</a></p>
+      </details>
+    </div>
+
+    <div class="pager">
+      <a href="ch01.html"><small>← Chapter</small>Linear regression &amp; gradient descent</a>
+      <a href="ch02.html"><small>Next chapter →</small>Linear models, bias–variance &amp; regularization</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script defer src="../assets/site.js?v=1"></script>
+</body>
+</html>

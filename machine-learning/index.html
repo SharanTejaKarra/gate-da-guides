@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machine Learning · GATE DA guide</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css?v=1">
+<script src="assets/chapters.js?v=1"></script>
+<script defer src="assets/katex/katex.min.js"></script>
+<script defer src="assets/katex/contrib/auto-render.min.js"></script>
+<style>
+  .band{background:var(--yellow);border-bottom:var(--line);font-family:var(--mono);font-size:.78rem;letter-spacing:.06em;padding:.45rem 1.6rem;display:flex;gap:2rem;flex-wrap:wrap}
+  .band b{background:var(--ink);color:var(--yellow);padding:0 .4rem}
+  .hero{display:grid;grid-template-columns:1.25fr 1fr;gap:3rem;align-items:center}
+  .hero .stack{display:grid;gap:1.4rem}
+  .hero .mini{border:var(--line);box-shadow:var(--shadow);padding:1.1rem 1.3rem;text-decoration:none;display:block}
+  .hero .mini .big{font-family:var(--mono);font-size:2rem;font-weight:700;margin:.4rem 0}
+  .sec-title{font-size:2.2rem;font-weight:800;letter-spacing:-.03em;margin:3.5rem 0 .4rem}
+  .sec-sub{color:var(--ink-2);margin:0 0 1.6rem}
+  .mod .src{display:inline-block;margin-top:.5rem;font-family:var(--mono);font-size:.7rem;color:var(--ink-2)}
+  .mod .links{display:flex;gap:.6rem;margin-top:.8rem}
+  .mod .links span{font-family:var(--mono);font-size:.72rem;border:var(--thin);background:#fff;padding:.1rem .5rem}
+  .thread .story{margin:.35rem 0 .5rem;font-size:.93rem;color:var(--ink-2);max-width:62rem}
+  .thread .path + .path{margin-top:.55rem}
+  .how{columns:2;column-gap:2.5rem;font-size:.95rem}
+  .how p{break-inside:avoid;margin:0 0 1rem}
+  @media (max-width:900px){.hero{grid-template-columns:1fr}.how{columns:1}}
+</style>
+</head>
+<body data-ch="" data-root="./">
+<div class="band"><span><b>GATE DA</b> Machine Learning</span><span>Built from the TAAI course, in course order</span><span>Practice marks save in this browser</span></div>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span>Machine Learning</a>
+  <nav class="crumbs"><span>Map</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="revision.html">Revision sheet</a>
+  <a class="pill" href="revisit.html">Revisit list</a>
+</header>
+
+<section class="hero">
+  <div>
+    <h1>GATE DA Machine Learning.<br><span class="hl">Revised.</span></h1>
+    <p class="lede">The whole machine learning course, from linear regression to PCA and LDA, in the order it was taught. Read a chapter the day its class ends, do its core set, then keep coming back to it for revision. Every example links to the page it came from.</p>
+  </div>
+  <div class="stack">
+    <a class="mini" href="ch/ch01.html" style="background:var(--pink)"><span class="tag">Start here</span><div class="big">Chapter 1</div>Linear regression &amp; gradient descent →</a>
+    <a class="mini" href="revision.html" style="background:var(--green)"><span class="tag">Last weeks</span><div class="big">Revision sheet</div>Every result, condition, trap and trick on 3–4 pages, plus your own lines →</a>
+    <a class="mini" href="revisit.html" style="background:var(--blue)"><span class="tag">Between tests</span><div class="big">Revisit list</div>Every question you marked missed or revisit →</a>
+  </div>
+</section>
+
+<div class="mapwrap">
+  <h2 class="sec-title" style="border:0;padding:0">The course</h2>
+  <p class="sec-sub">Twelve chapters, in course order; the first topic is long, so it has two. Each has a practice page: a core set first, then extra practice.</p>
+  <div class="modules" id="modules"></div>
+
+  <h2 class="sec-title" style="border:0;padding:0" id="threads">Threads</h2>
+  <p class="sec-sub">Places where the course ties one topic to another. Follow one when a question needs two chapters at once, or when a new model feels like something you have seen before.</p>
+  <div id="threadlist">
+
+    <div class="thread"><strong>The likelihood chooses the loss</strong>
+      <p class="story">Least squares is not an arbitrary choice. Assume Gaussian noise around the line and maximising the likelihood becomes minimising the sum of squared errors; assume Laplace noise and it becomes the sum of absolute errors, whose minimiser is the median that comes back in clustering. Logistic regression runs the same conditional-likelihood argument with a 0/1 output. Squared error through a sigmoid is not convex, so the likelihood gives cross-entropy instead, and that is the loss a sigmoid neuron is trained on too.</p>
+      <div class="path"><a href="ch/ch03.html#conditional-likelihood">Conditional likelihood</a><span>→</span><a href="ch/ch01.html#probabilistic">Gaussian noise ⇒ least squares</a><span>→</span><a href="ch/ch01.html#other-noise">Laplace noise ⇒ absolute errors</a><span>→</span><a href="ch/ch10.html#l1-median">Absolute errors ⇒ the median</a><span>→</span><a href="ch/ch04.html#conditional-likelihood">Same idea, 0/1 output</a><span>→</span><a href="ch/ch04.html#why-not-mse">Σε² through a sigmoid is not convex</a><span>→</span><a href="ch/ch04.html#cross-entropy">Cross-entropy loss</a><span>→</span><a href="ch/ch11.html#ce-cancel">Sigmoid neuron + cross-entropy</a></div></div>
+
+    <div class="thread"><strong>Gradient descent, from a line to a network</strong>
+      <p class="story">Linear regression can be solved in one shot with the normal equation, or step by step with gradient descent. Logistic regression has no closed form, so it takes the step-by-step route on cross-entropy, and its update has the same shape as linear regression's. A sigmoid neuron is logistic regression; backpropagation is only how a network gets the gradient for the same kind of update, and the sigmoid derivative from logistic regression is used there directly. What changes is the landscape: the linear and logistic losses are convex, a network's loss has many local minima, and k-means can get caught in a local minimum in the same way.</p>
+      <div class="path"><a href="ch/ch01.html#normal-equation">Normal equation: one shot</a><span>→</span><a href="ch/ch01.html#gradient-descent">Gradient descent: step by step</a><span>→</span><a href="ch/ch04.html#cross-entropy">Logistic: no closed form</a><span>→</span><a href="ch/ch04.html#gradient">Gradient descent on cross-entropy</a><span>→</span><a href="ch/ch04.html#glm">Same update as linear regression</a><span>→</span><a href="ch/ch04.html#sigmoid-derivative">σ′ = σ(1 − σ)</a><span>→</span><a href="ch/ch11.html#sigmoid-neuron">A sigmoid neuron is logistic regression</a><span>→</span><a href="ch/ch11.html#backprop">Backprop computes the gradient</a></div>
+      <div class="path"><a href="ch/ch01.html#local-minima">Gradient descent can stop at a local minimum</a><span>→</span><a href="ch/ch11.html#overfitting">Network loss: many local minima</a><span>≈</span><a href="ch/ch10.html#local-minima">k-means gets stuck the same way</a></div></div>
+
+    <div class="thread"><strong>Generative or discriminative; one line or many rectangles</strong>
+      <p class="story">A classifier's decision boundary is drawn in the input space, not on an input–output curve. Naive Bayes is generative: it models how each class produces the data, then puts the boundary where the two posteriors are equal. Logistic regression, like SVMs, decision trees and neural networks, is discriminative: it models P(Y | x) directly, and its boundary at 0.5 is the same equal-probability picture. The Play Tennis data solved with Naive Bayes is used again to grow a tree, and a tree's rectangles can separate data that no single line (logistic regression, or an SVM with a linear kernel) can.</p>
+      <div class="path"><a href="ch/ch01.html#reg-vs-cls">The boundary lives in the input space</a><span>→</span><a href="ch/ch03.html#boundary">Naive Bayes: equal posteriors</a><span>→</span><a href="ch/ch04.html#decision-boundary">Logistic: P = 0.5, the same story</a><span>→</span><a href="ch/ch04.html#gen-disc">Generative vs discriminative</a><span>→</span><a href="ch/ch03.html#tennis-four">Play Tennis by Naive Bayes</a><span>→</span><a href="ch/ch06.html#play-tennis">Same data, now a tree</a><span>→</span><a href="ch/ch06.html#rectilinear">A tree’s boundary: axis-parallel rectangles</a></div></div>
+
+    <div class="thread"><strong>Which points move the boundary</strong>
+      <p class="story">Add a point and least squares pulls its line toward it, while logistic regression pushes its boundary away. The logistic loss never reaches zero, so every point, even a far and correctly classified one, keeps a say, and on separable data the weights run off to infinity. The hard-margin SVM is asked the same question but minimises ‖w‖, so it returns one maximum-margin line; the hinge loss is exactly zero beyond the margin, so only the support vectors shape it. The perceptron ignores correct points altogether and stops at any separating line, and its mistake bound is measured with the maximum-margin line.</p>
+      <div class="path"><a href="ch/ch04.html#distance">Least squares pulled toward a point; logistic pushed away</a><span>→</span><a href="ch/ch04.html#hinge-vs-log">Logistic loss never reaches 0</a><span>→</span><a href="ch/ch04.html#separable">Separable data: weights → ∞</a><span>→</span><a href="ch/ch05.html#primal">Hard-margin SVM: minimise ‖w‖</a><span>→</span><a href="ch/ch05.html#hinge-vs-log">Hinge loss is 0 past the margin</a><span>→</span><a href="ch/ch05.html#kkt">Only support vectors matter</a><span>→</span><a href="ch/ch11.html#perceptron-facts">Perceptron: no update when correct, any separator</a><span>→</span><a href="ch/ch11.html#convergence">Mistake bound uses the best margin</a></div></div>
+
+    <div class="thread"><strong>Every model has a complexity knob</strong>
+      <p class="story">The polynomial chapter sets the pattern: more complexity lowers the training error, but the test error is U-shaped, because bias falls while variance rises. Regularization controls complexity without changing the degree; a larger λ means more bias and less variance. Every later model has its own knob that moves along the same curve: λ in logistic regression, σ and C in SVMs, depth and pruning in trees, k in kNN, layers and regularization in neural networks, and the dimensions PCA keeps.</p>
+      <div class="path"><a href="ch/ch02.html#coefficients">Degree and coefficient size</a><span>→</span><a href="ch/ch02.html#bv-curve">U-shaped test error</a><span>→</span><a href="ch/ch02.html#lambda-effects">λ ↑: bias ↑, variance ↓</a><span>→</span><a href="ch/ch04.html#regularization">Logistic: penalise the weights</a><span>→</span><a href="ch/ch05.html#rbf">RBF: small σ overfits</a><span>→</span><a href="ch/ch05.html#hinge">SVM: C plays 1/λ</a><span>→</span><a href="ch/ch06.html#depth">Deeper tree overfits</a><span>→</span><a href="ch/ch06.html#cost-complexity">Pruning is regularization</a><span>→</span><a href="ch/ch08.html#choosing-k">kNN: small k overfits</a><span>→</span><a href="ch/ch11.html#overfitting">Networks: depth, L1/L2, dropout, early stopping</a><span>→</span><a href="ch/ch12.html#why">Fewer dimensions: fit less noise</a></div></div>
+
+    <div class="thread"><strong>Validation picks the knob</strong>
+      <p class="story">The data is split three ways from the first chapter. Every knob in the thread above (degree, λ, C, k, network size) is chosen on validation error, never on training error, and the test set waits for the final number. Cross-validation repeats the fit, and one linear regression fit already costs O(d³ + nd²), so counting fits is a question type of its own. Leave-one-out comes back with SVMs (only a support vector can be misclassified when it is left out), with trees and with kNN, and the average validation score is how models are compared.</p>
+      <div class="path"><a href="ch/ch01.html#terminology">Train, validation, test</a><span>→</span><a href="ch/ch07.html#degree">Pick the degree on validation error</a><span>→</span><a href="ch/ch07.html#lambda">λ the same way</a><span>→</span><a href="ch/ch01.html#complexity">One fit: O(d³ + nd²)</a><span>→</span><a href="ch/ch07.html#loocv-cost">LOOCV: n fits</a><span>→</span><a href="ch/ch07.html#ex-ridge-count">Ridge: 3 λ × 3 folds</a><span>→</span><a href="ch/ch07.html#loocv-svm">SVM: only support vectors can go wrong</a><span>→</span><a href="ch/ch07.html#ex-dt-line">Trees: LOOCV vs training error</a><span>→</span><a href="ch/ch08.html#ex-loocv">1NN vs 3NN by LOOCV</a><span>→</span><a href="ch/ch08.html#best-k">kNN: choose k on validation</a><span>→</span><a href="ch/ch09.html#model-choice">Compare models on validation</a></div></div>
+
+    <div class="thread"><strong>From fitting a model to measuring it</strong>
+      <p class="story">Classification is a score plus a threshold, and logistic regression's 0.5 is only the default. Move the threshold and false positives trade against false negatives; tracing every threshold gives the ROC curve. On the regression side, R² compares the squared errors around the fitted line with those around the mean. In simple linear regression it equals the squared correlation, and since an extra predictor never lowers R², adjusted R² is the one that can fall when the predictor is useless.</p>
+      <div class="path"><a href="ch/ch04.html#threshold">Logistic: threshold 0.5</a><span>→</span><a href="ch/ch09.html#threshold">Move the threshold</a><span>→</span><a href="ch/ch09.html#roc">ROC: every threshold at once</a></div>
+      <div class="path"><a href="ch/ch01.html#least-squares">Squared errors around the line</a><span>→</span><a href="ch/ch09.html#r2">R²: line vs mean</a><span>→</span><a href="ch/ch09.html#r2-corr">Simple regression: R² = r²</a><span>→</span><a href="ch/ch09.html#adjusted-r2">Extra predictor: adjusted R²</a></div></div>
+
+    <div class="thread"><strong>Keep the parameters, or keep the data</strong>
+      <p class="story">Linear regression and Naive Bayes finish their work before a test point arrives: they estimate parameters and no longer need the training rows. kNN has no parameters of that sort; it keeps the whole dataset and measures distances at test time, and clustering groups unlabeled points by the same kind of distance. In high dimensions those distances stop telling near from far, which hurts kNN and k-means alike, so the dimensions are cut down: by selecting features, as L1 regularization does when it sets weights to zero, or by extracting new ones, as PCA does.</p>
+      <div class="path"><a href="ch/ch03.html#parameters">Naive Bayes: parameters before the test point</a><span>→</span><a href="ch/ch08.html#non-parametric">kNN: no parameters</a><span>→</span><a href="ch/ch08.html#cost">Lazy: the work happens at test time</a><span>→</span><a href="ch/ch10.html#unsupervised">Clustering: no labels</a><span>→</span><a href="ch/ch12.html#curse">High dimensions spoil distances</a><span>→</span><a href="ch/ch02.html#lasso">L1 sets weights to 0</a><span>→</span><a href="ch/ch12.html#selection-extraction">Select features, or extract them</a></div></div>
+
+  </div>
+
+
+  <h2 class="sec-title" style="border:0;padding:0">How to use it</h2>
+  <div class="how">
+    <p><strong>After a class.</strong> Read the matching chapter the same day, straight through, pencil in hand: every derivation is laid out one step per line, with the reason beside it. Then do the core set on its practice page and mark each question got it / missed / revisit.</p>
+    <p><strong>Core first.</strong> The core set covers every idea in the chapter. Finish it, and redo what you missed, before you open extra practice (dashed border), which is more of the same and often harder.</p>
+    <p><strong>Revising.</strong> This is what the guide is mostly for. Go through the <a href="revision.html">revision sheet</a>: results with their exact conditions, traps, quick tricks, each linked to its section. Most chapters end with a Traps section; read those again in the last weeks. Add a line to "My lines" every time you miss a question.</p>
+    <p><strong>Between tests.</strong> Open the revisit list first. Then skim the chapters a test exposed, using the sidebar's "On this page" to jump, and follow a thread above when the question mixed two topics.</p>
+    <p><strong>Boxes.</strong> A pink box is a trap. Other boxes name what they hold in their first word (rule, result, worked example, exam tip).</p>
+    <p><strong>Answers.</strong> Each worked answer is behind one click. Try the question first. The "Uses" line under an answer links to the section it relies on.</p>
+    <p><strong>Original pages.</strong> The small <a class="src" href="../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=28">Combat · LogReg &amp; SVM p.28</a> tags open the original course page (Chrome), if you ever want to see it.</p>
+    <p><strong>Offline.</strong> Everything, including the maths typesetting, is inside this folder. Open <code>index.html</code> in Chrome; no internet needed.</p>
+  </div>
+</div>
+
+<script>
+  const M = document.getElementById("modules");
+  M.innerHTML = window.GUIDE_CHAPTERS.map(c => `
+    <a class="mod" href="ch/${c.file}" style="background:var(--${c.color})">
+      <span class="n">Chapter ${c.n}</span>
+      <h3>${c.title}</h3>
+      <span class="src">${c.src}${c.qm!=null?` · ${c.qm} core + ${c.qx} extra questions`:''}</span>
+      <div class="links"><span>Read</span><span onclick="event.preventDefault();location.href='ch/${c.qfile}'">Practice →</span></div>
+      <div class="prog" data-prog="${c.id}"></div>
+    </a>`).join("");
+</script>
+<script defer src="assets/site.js?v=1"></script>
+</body>
+</html>

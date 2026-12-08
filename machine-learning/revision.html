@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revision sheet · Machine Learning · GATE DA guide</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css?v=1">
+<script src="assets/chapters.js?v=1"></script>
+<script defer src="assets/katex/katex.min.js"></script>
+<script defer src="assets/katex/contrib/auto-render.min.js"></script>
+<style>
+  .band{background:var(--yellow);border-bottom:var(--line);font-family:var(--mono);font-size:.78rem;letter-spacing:.06em;padding:.45rem 1.6rem;display:flex;gap:2rem;flex-wrap:wrap}
+  .band b{background:var(--ink);color:var(--yellow);padding:0 .4rem}
+  .sheet{max-width:52rem;margin:0 auto;padding:1.4rem 1.2rem 3rem;font-size:.92rem;line-height:1.42}
+  .sheet h1{font-size:1.9rem;margin:.2rem 0 .2rem;letter-spacing:-.03em}
+  .sheet .intro{margin:.1rem 0 .6rem;color:var(--ink-2)}
+  .sheet .lg{font-family:var(--mono);font-size:.68rem;padding:0 .3rem;border:1px solid var(--ink)}
+  .sheet .lg.lgq{background:var(--yellow)}.sheet .lg.lgt{background:var(--pink)}
+  .sheet .nw{white-space:nowrap}
+  .sheet h2{font-size:.98rem;margin:1.1rem 0 .3rem;padding:.15rem 0 0;border-top:var(--thin);letter-spacing:-.01em;display:flex;gap:.5rem;align-items:baseline}
+  .sheet h2 .n{font-family:var(--mono);font-size:.78rem;background:var(--ink);color:#fff;padding:0 .4rem}
+  .sheet h2 .cv{margin-left:auto;font-family:var(--mono);font-weight:400;font-size:.68rem;color:var(--ink-2);letter-spacing:0;text-align:right}
+  .sheet ul{margin:0;padding-left:1.05rem}
+  .sheet li{margin:.08rem 0;break-inside:avoid}
+  ul.it{columns:2;column-gap:1.6rem}
+  ul.it li::marker{content:"· "}
+  li[data-k="q"]::before{content:"TRICK";font-family:var(--mono);font-size:.6rem;letter-spacing:.06em;background:var(--yellow);border:1px solid var(--ink);padding:0 .22rem;margin-right:.3rem;vertical-align:.08em;display:inline-block;line-height:1.3}
+  .sheet .box{margin:.35rem 0 .2rem;padding:.35rem .6rem .35rem .4rem;box-shadow:3px 3px 0 var(--ink);border-width:2px}
+  .sheet .box{position:relative;margin-top:.55rem}
+  .sheet .box .tag{position:absolute;top:-.5rem;left:.6rem;margin:0;font-size:.58rem;padding:0 .35rem;line-height:1.5}
+  .traps ul{padding-top:.22rem}
+  .traps ul{columns:2;column-gap:1.6rem}
+  .traps li::marker{content:"✗ "}
+  .sheet a.xref{border-bottom:0;font-weight:600;font-size:.82em;color:var(--ink-2);padding:0 .05rem}
+  .sheet a.xref::after{content:none}
+  .sheet a.xref:hover{background:var(--purple);color:var(--ink)}
+  .sheet table{margin:.35rem 0 .3rem;font-size:inherit;box-shadow:3px 3px 0 var(--ink);border-width:2px;width:100%}
+  .sheet th,.sheet td{padding:.12rem .4rem;border-width:1px}
+  .sheet table.rel td,.sheet table.rel th{text-align:left;font-family:var(--sans);font-size:.95em}
+  .sheet table.rel th{font-family:var(--mono);font-size:.7rem}
+  .sheet td:last-child{width:1.2rem;text-align:center}
+  .sheet td:nth-child(2){white-space:nowrap}
+  .sheet table.wr td:nth-child(2){white-space:normal}
+  .sheet th{font-size:.7rem}
+  .sheet tr{break-inside:avoid}
+  .sheet .katex{font-size:1.02em}
+  #my-lines{margin:.5rem 0 .2rem}
+  @media screen and (max-width:760px){ul.it,.traps ul{columns:1}.sheet h2{flex-wrap:wrap}.sheet h2 .cv{margin-left:0;text-align:left}}
+  @media print{
+    @page{size:A4;margin:11mm}
+    html,body{background:#fff}
+    body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .topbar,.band{display:none}
+    .sheet{max-width:none;padding:0;font-size:8.3pt;line-height:1.25}
+    .sheet h1{font-size:14pt;margin:0}
+    .sheet .intro{margin:0 0 .2rem}
+    .sheet h2{margin:.4rem 0 .1rem;break-after:avoid}
+    .sheet .box,.sheet table{box-shadow:none}
+    .sheet li,.sheet tr{break-inside:avoid}
+    .sheet a,.sheet a.xref{color:inherit;text-decoration:none;border:0;font-weight:inherit}
+    .sheet a.xref{color:#555}
+    #my-lines form,#my-lines .hint,#my-lines button{display:none}
+    #my-lines:has(li.empty){display:none}
+  }
+</style>
+</head>
+<body data-ch="" data-root="">
+<div class="band"><span><b>GATE DA</b> Machine Learning</span><span>Revision sheet</span><span>Prints on four A4 pages</span></div>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="dot"></span>Machine Learning</a>
+  <nav class="crumbs"><a href="index.html">Map</a> / <span>Revision sheet</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="revisit.html">Revisit list</a>
+</header>
+
+<main class="sheet">
+<h1>Revision sheet</h1>
+<p class="intro">Key results (with their conditions), <span class="lg lgq">TRICK</span> and <span class="lg lgt">trap</span> of the course, chapter by chapter; <b>§</b> opens the section that teaches it. The grey line beside each title gives the conventions the practice questions assume.</p>
+<div id="my-lines"></div>
+
+<!-- CH01 -->
+<section class="ch"><h2><span class="n">1</span><span>Linear regression &amp; gradient descent</span><span class="cv">line has an intercept unless stated · OLS</span></h2>
+<ul class="it">
+<li data-k="r">Regression: the output to predict is numeric (continuous). Classification: it is a class label. Decided by what the question asks you to predict.&nbsp;<a class="xref" href="ch/ch01.html#reg-vs-cls">§</a></li>
+<li data-k="r">Least squares: minimise \(E(a,b)=\sum_i\big(y^i-(a+bx^i)\big)^2\). Bar equations \(\bar y=a+b\bar x\), \(\overline{xy}=a\bar x+b\,\overline{x^2}\): the line passes through <span class="nw">\((\bar x,\bar y)\).&nbsp;<a class="xref" href="ch/ch01.html#remember">§</a></span></li>
+<li data-k="q">Slope \(b=\frac{\overline{xy}-\bar x\bar y}{\overline{x^2}-\bar x^2}=\frac{\operatorname{Cov}(x,y)}{\operatorname{Var}(x)}\) (needs \(\operatorname{Var}(x)\gt0\)), then <span class="nw">\(a=\bar y-b\bar x\).&nbsp;<a class="xref" href="ch/ch01.html#bar-equations">§</a></span></li>
+<li data-k="r">At the fit, with intercept: \(\sum\varepsilon_i=0\), \(\sum\varepsilon_ix^i=0\), <span class="nw">\(\sum\varepsilon_i\hat y^i=0\).&nbsp;<a class="xref" href="ch/ch01.html#results">§</a></span></li>
+<li data-k="r">Shift data by \((\alpha,\beta)\): slope same, intercept \(b_1+\beta-w_1\alpha\). Duplicate every point, or add points on the fitted line: line unchanged. Duplicate a subset: changes in general.&nbsp;<a class="xref" href="ch/ch01.html#data-changes">§</a></li>
+<li data-k="r">\(\nabla_x(\alpha^Tx)=\nabla_x(x^T\alpha)=\alpha\); \(\nabla_x(x^TCx)=(C+C^T)x\), \(=2Cx\) if \(C\) symmetric; <span class="nw">\(\nabla_x(x^TA^TAx)=2A^TAx\).&nbsp;<a class="xref" href="ch/ch01.html#key-results">§</a></span></li>
+<li data-k="r">Design matrix: one row per point; \(n\times(d+1)\) with intercept (column of ones), \(n\times d\) without.&nbsp;<a class="xref" href="ch/ch01.html#design-matrix">§</a></li>
+<li data-k="r">\(w^*=(X^TX)^{-1}X^TY\) needs \(X^TX\) invertible \(\iff\) columns of \(X\) independent; then unique, global (convex). Cost <span class="nw">\(O(nd^2+d^3)\).&nbsp;<a class="xref" href="ch/ch01.html#normal-eq">§</a>&nbsp;<a class="xref" href="ch/ch01.html#complexity-result">§</a></span></li>
+<li data-k="r">Scale feature \(j\) by \(c_j\ne0\): its weight becomes \(w_j/c_j\); predictions unchanged (\(w_0\) unchanged).&nbsp;<a class="xref" href="ch/ch01.html#scaling">§</a></li>
+<li data-k="r">GD: \(w^{\text{new}}=w^{\text{old}}-\alpha\nabla_wL\big|_{w^{\text{old}}}\), all components at once; \(+\alpha\nabla\) is ascent. \(D_{\mathbf u}\phi=\nabla\phi\cdot\mathbf u\) needs <b>unit</b> \(\mathbf u\); \(\nabla\phi\) points to steepest ascent, \(\perp\) contours.&nbsp;<a class="xref" href="ch/ch01.html#gd-rule">§</a>&nbsp;<a class="xref" href="ch/ch01.html#gradient-def">§</a></li>
+<li data-k="r">\(\alpha\) too small: slow; too large: overshoots, may diverge, even on a convex loss. LR loss convex: every local minimum is global; a single point only with full column rank.&nbsp;<a class="xref" href="ch/ch01.html#lr-rule">§</a>&nbsp;<a class="xref" href="ch/ch01.html#linreg-gd">§</a></li>
+<li data-k="q">Steps per epoch: batch 1, mini-batch \(\lceil N/B\rceil\), <span class="nw">SGD \(N\).</span> Fixed \(\alpha\): mini-batch and SGD not guaranteed to settle on the optimum.&nbsp;<a class="xref" href="ch/ch01.html#gd-types">§</a></li>
+<li data-k="r">Least squares = max likelihood if errors independent (of each other and inputs), \(\mathcal N(0,\sigma^2)\), one common variance (L.I.N.E.). Laplace noise \(\to\sum|y_i-w^Tx^i|\) (intercept-only: median); exponential noise (with intercept) \(\to\) line below all points, touching at least one.&nbsp;<a class="xref" href="ch/ch01.html#mle-sse">§</a>&nbsp;<a class="xref" href="ch/ch01.html#other-noise">§</a></li>
+</ul>
+<div class="box pink traps"><span class="tag">Traps</span><ul>
+<li data-k="t">\(\sum\varepsilon_iy^i=\sum\varepsilon_i^2\), not 0 in general. \(\sum\varepsilon_i=0\) only with an intercept.&nbsp;<a class="xref" href="ch/ch01.html#eps-y-trap">§</a></li>
+<li data-k="t">\(\overline{x^2}\ne\bar x^2\), \(\overline{xy}\ne\bar x\bar y\): the differences are Var and Cov.&nbsp;<a class="xref" href="ch/ch01.html#xbar-trap">§</a></li>
+<li data-k="t">No intercept: drop \(\bar y=a+b\bar x\); use only <span class="nw">\(\overline{ty}=w\,\overline{t^2}\).&nbsp;<a class="xref" href="ch/ch01.html#no-intercept-trap">§</a></span></li>
+<li data-k="t">Gradient of \(\sum\varepsilon_i^2\): \(-2\sum\varepsilon_ix^i\); of \(\frac12\sum\varepsilon_i^2\): \(-\sum\varepsilon_ix^i\); of MSE: \(-\frac2n\sum\varepsilon_ix^i\). Same minimiser, different step.&nbsp;<a class="xref" href="ch/ch01.html#loss-scale-trap">§</a></li>
+</ul></div>
+</section>
+
+<!-- CH02 -->
+<section class="ch"><h2><span class="n">2</span><span>Linear models, bias–variance &amp; regularization</span></h2>
+<ul class="it">
+<li data-k="r">Linear model = linear in the parameters: \(\hat y=w_0+\sum_jw_j\phi_j(\mathbf x)\). \(\sqrt{w_1}\,x_1\), \((\log w_2)x_2\), \(e^{w_1x}\), \(\sin(w_1x)\): not linear.&nbsp;<a class="xref" href="ch/ch02.html#general-form">§</a>&nbsp;<a class="xref" href="ch/ch02.html#cant-fit">§</a></li>
+<li data-k="r">Complexity typically grows with the degree (degree \(n\): at most \(n-1\) turning points) and with the size of the coefficients.&nbsp;<a class="xref" href="ch/ch02.html#degree-rules">§</a>&nbsp;<a class="xref" href="ch/ch02.html#two-knobs">§</a></li>
+<li data-k="r">Training error never rises with degree (nested models); test error typically U-shaped: underfit (both high), good fit, overfit (train \(\approx0\), test high).&nbsp;<a class="xref" href="ch/ch02.html#fit">§</a></li>
+<li data-k="r">At a point \(x\), over training sets: \(\operatorname{Bias}=E[\hat f(x)]-f(x)\), \(\operatorname{Var}=E\big[(\hat f(x)-E[\hat f(x)])^2\big]\); <span class="nw">\(E[(y-\hat f)^2]=\text{bias}^2+\text{var}+\sigma^2\).&nbsp;<a class="xref" href="ch/ch02.html#bias-def">§</a>&nbsp;<a class="xref" href="ch/ch02.html#bv-result">§</a></span></li>
+<li data-k="r">Simple: high bias, low variance (underfit); complex: low bias, high variance (overfit). Tendencies, not guarantees.&nbsp;<a class="xref" href="ch/ch02.html#tradeoff">§</a></li>
+<li data-k="r">More data: variance typically \(\downarrow\), bias about the same, \(\sigma^2\) unchanged (it does not depend on \(n\), features or model).&nbsp;<a class="xref" href="ch/ch02.html#scarce">§</a>&nbsp;<a class="xref" href="ch/ch02.html#irreducible">§</a></li>
+<li data-k="r">Ridge \(\|\mathbf y-X\mathbf w\|^2+\lambda\|\mathbf w\|_2^2\): \(\mathbf w^*=(X^TX+\lambda I)^{-1}X^T\mathbf y\), unique for <b>every \(\lambda\gt0\)</b>, any \(X\) (all weights penalized). Lasso (\(\lambda\|\mathbf w\|_1\)): no closed form, may be non-unique.&nbsp;<a class="xref" href="ch/ch02.html#ridge-unique">§</a>&nbsp;<a class="xref" href="ch/ch02.html#lasso-no-closed-form">§</a></li>
+<li data-k="r">\(\lambda\uparrow\): \(\|\mathbf w\|_2\) never increases (guaranteed), typically bias \(\uparrow\), variance \(\downarrow\). \(\lambda=0\): least squares; \(\lambda\to\infty\): penalized weights \(\to0\).&nbsp;<a class="xref" href="ch/ch02.html#lambda-rule">§</a></li>
+<li data-k="r">Regularizing never lowers the training error (plain \(\sum\varepsilon_i^2\)); test error: from overfit typically \(\downarrow\), from a good fit \(\uparrow\).&nbsp;<a class="xref" href="ch/ch02.html#reg-errors">§</a></li>
+<li data-k="r">Intercept not penalized: line stays through \((\bar x,\bar y)\); as \(\lambda\to\infty\), \(b\to\bar y\). Penalized: \(\sum\varepsilon_i=\lambda b\); as \(\lambda\to\infty\), line \(\to y=0\).&nbsp;<a class="xref" href="ch/ch02.html#intercept">§</a></li>
+<li data-k="r">Lasso can give exact zeros (feature selection), not guaranteed; ridge only by coincidence.&nbsp;<a class="xref" href="ch/ch02.html#lasso-sparse">§</a></li>
+<li data-k="r">\(X^TX\mathbf w=X^T\mathbf y\) always has a solution; unique \(\iff\) columns of \(X\) independent; wide \(X\) (\(d+1\gt n\)): infinitely many.&nbsp;<a class="xref" href="ch/ch02.html#always-solution">§</a>&nbsp;<a class="xref" href="ch/ch02.html#wide">§</a></li>
+<li data-k="r">Before regularizing, standardize: \((x-\mu)/\sigma\) with training \(\mu,\sigma\) (standard deviation, not variance).&nbsp;<a class="xref" href="ch/ch02.html#whiten">§</a></li>
+</ul>
+<div class="box pink traps"><span class="tag">Traps</span><ul>
+<li data-k="t">Test-error minimum is where bias² + variance is smallest, not where they cross.&nbsp;<a class="xref" href="ch/ch02.html#crossing-trap">§</a></li>
+<li data-k="t">Ridge needs \(\lambda\gt0\) (\(\lambda\ne0\) is not enough); full rank is what plain least squares needs.&nbsp;<a class="xref" href="ch/ch02.html#ridge-unique-trap">§</a></li>
+<li data-k="t">Penalty \(\frac\lambda2\|\mathbf w\|^2\) gives \(X^TX+\lambda I\) only with \(\frac12\sum\varepsilon_i^2\): match the factors.&nbsp;<a class="xref" href="ch/ch02.html#ridge-unique-trap">§</a></li>
+<li data-k="t">Ridge shrinks per eigen-direction of the Hessian \(H\) (factor \(\frac{\lambda_i}{\lambda_i+\lambda}\)), not per coordinate, unless \(H\) is diagonal.&nbsp;<a class="xref" href="ch/ch02.html#eigen-trap">§</a></li>
+<li data-k="t">One training point, \(h(z)=2xz\), \(x\sim U[-1,1]\): variance \(\frac43z^2\), not \(z^4\).&nbsp;<a class="xref" href="ch/ch02.html#ex-one-point">§</a></li>
+</ul></div>
+</section>
+
+<!-- CH03 -->
+<section class="ch"><h2><span class="n">3</span><span>Probability for ML: Naive Bayes &amp; estimation</span><span class="cv">no smoothing · class-count priors · ln</span></h2>
+<ul class="it">
+<li data-k="r">Naive assumption: features conditionally independent <b>given the class</b>: \(P(x_1,\dots,x_D\mid Y)=\prod_jP(x_j\mid Y)\). Independence and conditional independence: neither implies the other.&nbsp;<a class="xref" href="ch/ch03.html#naive-assumption">§</a>&nbsp;<a class="xref" href="ch/ch03.html#independence">§</a></li>
+<li data-k="r">\(c^*=\arg\max_c P(Y=c)\prod_jP(x_j\mid Y=c)\): the evidence is the same for every class. Posterior = numerator / sum of the numerators of all classes.&nbsp;<a class="xref" href="ch/ch03.html#nb-formula">§</a>&nbsp;<a class="xref" href="ch/ch03.html#total-prob">§</a></li>
+<li data-k="r">Joint \(P(x_1..x_D,Y=c)=P(Y=c)\prod_jP(x_j\mid Y=c)\): no division.&nbsp;<a class="xref" href="ch/ch03.html#joint-rule">§</a></li>
+<li data-k="r">Free parameters \((C-1)+C\sum_j(v_j-1)\); total stored <span class="nw">\(C(dv+1)\).</span> "Must be estimated" \(\to\) free; "in our model" \(\to\) usually total.&nbsp;<a class="xref" href="ch/ch03.html#param-free">§</a>&nbsp;<a class="xref" href="ch/ch03.html#param-convention">§</a></li>
+<li data-k="q">\(K\) binary attributes, 2 classes: \(2K+1\). Without the naive assumption, 3 Boolean inputs: <span class="nw">\(7+7+1=15\).&nbsp;<a class="xref" href="ch/ch03.html#ex-gate-2k">§</a>&nbsp;<a class="xref" href="ch/ch03.html#ex-no-naive">§</a></span></li>
+<li data-k="r">Laplace: \(\frac{\text{count}(x_j=v,Y=c)+\alpha}{\text{count}(Y=c)+\alpha\cdot\#\text{categories of }x_j}\), \(\alpha=1\) by default.&nbsp;<a class="xref" href="ch/ch03.html#laplace-rule">§</a></li>
+<li data-k="r">Continuous feature: use the density \(f(x\mid Y)\); \(\hat\mu,\hat\sigma\) (or Poisson \(\hat\lambda\)) from that class's rows only; MLE \(\hat\sigma^2\) divides by \(n\). Prior: class count / all rows.&nbsp;<a class="xref" href="ch/ch03.html#class-mu-sigma">§</a></li>
+<li data-k="r">Normal: \(f(x\mid\mu,\sigma^2)=\frac1{\sqrt{2\pi\sigma^2}}e^{-\frac{(x-\mu)^2}{2\sigma^2}}\).&nbsp;<a class="xref" href="ch/ch03.html#normal-dist">§</a></li>
+<li data-k="r">Boundary: posteriors equal. Gaussian, equal variances and priors: midpoint of the means; unequal variances: quadratic, can be two points.&nbsp;<a class="xref" href="ch/ch03.html#boundary-rule">§</a>&nbsp;<a class="xref" href="ch/ch03.html#ex-equal-var">§</a></li>
+<li data-k="r">Bayes error: overall \(\sum_x\min\big(P(x,y_1),P(x,y_2)\big)\); at a given \(x\): <span class="nw">\(1-\max_iP(Y=y_i\mid x)\).&nbsp;<a class="xref" href="ch/ch03.html#error-rules">§</a></span></li>
+<li data-k="r">MLE \(\hat\theta=\arg\max_\theta\prod_ip(x^{(i)}\mid\theta)\); log does not move the maximiser. Bernoulli: successes/trials; Poisson: \(\hat\lambda=\bar x\). Poisson: \(P(X=k)=\frac{\lambda^ke^{-\lambda}}{k!}\), \(E=\operatorname{Var}=\lambda\).&nbsp;<a class="xref" href="ch/ch03.html#mle-principle">§</a>&nbsp;<a class="xref" href="ch/ch03.html#poisson-mle">§</a>&nbsp;<a class="xref" href="ch/ch03.html#poisson-dist">§</a></li>
+</ul>
+<div class="box pink traps"><span class="tag">Traps</span><ul>
+<li data-k="t">\(P(Y\mid X_1,X_2,X_3)\) does not expand into \(\prod P(Y\mid X_j)\); the joint needs \(P(Y)\); \(P(X_1,X_2,X_3)=\prod P(X_j)\) is not assumed.&nbsp;<a class="xref" href="ch/ch03.html#nb-statements">§</a></li>
+<li data-k="t">The numerator \(P(\text{class})P(x\mid\text{class})\) is the joint, not the posterior: divide by the evidence if the posterior is asked.&nbsp;<a class="xref" href="ch/ch03.html#argmax-numerator">§</a></li>
+<li data-k="t">Priors \(3/7, 4/7\), not \(1/2\) each: maximise prior × likelihood.&nbsp;<a class="xref" href="ch/ch03.html#poisson-prior-trap">§</a></li>
+<li data-k="t">Unequal variances: class region can be both tails, \(x^2\ge c\), not \(x\ge\sqrt c\).&nbsp;<a class="xref" href="ch/ch03.html#ex-unequal-var">§</a></li>
+</ul></div>
+</section>
+
+<!-- CH04 -->
+<section class="ch"><h2><span class="n">4</span><span>Logistic regression</span><span class="cv">\(Y\in\{0,1\}\) · predict 1 if \(P\ge T\), \(T=0.5\) · ln</span></h2>
+<ul class="it">
+<li data-k="r">\(\sigma(a)=\frac1{1+e^{-a}}\in(0,1)\); \(\sigma(a)+\sigma(-a)=1\); \(\sigma'(a)=\sigma(a)(1-\sigma(a))=\sigma(a)\sigma(-a)\), an even function.&nbsp;<a class="xref" href="ch/ch04.html#sigmoid">§</a></li>
+<li data-k="q">\(f=\sigma\), \(f(x)=0.4\Rightarrow f'(x)=0.4\times0.6=0.24\). \(\sigma(a)=\frac13\Rightarrow\sigma'(-a)=\frac23\cdot\frac13=\frac29\).&nbsp;<a class="xref" href="ch/ch04.html#sigmoid-derivative">§</a></li>
+<li data-k="r">\(P(Y=1\mid x)=\sigma(w^Tx)\), \(P(Y=0\mid x)=\sigma(-w^Tx)\).&nbsp;<a class="xref" href="ch/ch04.html#model">§</a></li>
+<li data-k="q">Boundary = score \(a=0\) at threshold 0.5. Threshold \(T\): \(a\ge\ln\frac T{1-T}\), a parallel line. The score sets the shape.&nbsp;<a class="xref" href="ch/ch04.html#boundary-rule">§</a>&nbsp;<a class="xref" href="ch/ch04.html#boundary-threshold">§</a></li>
+<li data-k="r">No-bias model, \(W\to cW\) (\(c\gt0\)): same boundary and predictions; probabilities move towards 0.5 (\(c\lt1\)) or away.&nbsp;<a class="xref" href="ch/ch04.html#scaling">§</a></li>
+<li data-k="r">Max conditional likelihood = min cross-entropy \(J=-\sum_i[y_i\log\sigma_i+(1-y_i)\log(1-\sigma_i)]\): convex, no closed form. Update \(w_j\leftarrow w_j-\alpha\sum_i\varepsilon_i(-x_j^i)\), <span class="nw">\(\varepsilon_i=y^i-\sigma(w^Tx^i)\).&nbsp;<a class="xref" href="ch/ch04.html#ce-loss">§</a>&nbsp;<a class="xref" href="ch/ch04.html#update">§</a></span></li>
+<li data-k="r">Separable, unregularized: \(\|w\|\to\infty\); zero training error is not the minimum loss.&nbsp;<a class="xref" href="ch/ch04.html#zero-error-not-min">§</a></li>
+<li data-k="r">\(\lambda\uparrow\Rightarrow\|w\|\downarrow\), usually simpler boundary (bias \(\uparrow\), variance \(\downarrow\)). Force \(w_2=0\): vertical lines; \(w_1=0\): horizontal; \(w_0=0\): lines through the origin (find the slope range).&nbsp;<a class="xref" href="ch/ch04.html#lambda-effect">§</a>&nbsp;<a class="xref" href="ch/ch04.html#reg-one-weight">§</a></li>
+<li data-k="r">Log-odds \(\log\frac p{1-p}=w^Tx\) is linear; +1 unit of \(x_j\) adds \(w_j\) to it, multiplies the odds by <span class="nw">\(e^{w_j}\).&nbsp;<a class="xref" href="ch/ch04.html#log-odds">§</a>&nbsp;<a class="xref" href="ch/ch04.html#weight-signs">§</a></span></li>
+<li data-k="r">Discriminative (LR, SVM, trees, NN): \(P(Y\mid X)\) directly. Generative (Naive Bayes, LDA): \(P(Y)\), \(P(X\mid Y)\), then Bayes.&nbsp;<a class="xref" href="ch/ch04.html#gen-disc">§</a></li>
+<li data-k="r">±1 labels: \(\sum_i\log\big(1+e^{-y_i'(w^Tx_i+b)}\big)\). With \(m=y_i'(w^Tx_i+b)\): logistic loss never reaches 0; hinge \(\max(0,1-m)\) is 0 for <span class="nw">\(m\ge1\).&nbsp;<a class="xref" href="ch/ch04.html#log-loss-pm1-result">§</a>&nbsp;<a class="xref" href="ch/ch04.html#hinge-vs-log">§</a></span></li>
+</ul>
+<div class="box pink traps"><span class="tag">Traps</span><ul>
+<li data-k="t">Linear regression for classification: output outside \(\{0,1\}\), boundary dragged by outliers.&nbsp;<a class="xref" href="ch/ch04.html#why-not-linear">§</a></li>
+<li data-k="t">\(P(Y=1\mid x)+P(Y=0\mid x)=1\): both cannot fall; "each reduces" means the predicted class's confidence.&nbsp;<a class="xref" href="ch/ch04.html#scaling">§</a></li>
+<li data-k="t">The odds \(e^{w^Tx}\) is exponential; only the log-odds is linear.&nbsp;<a class="xref" href="ch/ch04.html#log-odds">§</a></li>
+<li data-k="t">Convex does not promise a finite or unique minimiser.&nbsp;<a class="xref" href="ch/ch04.html#ce-loss">§</a></li>
+</ul></div>
+</section>
+
+<!-- CH05 -->
+<section class="ch"><h2><span class="n">5</span><span>Support vector machines</span><span class="cv">labels ±1 · \(C\gt0\) · SV: \(\alpha_i\gt0\) · margin = full width</span></h2>
+<ul class="it">
+<li data-k="r">\(K(x,x')=\phi(x)^T\phi(x')\). Valid \(\iff\) symmetric and every Gram matrix PSD (Mercer). One non-PSD Gram matrix, or a \(K(x,x)\lt0\), proves invalid.&nbsp;<a class="xref" href="ch/ch05.html#kernel-def">§</a>&nbsp;<a class="xref" href="ch/ch05.html#validity-rule">§</a></li>
+<li data-k="q">\(\left[\begin{smallmatrix}a&amp;b\\b&amp;c\end{smallmatrix}\right]\) PSD \(\iff a\ge0,c\ge0,ac-b^2\ge0\): check <b>all</b> principal minors, not only the leading ones.&nbsp;<a class="xref" href="ch/ch05.html#validity-rule">§</a></li>
+<li data-k="r">\(cK_1\) (\(c\gt0\)), \(K_1+K_2\) valid; \(K_1+1/K_2\) not guaranteed. \(x^TAz\) valid \(\iff A\) symmetric PSD.&nbsp;<a class="xref" href="ch/ch05.html#closure">§</a>&nbsp;<a class="xref" href="ch/ch05.html#xaz">§</a></li>
+<li data-k="r">\((x^Tx'+c)^d\), \(x\in\mathbb R^m\): \(\binom{m+d}{d}\) features if \(c\gt0\), \(\binom{m+d-1}{d}\) if \(c=0\). RBF \(e^{-\|x-x'\|^2/(2\sigma^2)}\): infinite-dim; \(\gamma=\frac1{2\sigma^2}\); \(\sigma\downarrow\) (\(\gamma\uparrow\)) \(\Rightarrow\) complexity \(\uparrow\).&nbsp;<a class="xref" href="ch/ch05.html#kernel-types">§</a>&nbsp;<a class="xref" href="ch/ch05.html#rbf">§</a></li>
+<li data-k="r">Hard margin: \(\min\frac12\|w\|^2\) s.t. \(y_i(w^Tx_i+b)\ge1\); margin planes \(w^Tx+b=\pm1\), margin <span class="nw">\(2/\|w\|\).&nbsp;<a class="xref" href="ch/ch05.html#primal-box">§</a>&nbsp;<a class="xref" href="ch/ch05.html#margin-planes">§</a></span></li>
+<li data-k="r">Dual: \(\max\sum\alpha_i-\frac12\sum\sum\alpha_i\alpha_jy_iy_jx_i^Tx_j\) s.t. \(\sum\alpha_iy_i=0\), \(\alpha_i\ge0\); \(f(x_q)=\sum\alpha_iy_ix_i^Tx_q+b\). Kernel: replace \(x_i^Tx_j\) by <span class="nw">\(K(x_i,x_j)\).&nbsp;<a class="xref" href="ch/ch05.html#dual-box">§</a>&nbsp;<a class="xref" href="ch/ch05.html#kernel-dual">§</a></span></li>
+<li data-k="r">Hard margin: \(y_i(w^Tx_i+b)\gt1\Rightarrow\alpha_i=0\); \(\alpha_i\gt0\Rightarrow\) on the margin. Non-SVs may move or go if they stay on their side, on or beyond the margin.&nbsp;<a class="xref" href="ch/ch05.html#sv-rule">§</a></li>
+<li data-k="q">Convex hulls: bisect the shortest segment between the two hulls perpendicularly = the hard-margin boundary.&nbsp;<a class="xref" href="ch/ch05.html#hull-method">§</a></li>
+<li data-k="r">Soft: \(\min\frac12\|w\|^2+C\sum\xi_i\), \(y_i(w^Tx_i+b)\ge1-\xi_i\), \(\xi_i\ge0\). Hinge form \(\sum\max(0,1-y_i(w^Tx_i+b))+\lambda\|w\|^2\), <span class="nw">\(\lambda=\frac1{2C}\).&nbsp;<a class="xref" href="ch/ch05.html#soft-box">§</a>&nbsp;<a class="xref" href="ch/ch05.html#hinge-box">§</a></span></li>
+<li data-k="r">\(C\uparrow\): \(\|w\|\) never decreases (margin never widens), \(\sum\xi_i\) never increases; #training errors \(\le\sum\xi_i\). \(C\to\infty\), separable: hard margin. \(C\to0^+\): margin \(\to\infty\), SVs tend to grow.&nbsp;<a class="xref" href="ch/ch05.html#c-exact">§</a></li>
+<li data-k="r">A new correct point on or beyond the margin (\(z\ge1\)) adds 0 hinge loss: the SVM solution stays optimal; logistic loss is never 0, so its fit can move.&nbsp;<a class="xref" href="ch/ch05.html#loss-diff">§</a></li>
+</ul>
+<table class="rel wr"><thead><tr><th>point</th><th>\(y_i(w^Tx_i+b)\)</th><th>\(\xi_i\)</th><th>\(\alpha_i\)</th><th></th></tr></thead>
+<tr><td>beyond its margin</td><td>\(\gt1\)</td><td>0</td><td>0 (not a SV)</td><td><a class="xref" href="ch/ch05.html#soft-alpha">§</a></td></tr>
+<tr><td>on its margin</td><td>\(=1\)</td><td>0</td><td>\(0\le\alpha_i\le C\): may or may not be a SV</td><td><a class="xref" href="ch/ch05.html#soft-alpha">§</a></td></tr>
+<tr><td>inside the margin (correct side) / on the boundary</td><td>\([0,1)\)</td><td>\((0,1]\)</td><td>\(C\): always a SV</td><td><a class="xref" href="ch/ch05.html#slack-def">§</a></td></tr>
+<tr><td>misclassified</td><td>\(\lt0\)</td><td>\(\gt1\)</td><td>\(C\): always a SV</td><td><a class="xref" href="ch/ch05.html#slack-def">§</a></td></tr></table>
+<div class="box pink traps"><span class="tag">Traps</span><ul>
+<li data-k="t">\(2/\|w\|\) only in canonical form (margin points at \(\pm1\)); with \(\pm2\) it is \(4/\|w\|\).&nbsp;<a class="xref" href="ch/ch05.html#ex-twist">§</a></li>
+<li data-k="t">\(C=0\): \(w=0\), no boundary, no SVs. Hard margin is \(C\to\infty\), never <span class="nw">\(C=0\).&nbsp;<a class="xref" href="ch/ch05.html#c-zero">§</a></span></li>
+<li data-k="t">A margin point can have \(\alpha_i=0\); a correct point inside the margin has \(\xi_i\gt0\).&nbsp;<a class="xref" href="ch/ch05.html#sv-rule">§</a>&nbsp;<a class="xref" href="ch/ch05.html#slack-def">§</a></li>
+<li data-k="t">Gram matrix: PSD not PD, not necessarily invertible, entries can be negative.&nbsp;<a class="xref" href="ch/ch05.html#validity-rule">§</a></li>
+</ul></div>
+</section>
+
+<!-- CH06 -->
+<section class="ch"><h2><span class="n">6</span><span>Decision trees</span><span class="cv">every log is \(\log_2\), \(0\log_20=0\)</span></h2>
+<ul class="it">
+<li data-k="r">\(H(X)=-\sum_xp(x)\log_2p(x)\). \(K\) classes: max \(\log_2K\) (uniform), 0 when one has probability 1; two classes: max 1 at <span class="nw">\(p=\frac12\).&nbsp;<a class="xref" href="ch/ch06.html#entropy-def">§</a>&nbsp;<a class="xref" href="ch/ch06.html#binary-entropy">§</a></span></li>
+<li data-k="r">\(H(Y\mid X)=\sum_iP(X=x_i)H(Y\mid X=x_i)\); \(IG=H(Y)-H(Y\mid X)\). Split on max IG.&nbsp;<a class="xref" href="ch/ch06.html#cond-rule">§</a>&nbsp;<a class="xref" href="ch/ch06.html#ig-def">§</a></li>
+<li data-k="q">Same \(H(Y)\) for every feature: the lowest weighted \(H(Y\mid X)\) wins, no subtraction needed.&nbsp;<a class="xref" href="ch/ch06.html#root">§</a></li>
+<li data-k="r">Gini \(=1-\sum_kp_k^2\) (two classes \(2p(1-p)\), max 0.5); split on the minimum weighted Gini. Misclassification rate <span class="nw">\(=1-\max_kp_k\).</span>&nbsp;<a class="xref" href="ch/ch06.html#gini-def">§</a>&nbsp;<a class="xref" href="ch/ch06.html#gini-vs-entropy">§</a>&nbsp;<a class="xref" href="ch/ch06.html#misclass">§</a></li>
+<li data-k="r">Continuous feature: one cut per gap between adjacent distinct sorted values (midpoint); best cut per feature, then the best feature.&nbsp;<a class="xref" href="ch/ch06.html#cut-points">§</a>&nbsp;<a class="xref" href="ch/ch06.html#cut-algorithm">§</a></li>
+<li data-k="r">Leaves = regions, axis-aligned rectangles; a slanted separator becomes a staircase.&nbsp;<a class="xref" href="ch/ch06.html#leaves-regions">§</a>&nbsp;<a class="xref" href="ch/ch06.html#rectilinear">§</a></li>
+<li data-k="r">Deeper (leaves split, majority class): training error never rises. 100% training accuracy reachable if no two identical inputs have different labels and growth is not stopped early; with such a pair, never.&nbsp;<a class="xref" href="ch/ch06.html#depth">§</a>&nbsp;<a class="xref" href="ch/ch06.html#overlap">§</a></li>
+<li data-k="r">Regression tree: leaf = region mean; split by min SSE. Cost-complexity \(\sum_m\sum_{i\in R_m}(y_i-\bar y_m)^2+\alpha|T|\): \(\alpha\uparrow\Rightarrow\) fewer leaves, bias \(\uparrow\), variance \(\downarrow\).&nbsp;<a class="xref" href="ch/ch06.html#regression-split">§</a>&nbsp;<a class="xref" href="ch/ch06.html#cost-complexity">§</a></li>
+</ul>
+<div class="box pink traps"><span class="tag">Traps</span><ul>
+<li data-k="t">IG subtracts the weighted \(H(Y\mid X)\) over all values of \(X\), never one branch; entropies are of the labels \(Y\).&nbsp;<a class="xref" href="ch/ch06.html#ig-trap">§</a></li>
+<li data-k="t">"Given Odor = 1 or 3" is one event (one entropy), not "given Odor".&nbsp;<a class="xref" href="ch/ch06.html#mushroom">§</a></li>
+<li data-k="t">A constant feature has IG 0; one pure child does not make the best split.&nbsp;<a class="xref" href="ch/ch06.html#traps">§</a></li>
+<li data-k="t">Pruning cannot raise training accuracy; it aims at validation accuracy.&nbsp;<a class="xref" href="ch/ch06.html#pruning">§</a></li>
+</ul></div>
+</section>
+
+<!-- CH07 -->
+<section class="ch"><h2><span class="n">7</span><span>Resampling methods</span><span class="cv">equal folds · classifier error = misclassified points</span></h2>
+<ul class="it">
+<li data-k="r">Choose a hyperparameter at the minimum <b>validation</b> error, never training error; never train or tune on the test data.&nbsp;<a class="xref" href="ch/ch07.html#choose-rule">§</a>&nbsp;<a class="xref" href="ch/ch07.html#golden-rule">§</a></li>
+<li data-k="r">Pick on validation, then retrain on train + validation with that hyperparameter; report on test. Fold models are discarded, not averaged.&nbsp;<a class="xref" href="ch/ch07.html#workflow">§</a>&nbsp;<a class="xref" href="ch/ch07.html#final-refit">§</a></li>
+<li data-k="r">Validation-set approach: estimate varies with the split; uses only part of the data.&nbsp;<a class="xref" href="ch/ch07.html#val-issues">§</a></li>
+<li data-k="r">LOOCV \(CV_{(n)}=\frac1n\sum_i(y_i-\hat y_i)^2\), \(\hat y_i\) without point \(i\): \(n\) fits. \(k\)-fold with \(k=n\) (\(n\) = non-test points).&nbsp;<a class="xref" href="ch/ch07.html#loocv-formula">§</a>&nbsp;<a class="xref" href="ch/ch07.html#k-equals-n">§</a></li>
+<li data-k="r">\(k\)-fold: train on \(\frac{k-1}kn\), validate on \(\frac nk\); error \(\frac{E_1+\dots+E_k}k\) with \(E_i\) the fold MSE.&nbsp;<a class="xref" href="ch/ch07.html#kfold-formula">§</a></li>
+<li data-k="r">\(k\uparrow\): bias of the CV estimate \(\downarrow\), variance \(\uparrow\) (usual trends); LOOCV most computation.&nbsp;<a class="xref" href="ch/ch07.html#k-bias-variance">§</a></li>
+<li data-k="q">Fits \(=c\times k\) (\(c\) candidates); +1 if the final refit is asked. Nested CV: do exactly what the question says.&nbsp;<a class="xref" href="ch/ch07.html#count-rule">§</a>&nbsp;<a class="xref" href="ch/ch07.html#nested">§</a></li>
+<li data-k="r">Hard-margin SVM, separable (both classes in every LOO set): LOOCV errors \(\le\) #SVs; an upper bound only.&nbsp;<a class="xref" href="ch/ch07.html#sv-bound">§</a></li>
+</ul>
+<div class="box pink traps"><span class="tag">Traps</span><ul>
+<li data-k="t">Fold errors as sums \(e_i\): divide \(\sum e_i\) by \(n\), not \(k\).&nbsp;<a class="xref" href="ch/ch07.html#fold-sums">§</a></li>
+<li data-k="t">LOOCV is deterministic and still high-variance: different meanings.&nbsp;<a class="xref" href="ch/ch07.html#two-variabilities">§</a></li>
+<li data-k="t">Total misclassifications or average: read what the question asks.&nbsp;<a class="xref" href="ch/ch07.html#total-vs-average">§</a></li>
+<li data-k="t">Unpruned tree: training error 0, LOOCV error can be the higher one.&nbsp;<a class="xref" href="ch/ch07.html#tree-lesson">§</a></li>
+</ul></div>
+</section>
+
+<!-- CH08 -->
+<section class="ch"><h2><span class="n">8</span><span>k-nearest neighbours</span><span class="cv">Euclidean · brute force · training point is its own neighbour</span></h2>
+<ul class="it">
+<li data-k="r">Classification: majority vote of the \(k\) nearest; regression: mean of their \(y\). Odd \(k\) prevents vote ties only for two classes.&nbsp;<a class="xref" href="ch/ch08.html#majority">§</a>&nbsp;<a class="xref" href="ch/ch08.html#odd-k">§</a></li>
+<li data-k="q">Rank by squared distance: the square root never changes which points are nearest.&nbsp;<a class="xref" href="ch/ch08.html#no-sqrt">§</a></li>
+<li data-k="r">Non-parametric, lazy: training stores the data (0 computations); each query \(O(ND)+O(N\log N)\), grows faster than <span class="nw">\(N\).&nbsp;<a class="xref" href="ch/ch08.html#cost-rule">§</a></span></li>
+<li data-k="r">Small \(k\): complex boundary, bias \(\downarrow\), variance \(\uparrow\), tends to overfit; <span class="nw">large \(k\):</span> smooth, tends to underfit. Choose \(k\) by validation error.&nbsp;<a class="xref" href="ch/ch08.html#small-k">§</a>&nbsp;<a class="xref" href="ch/ch08.html#hyperparameter">§</a></li>
+<li data-k="r">1NN training error 0 (no two points at one location with different labels); never worse than any \(k\), not necessarily strictly better.&nbsp;<a class="xref" href="ch/ch08.html#train-zero">§</a></li>
+<li data-k="r">\(k=1\): Voronoi cells. Another norm (L₁ vs L₂) can change the 1NN boundary. Cosine: larger = more similar.&nbsp;<a class="xref" href="ch/ch08.html#voronoi-def">§</a>&nbsp;<a class="xref" href="ch/ch08.html#norm-result">§</a>&nbsp;<a class="xref" href="ch/ch08.html#distance">§</a></li>
+<li data-k="r">Nearest of two centres under L₂: \(x^Tx\) cancels, \(f(x)=2(\mu_g-\mu_r)^Tx+\|\mu_r\|^2-\|\mu_g\|^2\) is "linear" in the ML sense (\(w^Tx+b\)), strictly affine: \(f(0)\neq0\) unless the norms are equal.&nbsp;<a class="xref" href="ch/ch08.html#linear-means-affine">§</a></li>
+<li data-k="q">Regular grid of training points: divide, round each coordinate to the nearest integer, multiply back.&nbsp;<a class="xref" href="ch/ch08.html#round-method">§</a></li>
+<li data-k="r">Standardize each feature with training \(\mu_j,\sigma_j\); usually helps, not always.&nbsp;<a class="xref" href="ch/ch08.html#standardize">§</a>&nbsp;<a class="xref" href="ch/ch08.html#standardize-trap">§</a></li>
+</ul>
+<div class="box pink traps"><span class="tag">Traps</span><ul>
+<li data-k="t">In LOOCV the left-out point is not its own neighbour (keeping it = training error).&nbsp;<a class="xref" href="ch/ch08.html#ex-loocv">§</a></li>
+<li data-k="t">"Lazy": the work is at test time; \(k\) is neighbours, not classes.&nbsp;<a class="xref" href="ch/ch08.html#cost">§</a></li>
+</ul></div>
+</section>
+
+<!-- CH09 -->
+<section class="ch"><h2><span class="n">9</span><span>Evaluation metrics</span><span class="cv">label 1 positive · score \(\ge\theta\) → positive · ln</span></h2>
+<ul class="it">
+<li data-k="r">Name by the prediction: FN = predicted negative, wrongly (actually positive); FP = predicted positive, wrongly.&nbsp;<a class="xref" href="ch/ch09.html#naming">§</a></li>
+<li data-k="r">Precision \(\frac{TP}{TP+FP}\); recall \(=\)TPR\(=\)sensitivity \(\frac{TP}{TP+FN}\); FPR \(\frac{FP}{FP+TN}\); <span class="nw">\(F_1=\frac{2PR}{P+R}=\frac{2TP}{2TP+FP+FN}\).&nbsp;<a class="xref" href="ch/ch09.html#precision">§</a>&nbsp;<a class="xref" href="ch/ch09.html#recall">§</a>&nbsp;<a class="xref" href="ch/ch09.html#fpr">§</a>&nbsp;<a class="xref" href="ch/ch09.html#f1">§</a></span></li>
+<li data-k="r">Imbalanced data: accuracy can be high for a model that learnt nothing.&nbsp;<a class="xref" href="ch/ch09.html#accuracy-trap">§</a></li>
+<li data-k="q">Name the positive class, then the costly error: FP \(\to\) precision (YouTube Kids), FN \(\to\) recall (thief, fraud).&nbsp;<a class="xref" href="ch/ch09.html#use-cases">§</a></li>
+<li data-k="r">\(\theta\uparrow\): FP never rises, FN never falls, recall never rises; precision usually rises (not guaranteed).&nbsp;<a class="xref" href="ch/ch09.html#raise-theta">§</a></li>
+<li data-k="r">ROC (FPR, TPR): \((0,0)\) very high \(\theta\), \((1,1)\) very low \(\theta\), \((0,1)\) ideal; random on the diagonal. AUC 1 ideal, 0.5 random, \(\lt0.5\) worse than random, never \(\gt1\).&nbsp;<a class="xref" href="ch/ch09.html#roc-corners">§</a>&nbsp;<a class="xref" href="ch/ch09.html#auc-values">§</a></li>
+<li data-k="r">Imbalance: ROC hides false positives; precision (PR curve) shows them.&nbsp;<a class="xref" href="ch/ch09.html#roc-imbalance">§</a></li>
+<li data-k="r">Several folds: pooled, averaged and weighted metrics generally differ for precision, recall, F1 (agree for accuracy with equal folds).&nbsp;<a class="xref" href="ch/ch09.html#averaging">§</a></li>
+<li data-k="r">\(R^2=1-\frac{SS_{res}}{SS_{tot}}\); in \([0,1]\) for least squares with intercept on its training data, else can be negative. Simple LR (LS, intercept): <span class="nw">\(R^2=r^2\).&nbsp;<a class="xref" href="ch/ch09.html#r2-def">§</a>&nbsp;<a class="xref" href="ch/ch09.html#r2-cases">§</a>&nbsp;<a class="xref" href="ch/ch09.html#r2-corr">§</a></span></li>
+<li data-k="r">\(R^2\) never drops when a feature is added (LS, training data). \(R^2_{\text{adj}}=1-\frac{(1-R^2)(n-1)}{n-k-1}\), \(k\) features without the intercept.&nbsp;<a class="xref" href="ch/ch09.html#adjusted-r2">§</a>&nbsp;<a class="xref" href="ch/ch09.html#adj-r2-formula">§</a></li>
+</ul>
+<div class="box pink traps"><span class="tag">Traps</span><ul>
+<li data-k="t">\(\theta\) above every score: precision \(\frac00\), undefined, not 0.&nbsp;<a class="xref" href="ch/ch09.html#threshold">§</a></li>
+<li data-k="t">AUC 0.5 does not prove random; crossing curves: larger AUC not better at every FPR.&nbsp;<a class="xref" href="ch/ch09.html#auc">§</a></li>
+</ul></div>
+</section>
+
+<!-- CH10 -->
+<section class="ch"><h2><span class="n">10</span><span>Clustering</span><span class="cv">Euclidean · nearest centre</span></h2>
+<ul class="it">
+<li data-k="r">Single: min cross-pair distance; complete: max; average: mean of all cross pairs (not centre distance).&nbsp;<a class="xref" href="ch/ch10.html#linkage-def">§</a></li>
+<li data-k="r">The criterion fills the table; the merge is <b>always the smallest entry</b>. \(n-1\) merges; only the new cluster's row is recomputed.&nbsp;<a class="xref" href="ch/ch10.html#two-jobs">§</a>&nbsp;<a class="xref" href="ch/ch10.html#hac-steps">§</a></li>
+<li data-k="q">Squared or plain distance: same merges for single and complete linkage (not average).&nbsp;<a class="xref" href="ch/ch10.html#squared">§</a></li>
+<li data-k="r">Dendrogram: merge height = dissimilarity; horizontal closeness means nothing; \(2^{n-1}\) drawings; a horizontal cut gives the clusters.&nbsp;<a class="xref" href="ch/ch10.html#dendro-rules">§</a></li>
+<li data-k="r">k-means: assign to nearest \(\mu_j\) (\(\|x-\mu_j\|_2^2\)), move \(\mu_k\) to the mean of its points; one iteration = assign + update. <span class="nw">Needs \(K\);</span> hierarchical does not.&nbsp;<a class="xref" href="ch/ch10.html#kmeans-algo">§</a></li>
+<li data-k="r">Converged when nothing changes; typically a local minimum that depends on the start.&nbsp;<a class="xref" href="ch/ch10.html#convergence">§</a>&nbsp;<a class="xref" href="ch/ch10.html#local-minima">§</a></li>
+<li data-k="r">Segment rule: \(p,q\) in one cluster \(\Rightarrow\) every point between them too (not the rest of the line).&nbsp;<a class="xref" href="ch/ch10.html#convexity">§</a></li>
+<li data-k="r">Squared L2 \(\to\) mean; L1 \(\to\) median (even count: any value between the middle two); weighted \(\to\frac{\sum w_jx_j}{\sum w_j}\).&nbsp;<a class="xref" href="ch/ch10.html#median-rule">§</a>&nbsp;<a class="xref" href="ch/ch10.html#weighted">§</a></li>
+<li data-k="r">Cost \(O(nKd)\) per iteration. Elbow: plot inertia vs \(K\), take the bend (rule of thumb). K-medoid: Manhattan, accept a random swap if cost falls.&nbsp;<a class="xref" href="ch/ch10.html#complexity">§</a>&nbsp;<a class="xref" href="ch/ch10.html#elbow">§</a>&nbsp;<a class="xref" href="ch/ch10.html#kmedoid-steps">§</a></li>
+</ul>
+<div class="box pink traps"><span class="tag">Traps</span><ul>
+<li data-k="t">Complete linkage does not merge the farthest groups.&nbsp;<a class="xref" href="ch/ch10.html#two-jobs">§</a></li>
+<li data-k="t">Tied smallest entries: say which pair you merged; the 2-cluster split can change.&nbsp;<a class="xref" href="ch/ch10.html#abcde-complete">§</a></li>
+</ul></div>
+</section>
+
+<!-- CH11 -->
+<section class="ch"><h2><span class="n">11</span><span>Neural networks</span><span class="cv">log = ln</span></h2>
+<ul class="it">
+<li data-k="r">MP neuron (unit weights, "sum \(\ge\theta\)"): AND, OR; not NAND (though separable), not XOR. Perceptron: learnable weights, bias <span class="nw">\(w_0=-\theta\).&nbsp;<a class="xref" href="ch/ch11.html#mp-gates">§</a>&nbsp;<a class="xref" href="ch/ch11.html#perceptron">§</a></span></li>
+<li data-k="r">Rule: \(\hat y_i=1\) if \(w_0+\sum_jw_jx_{ij}\gt0\); \(\Delta w_j=\eta(y_i-\hat y_i)x_{ij}\). ±1 labels: on a mistake <span class="nw">\(W\leftarrow W+y_iX_i\), \(b\leftarrow b+y_i\).&nbsp;<a class="xref" href="ch/ch11.html#training-rule">§</a>&nbsp;<a class="xref" href="ch/ch11.html#pm1-rule">§</a></span></li>
+<li data-k="r">Separable \(\Rightarrow\) converges; from \(w=0\) at most \((R/\gamma)^2\) mistakes, \(R=\max\|x_i\|\) (augmented), \(\gamma\) the best-case margin; independent of \(n\). Not separable: never stops. Any separator, order-dependent, not max-margin.&nbsp;<a class="xref" href="ch/ch11.html#convergence">§</a>&nbsp;<a class="xref" href="ch/ch11.html#perceptron-facts">§</a></li>
+<li data-k="r">Layer = neurons at the same longest-path depth; deep \(\ge3\) layers. \(n\) inputs: one hidden layer of \(2^n\) perceptrons gives any Boolean function; XOR = AND(OR, NAND). Disjoint regions: AND of lines per piece, then OR (3 layers).&nbsp;<a class="xref" href="ch/ch11.html#classifier">§</a>&nbsp;<a class="xref" href="ch/ch11.html#mlp">§</a>&nbsp;<a class="xref" href="ch/ch11.html#boolean-theorem">§</a>&nbsp;<a class="xref" href="ch/ch11.html#xor-mlp">§</a></li>
+<li data-k="q">Weights = edges, biases = neurons (inputs have none). Fully connected \(d\to n\to m\to1\): \(dn+nm+m\) weights, \(n+m+1\) biases.&nbsp;<a class="xref" href="ch/ch11.html#params">§</a></li>
+<li data-k="r">\(\sigma'=f(1-f)\le\frac14\); \(\tanh'=1-f^2\in(0,1]\); ReLU 0 / 1; leaky \(\alpha\) / 1. Softmax \(\hat y_k=\frac{e^{g_k}}{\sum_ie^{g_i}}\): \(\frac{\partial\hat y_k}{\partial g_k}=\hat y_k(1-\hat y_k)\), <span class="nw">\(\frac{\partial\hat y_k}{\partial g_i}=-\hat y_k\hat y_i\).&nbsp;<a class="xref" href="ch/ch11.html#activations">§</a>&nbsp;<a class="xref" href="ch/ch11.html#softmax-derivative">§</a></span></li>
+<li data-k="q">CE \(=-\log\hat y_c\) (\(c\) the true class). Sigmoid + CE, output \(y\), target \(d\): \(\frac{\partial C}{\partial w_i}=(y-d)x_i\). Softmax + CE, one-hot label \(y\): <span class="nw">\(\frac{\partial L}{\partial z}=\hat y-y\).&nbsp;<a class="xref" href="ch/ch11.html#cross-entropy">§</a>&nbsp;<a class="xref" href="ch/ch11.html#ce-cancel">§</a></span></li>
+<li data-k="r">Backprop: multiply local factors along each path, <b>add over paths</b>; an inactive ReLU (\(g\lt0\)) kills its paths. \(W\) of a layer: (this layer) × (previous layer).&nbsp;<a class="xref" href="ch/ch11.html#bp-recipe">§</a>&nbsp;<a class="xref" href="ch/ch11.html#matrix-form">§</a></li>
+<li data-k="r">Iteration = one update; epoch = one pass (1000 points, batch 100: 10). Identical initial weights stay identical: initialise randomly.&nbsp;<a class="xref" href="ch/ch11.html#training-loop">§</a>&nbsp;<a class="xref" href="ch/ch11.html#symmetry">§</a></li>
+<li data-k="r">Vanishing: product of \(f'\times w\) factors; ReLU reduces it. Exploding: clipping, smaller weights. Overfitting: dropout, early stopping, L1/L2, BN (\(\gamma_j,\beta_j\) learned).&nbsp;<a class="xref" href="ch/ch11.html#vanishing">§</a>&nbsp;<a class="xref" href="ch/ch11.html#exploding">§</a>&nbsp;<a class="xref" href="ch/ch11.html#overfitting">§</a></li>
+</ul>
+<div class="box pink traps"><span class="tag">Traps</span><ul>
+<li data-k="t">\(W\) and \(-W\): same line, opposite predictions; \(W\) points to the + side.&nbsp;<a class="xref" href="ch/ch11.html#geometry">§</a></li>
+<li data-k="t">One update need not fix the point <span class="nw">(score moves by \(\|x\|^2\)).</span>&nbsp;<a class="xref" href="ch/ch11.html#perceptron-facts">§</a></li>
+<li data-k="t">\(\sigma(\text{ReLU}(z))\ge0.5\) always: class 1 for every input.&nbsp;<a class="xref" href="ch/ch11.html#traps">§</a></li>
+<li data-k="t">ReLU reduces vanishing (does not remove it) and does not address exploding gradients.&nbsp;<a class="xref" href="ch/ch11.html#exploding">§</a></li>
+</ul></div>
+</section>
+
+<!-- CH12 -->
+<section class="ch"><h2><span class="n">12</span><span>Dimensionality reduction: PCA &amp; LDA</span><span class="cv">\(C=X_c^TX_c/n\) · \(\pm\) eigenvector same answer</span></h2>
+<ul class="it">
+<li data-k="r">Centre, \(C=X_c^TX_c/n\); variance along unit \(P\) is \(P^TCP\). \(P_1\) = unit eigenvector of \(\lambda_{\max}\) (variance \(\lambda_{\max}\)); \(P_2\perp P_1\), eigenvalue \(\lambda_2\); and so on.&nbsp;<a class="xref" href="ch/ch12.html#first-pc-result">§</a>&nbsp;<a class="xref" href="ch/ch12.html#pca-recipe">§</a></li>
+<li data-k="r">Component = direction \(P_j\); coordinate = number \(P_j^T(x-\mu)\); reconstruction <span class="nw">\(\mu+\sum_{j\le k}\big(P_j^T(x-\mu)\big)P_j\).</span> A question may project the raw points instead (\(P_j^Tx\), \((P_j^Tx)P_j\)): answer what it asks.&nbsp;<a class="xref" href="ch/ch12.html#pc-words">§</a>&nbsp;<a class="xref" href="ch/ch12.html#centred-raw">§</a></span></li>
+<li data-k="r">Total variance \(=\operatorname{trace}C=\sum\lambda_i\); kept \(\lambda_1+\dots+\lambda_k\); mean squared reconstruction error \(=\lambda_{k+1}+\dots+\lambda_d\). Share captured by the first \(k\): <span class="nw">\(\frac{\lambda_1+\dots+\lambda_k}{\lambda_1+\dots+\lambda_d}\).&nbsp;<a class="xref" href="ch/ch12.html#explained">§</a></span>&nbsp;<a class="xref" href="ch/ch12.html#error-sum">§</a></li>
+<li data-k="r">\(Cv=0\): all points on the hyperplane through \(\mu\) \(\perp v\). Largest eigenvalue 0: all points coincide.&nbsp;<a class="xref" href="ch/ch12.html#zero-eigen">§</a></li>
+<li data-k="r">SVD: PCs = right singular vectors of the centred \(X\); eigenvalues of \(X^TX\) are <span class="nw">\(\sigma_i^2\).&nbsp;<a class="xref" href="ch/ch12.html#svd">§</a></span></li>
+<li data-k="r">Fewer PCA dimensions: variance tends to \(\downarrow\), bias does not (often \(\uparrow\)); least-squares training error cannot fall. Unsupervised: may mix the classes.&nbsp;<a class="xref" href="ch/ch12.html#pca-bias-variance">§</a>&nbsp;<a class="xref" href="ch/ch12.html#pca-weakness">§</a></li>
+<li data-k="r">\(S_B=(\mu_1-\mu_2)(\mu_1-\mu_2)^T\): symmetric PSD; \(\mu_1\ne\mu_2\): rank 1, trace \(=\|\mu_1-\mu_2\|^2\). <span class="nw">\(S_W=C_1+C_2\).&nbsp;<a class="xref" href="ch/ch12.html#sb-props">§</a>&nbsp;<a class="xref" href="ch/ch12.html#within-class">§</a></span></li>
+<li data-k="r">\(J(p)=\frac{p^TS_Bp}{p^TS_Wp}\), no norm constraint. \(S_W\) nonsingular: \(S_W^{-1}S_Bp=\lambda p\), largest \(\lambda\). Two classes: \(p\propto S_W^{-1}(\mu_1-\mu_2)\) (not for \(c\gt2\)).&nbsp;<a class="xref" href="ch/ch12.html#lda-result">§</a>&nbsp;<a class="xref" href="ch/ch12.html#three-ways">§</a></li>
+<li data-k="r">LDA: at most \(\min(d,c-1)\) directions (two classes: 1).&nbsp;<a class="xref" href="ch/ch12.html#c-minus-1">§</a></li>
+<li data-k="r">Curse of dimensionality: nearest and farthest become almost equally far; kNN and clustering suffer.&nbsp;<a class="xref" href="ch/ch12.html#curse">§</a></li>
+</ul>
+<div class="box pink traps"><span class="tag">Traps</span><ul>
+<li data-k="t">Singular values are not eigenvalues: square them first.&nbsp;<a class="xref" href="ch/ch12.html#singular-trap">§</a></li>
+<li data-k="t">\(\sum_ix^{(i)}=0\) means centred; uncentred \(X^TX\) is not the covariance.&nbsp;<a class="xref" href="ch/ch12.html#centering">§</a></li>
+<li data-k="t">Count classes, not features: binary, 10 features \(\to\) 1 direction.&nbsp;<a class="xref" href="ch/ch12.html#c-minus-1">§</a></li>
+<li data-k="t">\(S_B=uu^T\): trace = \(\|u\|^2\), not the rank 1.&nbsp;<a class="xref" href="ch/ch12.html#sb-props">§</a></li>
+</ul></div>
+</section>
+
+</main>
+<script defer src="assets/site.js?v=1"></script>
+</body>
+</html>

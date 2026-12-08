@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support vector machines · Practice · Machine Learning</title>
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/style.css?v=1">
+<script src="../assets/chapters.js?v=1"></script>
+<script defer src="../assets/katex/katex.min.js"></script>
+<script defer src="../assets/katex/contrib/auto-render.min.js"></script>
+</head>
+<body data-ch="ch05" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>Machine Learning</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <a href="ch05.html">05 · Support vector machines</a> / <span>Practice</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch05.html">← Chapter</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 05 · Practice</span>
+    <h1>Support vector machines: <span class="hl">practice.</span></h1>
+    <p class="lede">Core tests every idea of the chapter: kernel validity and feature maps, hard-margin boundaries by convex hulls, canonical scaling and the margin, support vectors and \(\alpha\), lifting with kernels, slack, what \(C\) does, hinge vs logistic loss. Extra repeats the methods. Unless a question says otherwise: labels are \(\pm1\); the soft margin is \(\min \tfrac12\|w\|^2 + C\sum\xi_i\) with \(C \gt 0\); a support vector is a point with \(\alpha_i \gt 0\); "margin" is the full width \(2/\|w\|\) between the planes \(w^Tx + b = \pm1\).</p>
+
+    <!-- ======================= CORE ======================= -->
+    <h2 id="core">Core</h2>
+
+    <div class="q" id="ch05-q01" data-title="Explicit 6-D dot product vs the kernel: multiplications">
+      <div class="meta"><span class="t">Work</span><span>Kernel trick</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/01%20-%20Kernel%20Function.pdf#page=9">SVM · Kernel Fn p.9</a><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/01%20-%20Kernel%20Function.pdf#page=12">SVM · Kernel Fn p.12</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=78">Combat · LogReg &amp; SVM p.78</a></div>
+      <p>For \(K(x, x') = (1 + x^Tx')^2\) on two-dimensional inputs, the induced feature map \(\phi(x)\) has 6 components. Counting multiplications only, with the usual componentwise dot product (one product per component, even \(1\cdot1\)): (a) how many are needed to compute \(\phi(x)^T\phi(x')\) once \(\phi(x)\) and \(\phi(x')\) are known? (b) How many to compute \(K(x, x')\) directly from \(x\) and \(x'\)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) 6; (b) 3</p>
+        <div class="work">
+          <div class="step"><div>\(\phi(x) = (1, x_1^2, x_2^2, \sqrt2x_1, \sqrt2x_2, \sqrt2x_1x_2)\)</div><span class="why">expand \((1 + x_1x_1' + x_2x_2')^2\) and split each 2 as \(\sqrt2\cdot\sqrt2\)</span></div>
+          <div class="step"><div>(a) one product per matching pair of components: 6</div><span class="why">and building \(\phi(x), \phi(x')\) costs extra on top</span></div>
+          <div class="step"><div>(b) \(x^Tx' = x_1x_1' + x_2x_2'\): 2 products; then \((1 + x^Tx')^2\): 1 more</div><span class="why">3 in all, in the 2-D input space</span></div>
+        </div>
+        <p>Same number, half the multiplications, and the gap grows with the dimension of the lifted space.</p>
+        <p>Uses: <a class="xref" href="ch05.html#kernel-trick">kernel trick</a>, <a class="xref" href="ch05.html#feature-map">cost of a feature map</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q02" data-title="Gram matrix [1 3; 3 6]: valid? PSD?">
+      <div class="meta"><span class="t">MSQ</span><span>Mercer</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/01%20-%20Kernel%20Function.pdf#page=22">SVM · Kernel Fn p.22</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=3">Summary · SVM p.3</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=82">Combat · LogReg &amp; SVM p.82</a></div>
+      <p>Two data points \(x_1 = (1, -1)\) and \(x_2 = (2, 2)\) and a custom kernel \(K(x, y)\) give the matrix</p>
+      \[A = \begin{bmatrix}K(x_1,x_1) & K(x_1,x_2)\\ K(x_2,x_1) & K(x_2,x_2)\end{bmatrix} = \begin{bmatrix}1 & 3\\ 3 & 6\end{bmatrix}.\]
+      <p>Which statements are correct?</p>
+      <ol class="opts"><li>\(K(x, y)\) is a valid kernel.</li><li>\(K(x, y)\) is not a valid kernel.</li><li>Matrix \(A\) is positive semidefinite.</li><li>Matrix \(A\) is not positive semidefinite.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, D</p>
+        <div class="work">
+          <div class="step"><div>\(1 \gt 0\), \(|A| = 6 - 9 = -3 \lt 0\)</div><span class="why">product of the eigenvalues is negative: one is negative</span></div>
+          <div class="step"><div>\[\lambda^2 - 7\lambda - 3 = 0 \Rightarrow \lambda = \tfrac{7 \pm \sqrt{61}}{2} \approx 7.41,\ -0.41\]</div><span class="why">confirming</span></div>
+        </div>
+        <p>A ✗: a valid kernel gives a PSD Gram matrix for every set of points; this one is not. B ✓: one non-PSD Gram matrix is enough to reject \(K\). C ✗: negative eigenvalue. D ✓.</p>
+        <p>Uses: <a class="xref" href="ch05.html#validity-rule">Mercer, one bad Gram matrix</a>, <a class="xref" href="ch05.html#ex-gram">2×2 PSD test</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q03" data-title="Feature map for cK₁">
+      <div class="meta"><span class="t">MCQ</span><span>Closure</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/01%20-%20Kernel%20Function.pdf#page=23">SVM · Kernel Fn p.23</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=3">Summary · SVM p.3</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=86">Combat · LogReg &amp; SVM p.86</a></div>
+      <p>\(K_1:\mathbb R^n\times\mathbb R^n\to\mathbb R\) is a kernel with feature map \(\phi_1:\mathbb R^n\to\mathbb R^d\). Which feature map \(\phi:\mathbb R^n\to\mathbb R^d\) produces the kernel \(cK_1(x, z)\) for every positive constant \(c\) (and every such \(K_1\))?</p>
+      <ol class="opts"><li>\(\phi(x) = c\,\phi_1(x)\)</li><li>\(\phi(x) = \sqrt c\,\phi_1(x)\)</li><li>\(\phi(x) = c^2\phi_1(x)\)</li><li>No such feature map exists.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <div class="work">
+          <div class="step"><div>\[cK_1(x, z) = c\,\phi_1(x)^T\phi_1(z) = \big[\sqrt c\,\phi_1(x)\big]^T\big[\sqrt c\,\phi_1(z)\big]\]</div><span class="why">split \(c\) into two \(\sqrt c\), one per side: the same map on \(x\) and \(z\)</span></div>
+        </div>
+        <p>A ✗: gives \(c^2K_1\) (equal to \(cK_1\) only when \(c = 1\)). B ✓. C ✗: gives \(c^4K_1\). D ✗: B exists.</p>
+        <p>Uses: <a class="xref" href="ch05.html#closure">new kernels from old</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q04" data-title="Which combination is not guaranteed to be a kernel?">
+      <div class="meta"><span class="t">MCQ</span><span>Closure</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/01%20-%20Kernel%20Function.pdf#page=24">SVM · Kernel Fn p.24</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=4">Summary · SVM p.4</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=87">Combat · LogReg &amp; SVM p.87</a></div>
+      <p>Let \(K_1, K_2:\mathcal X\times\mathcal X\to\mathbb R\) be valid kernels (symmetric, with positive semidefinite Gram matrices). Which of the following is <strong>not guaranteed</strong> to be a valid kernel for every such pair?</p>
+      <ol class="opts"><li>\(K(x, x') = 5\cdot K_1(x, x')\)</li><li>\(K(x, x') = K_1(x, x') + K_2(x, x')\)</li><li>\(K(x, x') = K_1(x, x') + \dfrac{1}{K_2(x, x')}\)</li><li>All three are always valid kernels.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>A ✗ (always valid): feature map \(\sqrt5\,\phi_1\). B ✗ (always valid): stack the feature maps, \([\phi_1; \phi_2]\). C ✓: the entrywise reciprocal of a PSD Gram matrix need not be PSD. With Gram matrices \(\begin{bmatrix}2&1\\1&2\end{bmatrix}\) for \(K_2\), \(1/K_2\) gives \(\begin{bmatrix}1/2&1\\1&1/2\end{bmatrix}\) (determinant \(-3/4\)); adding \(K_1\) with Gram matrix \(\tfrac1{10}\begin{bmatrix}2&1\\1&2\end{bmatrix}\) gives determinant \(-0.72\): not PSD. (For other \(K_1\) the sum can be fine, so "not guaranteed" is the exact claim, not "never valid".) D ✗: C can fail.</p>
+        <p>Uses: <a class="xref" href="ch05.html#closure">new kernels from old</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q05" data-title="A property every kernel matrix has">
+      <div class="meta"><span class="t">MCQ</span><span>Gram matrix</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/01%20-%20Kernel%20Function.pdf#page=25">SVM · Kernel Fn p.25</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=4">Summary · SVM p.4</a></div>
+      <p>Which of the following properties does a kernel (Gram) matrix always have?</p>
+      <ol class="opts"><li>Invertible</li><li>At least one negative eigenvalue</li><li>All the entries are positive</li><li>Symmetric</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: D</p>
+        <p>A ✗: two identical data points give two equal rows, e.g. the linear kernel with \(x_1 = x_2 = 1\) gives \(\begin{bmatrix}1&1\\1&1\end{bmatrix}\), determinant 0. B ✗: it is PSD, so no negative eigenvalue. C ✗: the linear kernel with \(x = 1\), \(x' = -1\) gives the entry \(-1\). D ✓: \(K(x_i, x_j) = K(x_j, x_i)\).</p>
+        <p>Uses: <a class="xref" href="ch05.html#validity-rule">Mercer conditions</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q06" data-title="Polynomial kernel: is φ(x) d-dimensional?">
+      <div class="meta"><span class="t">MCQ</span><span>Feature dimension</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/01%20-%20Kernel%20Function.pdf#page=26">SVM · Kernel Fn p.26</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=4">Summary · SVM p.4</a></div>
+      <p>\(\phi(x)\) is the feature map induced by the polynomial kernel \(K(x, z) = (x^Tz + c)^d\) of degree \(d\), with \(x \in \mathbb R^m\) and \(c \gt 0\). True or false: \(\phi(x)\) is a \(d\)-dimensional vector.</p>
+      <ol class="opts"><li>True</li><li>False</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B (False)</p>
+        <div class="work">
+          <div class="step"><div>dimension \(= \binom{m+d}{d}\) for \(c \gt 0\)</div><span class="why">one feature per monomial of degree at most \(d\)</span></div>
+          <div class="step"><div>\(m = 2,\ d = 2:\ \binom42 = 6 \ne 2\)</div><span class="why">\((1 + x^Tz)^2\) maps 2-D data to 6-D</span></div>
+        </div>
+        <p>A ✗: counterexample above. B ✓.</p>
+        <p>Uses: <a class="xref" href="ch05.html#kernel-types">polynomial kernel dimension</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q07" data-title="Valid kernels: RBF, ‖x‖‖z‖, xᵀAz">
+      <div class="meta"><span class="t">MSQ</span><span>Validity</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/01%20-%20Kernel%20Function.pdf#page=27">SVM · Kernel Fn p.27</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=5">Summary · SVM p.5</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=90">Combat · LogReg &amp; SVM p.90</a></div>
+      <p>Which of the following are valid kernel functions (\(x, z \in \mathbb R^2\), \(\sigma \gt 0\))?</p>
+      <ol class="opts"><li>\(K(x, z) = \exp\left(-\frac{\|x - z\|^2}{2\sigma^2}\right)\)</li><li>\(K(x, z) = \|x\|\,\|z\|\)</li><li>\(K(x, z) = x^T\begin{bmatrix}727 & 1\\ 1 & 42\end{bmatrix}z\)</li><li>\(K(x, z) = x^T\begin{bmatrix}-727 & 1\\ 1 & -42\end{bmatrix}z\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, B, C</p>
+        <div class="work">
+          <div class="step"><div>A: the Gaussian (RBF) kernel</div><span class="why">valid, infinite-dimensional feature map</span></div>
+          <div class="step"><div>B: \(\phi(x) = \|x\|\), a 1-D feature; \(K = \phi(x)\phi(z)\)</div><span class="why">Method 1: valid</span></div>
+          <div class="step"><div>C: \(A\) symmetric, trace \(769 \gt 0\), \(|A| = 727\cdot42 - 1 = 30533 \gt 0\)</div><span class="why">both eigenvalues positive (≈ 727.0 and 42.0): \(A\) is PD, so \(x^TAz\) is valid</span></div>
+          <div class="step"><div>D: \(K(e_1, e_1) = -727 \lt 0\) for \(e_1 = (1, 0)\)</div><span class="why">trace \(-769\), determinant \(30533\): both eigenvalues negative; a negative \(K(x,x)\) proves invalidity</span></div>
+        </div>
+        <p>A ✓, B ✓, C ✓, D ✗. For \(x^TAz\) you only test the small matrix \(A\) (symmetric PSD ⇔ valid).</p>
+        <p>Uses: <a class="xref" href="ch05.html#xaz">\(x^TAz\) rule</a>, <a class="xref" href="ch05.html#validity-rule">\(K(x,x) \ge 0\)</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q08" data-title="The reversal kernel xᵀrev(y)">
+      <div class="meta"><span class="t">Work</span><span>Counterexample</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/01%20-%20Kernel%20Function.pdf#page=28">SVM · Kernel Fn p.28</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=6">Summary · SVM p.6</a></div>
+      <p>Let \(x, y \in \mathbb R^d\) with \(d \ge 2\), and \(K(x, y) = x^T\operatorname{rev}(y)\), where \(\operatorname{rev}(y)\) reverses the order of the components of \(y\) (e.g. \(\operatorname{rev}(1, 2, 3) = (3, 2, 1)\)). Show that \(K\) is not a valid kernel.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: symmetric, but \(K(x, x) = -6 \lt 0\) for \(x = (-1, 3)\)</p>
+        <div class="work">
+          <div class="step"><div>\(d = 3\): \(K(x, y) = x_1y_3 + x_2y_2 + x_3y_1 = K(y, x)\)</div><span class="why">symmetric, so symmetry does not decide it</span></div>
+          <div class="step"><div>\[x = (-1, 3):\ K(x, x) = \begin{bmatrix}-1 & 3\end{bmatrix}\begin{bmatrix}3\\-1\end{bmatrix} = -3 - 3 = -6\]</div><span class="why">a valid kernel needs \(K(x, x) = \|\phi(x)\|^2 \ge 0\)</span></div>
+          <div class="step"><div>any \(d \ge 2\): first entry \(-1\), last entry \(3\), zeros between: \(K(x, x) = 2(-1)(3) = -6\)</div><span class="why">so it fails in every dimension from 2 up</span></div>
+        </div>
+        <p>Not PSD, so not valid. (In \(d = 1\) reversing does nothing and \(K = xy\) is the valid linear kernel; that is why \(d \ge 2\) is needed.)</p>
+        <p>Uses: <a class="xref" href="ch05.html#validity-rule">\(K(x,x) \ge 0\) check</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q09" data-title="True statements about kernels">
+      <div class="meta"><span class="t">MSQ</span><span>Kernel trick</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/01%20-%20Kernel%20Function.pdf#page=29">SVM · Kernel Fn p.29</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=6">Summary · SVM p.6</a></div>
+      <p>Which of the following statements about kernels are true?</p>
+      <ol class="opts"><li>The dimension of the lifted feature vectors \(\phi(\cdot)\), whose inner products the kernel function computes, can be infinite.</li><li>For any desired lifting \(\phi(x)\), we can design a kernel function \(K(x, z)\) that will evaluate \(\phi(x)^T\phi(z)\) more quickly than explicitly computing \(\phi(x)\) and \(\phi(z)\).</li><li>The kernel trick, when it is applicable, speeds up a learning algorithm if the number of sample points is substantially less than the dimension of the (lifted) feature space.</li><li>If the raw feature vectors \(x, y\) are of dimension 2, then \(K(x, y) = x_1^2y_1^2 + x_2^2y_2^2\) is a valid kernel.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C, D</p>
+        <p>A ✓: the RBF kernel's feature space is infinite-dimensional. B ✗: that is what we try to do, but not every lifting has a cheap kernel. C ✓: with the kernel we work with the \(n\times n\) kernel matrix, each entry computed cheaply in the input space (as for the polynomial and RBF kernels), instead of the huge lifted vectors; that is where it saves work: when the points are few compared with the lifted dimension. D ✓: \(\phi(x) = (x_1^2, x_2^2)\) gives \(\phi(x)^T\phi(y) = x_1^2y_1^2 + x_2^2y_2^2\).</p>
+        <p>Uses: <a class="xref" href="ch05.html#kernel-trick">kernel trick</a>, <a class="xref" href="ch05.html#validity">Method 1</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q10" data-title="Make f(x)g(x′) + f(x′)g(x) a valid kernel">
+      <div class="meta"><span class="t">MCQ</span><span>GATE DA sample paper</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=7">Summary · SVM p.7</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=88">Combat · LogReg &amp; SVM p.88</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=89">Combat · LogReg &amp; SVM p.89</a></div>
+      <p>\(K(x, x') = f(x)g(x') + f(x')g(x)\), where \(f, g:\mathbb R^d\to\mathbb R\), is not a valid kernel in general. Which additional term should be included in \(K\) to make it a valid kernel for every \(f, g\)?</p>
+      <ol class="opts"><li>\(f(x) + g(x)\)</li><li>\(f(x)g(x) + f(x')g(x')\)</li><li>\(f(x)f(x') + g(x)g(x')\)</li><li>\(f(x') + g(x')\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>Try to separate the \(x\) part from the \(x'\) part, with the same function on both.</p>
+        <div class="work">
+          <div class="step"><div>A, D depend on one argument only</div><span class="why">adding them breaks symmetry \(K(x, x') = K(x', x)\): eliminate</span></div>
+          <div class="step"><div>B: \(f(x)\big(g(x') + g(x)\big) + f(x')\big(g(x) + g(x')\big)\)</div><span class="why">symmetric, but not guaranteed valid: \(f = (1,2)\), \(g = (2,1)\) at two points give Gram matrix \(\begin{bmatrix}8&9\\9&8\end{bmatrix}\), eigenvalue \(-1\)</span></div>
+          <div class="step"><div>C: \(f(x)\big(f(x') + g(x')\big) + g(x)\big(f(x') + g(x')\big) = \big(f(x) + g(x)\big)\big(f(x') + g(x')\big)\)</div><span class="why">\(= h(x)h(x')\) with \(h = f + g\): a 1-D feature map, valid</span></div>
+        </div>
+        <p>A ✗, B ✗, C ✓, D ✗.</p>
+        <p>Uses: <a class="xref" href="ch05.html#ex-fg">separating the \(x\) and \(x'\) parts</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q11" data-title="Squared distance in feature space">
+      <div class="meta"><span class="t">MCQ</span><span>Kernel algebra</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=84">Combat · LogReg &amp; SVM p.84</a></div>
+      <p>For a feature map \(\phi:\mathbb R^d\to\mathcal H\) the kernel is \(K(x, z) = \langle\phi(x), \phi(z)\rangle\). The squared Euclidean distance \(\|\phi(x) - \phi(z)\|^2\) between two points in the feature space is:</p>
+      <ol class="opts"><li>\(\sqrt{K(x,x) + K(z,z)}\)</li><li>\(K(x,x) + K(z,z) - 2K(x,z)\)</li><li>\(K(x,x) - K(z,z)\)</li><li>\(K(x,z)^2\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <div class="work">
+          <div class="step"><div>\[\big(\phi(x) - \phi(z)\big)^T\big(\phi(x) - \phi(z)\big) = \phi(x)^T\phi(x) - \phi(z)^T\phi(x) - \phi(x)^T\phi(z) + \phi(z)^T\phi(z)\]</div><span class="why">multiply out</span></div>
+          <div class="step"><div>\[= K(x,x) - 2K(x,z) + K(z,z)\]</div><span class="why">each dot product is a kernel value; the cross term appears twice</span></div>
+        </div>
+        <p>A ✗: square root and no cross term. B ✓. C ✗: misses the cross term and can be negative. D ✗: a squared inner product, not a distance.</p>
+        <p>Uses: <a class="xref" href="ch05.html#kernel-def">\(K = \phi^T\phi\)</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q12" data-title="Rectangle data: boundary, support vectors, deletions">
+      <div class="meta"><span class="t">Work</span><span>Convex hulls</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/02%20-%20Lecture%201.pdf#page=17">SVM · Lecture 1 p.17</a><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/02%20-%20Lecture%201.pdf#page=18">SVM · Lecture 1 p.18</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=13">Summary · SVM p.13</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=106">Combat · LogReg &amp; SVM p.106</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=107">Combat · LogReg &amp; SVM p.107</a></div>
+      <p>Positive class: \((1,1), (1,2), (1,3), (2,2)\). Negative class: \((4,1), (4,3), (5,1), (5,2), (5,3)\). Find the hard-margin decision boundary and the support vectors (\(\alpha_i \gt 0\)). Which points, if removed from the training set, would give a different decision boundary on retraining?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(x_1 = 3\); support vectors \((2,2), (4,1), (4,3)\); removing exactly these three changes the boundary</p>
+        <div class="work">
+          <div class="step"><div>Hulls: triangle \((1,1),(1,3),(2,2)\); rectangle \((4,1),(4,3),(5,3),(5,1)\)</div><span class="why">step 1</span></div>
+          <div class="step"><div>Shortest segment \((2,2)\)–\((4,2)\), length 2</div><span class="why">nearest corner of one hull to the nearest edge of the other</span></div>
+          <div class="step"><div>Boundary \(x_1 = 3\); margins \(x_1 = 2, 4\)</div><span class="why">perpendicular bisector; canonically \(w = (-1, 0)\), \(b = 3\), width 2</span></div>
+          <div class="step"><div>On the margins: \((2,2)\), \((4,1)\), \((4,3)\)</div><span class="why">dual: \(\alpha = \tfrac12, \tfrac14, \tfrac14\), all others 0</span></div>
+          <div class="step"><div>Remove \((2,2)\): boundary \(x_1 = 2.5\). Remove \((4,3)\) or \((4,1)\): the boundary tilts</div><span class="why">each support vector is needed; non-support vectors have \(\alpha = 0\), removing them changes nothing</span></div>
+        </div>
+        <figure>
+<svg style="max-width:440px" viewBox="0 0 440 310" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Convex hulls of the two classes, the shortest segment between them, the boundary x1 = 3 and margins x1 = 2 and 4"><defs><marker id="rcah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="437" height="307" fill="#FFFBEF" stroke="#141414" stroke-width="3"/><line x1="50.0" y1="280.0" x2="410.0" y2="280.0" stroke="#141414" stroke-width="1.5"/><line x1="50.0" y1="280.0" x2="50.0" y2="40.0" stroke="#141414" stroke-width="1.5"/><line x1="110.0" y1="276.0" x2="110.0" y2="284.0" stroke="#141414" stroke-width="1.5"/><text x="110.0" y="297.0" font-size="11" text-anchor="middle" fill="#141414">1</text><line x1="170.0" y1="276.0" x2="170.0" y2="284.0" stroke="#141414" stroke-width="1.5"/><text x="170.0" y="297.0" font-size="11" text-anchor="middle" fill="#141414">2</text><line x1="230.0" y1="276.0" x2="230.0" y2="284.0" stroke="#141414" stroke-width="1.5"/><text x="230.0" y="297.0" font-size="11" text-anchor="middle" fill="#141414">3</text><line x1="290.0" y1="276.0" x2="290.0" y2="284.0" stroke="#141414" stroke-width="1.5"/><text x="290.0" y="297.0" font-size="11" text-anchor="middle" fill="#141414">4</text><line x1="350.0" y1="276.0" x2="350.0" y2="284.0" stroke="#141414" stroke-width="1.5"/><text x="350.0" y="297.0" font-size="11" text-anchor="middle" fill="#141414">5</text><line x1="46.0" y1="220.0" x2="54.0" y2="220.0" stroke="#141414" stroke-width="1.5"/><text x="42.0" y="224.0" font-size="11" text-anchor="end" fill="#141414">1</text><line x1="46.0" y1="160.0" x2="54.0" y2="160.0" stroke="#141414" stroke-width="1.5"/><text x="42.0" y="164.0" font-size="11" text-anchor="end" fill="#141414">2</text><line x1="46.0" y1="100.0" x2="54.0" y2="100.0" stroke="#141414" stroke-width="1.5"/><text x="42.0" y="104.0" font-size="11" text-anchor="end" fill="#141414">3</text><text x="406.0" y="272.0" font-size="13" text-anchor="end" fill="#141414" font-style="italic">x₁</text><text x="58.0" y="54.0" font-size="13" text-anchor="start" fill="#141414" font-style="italic">x₂</text><polygon points="110.0,220.0 110.0,100.0 170.0,160.0" fill="#86D3FA" fill-opacity="0.35" stroke="#141414" stroke-width="2"/><polygon points="290.0,220.0 290.0,100.0 350.0,100.0 350.0,220.0" fill="#F6A8D6" fill-opacity="0.45" stroke="#141414" stroke-width="2"/><line x1="170.0" y1="280.0" x2="170.0" y2="40.0" stroke="#141414" stroke-width="2" stroke-dasharray="7 5"/><line x1="290.0" y1="280.0" x2="290.0" y2="40.0" stroke="#141414" stroke-width="2" stroke-dasharray="7 5"/><line x1="230.0" y1="280.0" x2="230.0" y2="40.0" stroke="#141414" stroke-width="3"/><line x1="180.0" y1="160.0" x2="288.0" y2="160.0" stroke="#141414" stroke-width="1.5" stroke-dasharray="2 4"/><circle cx="110.0" cy="220.0" r="9.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><path d="M105.0 220.0 H115.0 M110.0 215.0 V225.0" stroke="#141414" stroke-width="2"/><circle cx="110.0" cy="160.0" r="9.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><path d="M105.0 160.0 H115.0 M110.0 155.0 V165.0" stroke="#141414" stroke-width="2"/><circle cx="110.0" cy="100.0" r="9.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><path d="M105.0 100.0 H115.0 M110.0 95.0 V105.0" stroke="#141414" stroke-width="2"/><circle cx="170.0" cy="160.0" r="9.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><path d="M165.0 160.0 H175.0 M170.0 155.0 V165.0" stroke="#141414" stroke-width="2"/><circle cx="290.0" cy="220.0" r="9.0" fill="#F6A8D6" stroke="#141414" stroke-width="2"/><path d="M285.0 220.0 H295.0" stroke="#141414" stroke-width="2"/><circle cx="290.0" cy="100.0" r="9.0" fill="#F6A8D6" stroke="#141414" stroke-width="2"/><path d="M285.0 100.0 H295.0" stroke="#141414" stroke-width="2"/><circle cx="350.0" cy="220.0" r="9.0" fill="#F6A8D6" stroke="#141414" stroke-width="2"/><path d="M345.0 220.0 H355.0" stroke="#141414" stroke-width="2"/><circle cx="350.0" cy="160.0" r="9.0" fill="#F6A8D6" stroke="#141414" stroke-width="2"/><path d="M345.0 160.0 H355.0" stroke="#141414" stroke-width="2"/><circle cx="350.0" cy="100.0" r="9.0" fill="#F6A8D6" stroke="#141414" stroke-width="2"/><path d="M345.0 100.0 H355.0" stroke="#141414" stroke-width="2"/><circle cx="170.0" cy="160.0" r="15.0" fill="none" stroke="#141414" stroke-width="2.5"/><circle cx="290.0" cy="100.0" r="15.0" fill="none" stroke="#141414" stroke-width="2.5"/><circle cx="290.0" cy="220.0" r="15.0" fill="none" stroke="#141414" stroke-width="2.5"/><rect x="202.4" y="16.0" width="55.2" height="19.0" fill="#FBE04B" stroke="#141414" stroke-width="1.5"/><text x="230.0" y="30.0" font-size="12" text-anchor="middle" fill="#141414">x₁ = 3</text></svg>
+<figcaption>Hulls, the shortest segment \((2,2)\)–\((4,2)\) (dotted), its perpendicular bisector \(x_1 = 3\), margins \(x_1 = 2, 4\); support vectors ringed. <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=13">Summary · SVM p.13</a></figcaption>
+</figure>
+        <p>Uses: <a class="xref" href="ch05.html#hull-method">convex-hull method</a>, <a class="xref" href="ch05.html#ex-rect">worked example</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q13" data-title="Four points: the sloping boundary">
+      <div class="meta"><span class="t">Work</span><span>Convex hulls</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/02%20-%20Lecture%201.pdf#page=19">SVM · Lecture 1 p.19</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=14">Summary · SVM p.14</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=108">Combat · LogReg &amp; SVM p.108</a></div>
+      <p>A hard-margin SVM is trained on four points. Class \(-1\): \((1,4), (2,3)\). Class \(+1\): \((4,5), (5,6)\). What is the equation of the decision boundary? Which training points lie on the margin?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(x + y = 7\); on the margin: \((1,4), (2,3), (4,5)\)</p>
+        <div class="work">
+          <div class="step"><div>Closest pair \((2,3)\) and \((4,5)\); the segment has slope \(\frac{5-3}{4-2} = 1\)</div><span class="why">gap 2 across and 2 up</span></div>
+          <div class="step"><div>Boundary slope \(-1\): \(y = -x + c\)</div><span class="why">perpendicular, \(m_1m_2 = -1\)</span></div>
+          <div class="step"><div>Margins: through \((4,5)\): \(x + y = 9\); through \((2,3)\): \(x + y = 5\)</div><span class="why">\((1,4)\) also has \(x + y = 5\)</span></div>
+          <div class="step"><div>\(x + y = 7\)</div><span class="why">midway; passes through the midpoint \((3,4)\)</span></div>
+        </div>
+        <p>Canonically \(w = (\tfrac12, \tfrac12)\), \(b = -\tfrac72\). Three points lie on the margin, but the dual gives \(\alpha = \tfrac14\) to \((2,3)\) and \((4,5)\) and \(\alpha = 0\) to \((1,4)\): three possible support vectors, two support vectors with \(\alpha \gt 0\).</p>
+        <p>Uses: <a class="xref" href="ch05.html#ex-four">four-point example</a>, <a class="xref" href="ch05.html#sv-rule">margin point with α = 0</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q14" data-title="Seven diamonds: draw, circle, remove">
+      <div class="meta"><span class="t">Work</span><span>Redundant margin points</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/02%20-%20Lecture%201.pdf#page=20">SVM · Lecture 1 p.20</a><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/02%20-%20Lecture%201.pdf#page=21">SVM · Lecture 1 p.21</a><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/02%20-%20Lecture%201.pdf#page=22">SVM · Lecture 1 p.22</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=15">Summary · SVM p.15</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=114">Combat · LogReg &amp; SVM p.114</a></div>
+      <p>The linear hard-margin SVM (maximum-margin separator) leaves the largest possible margin on either side of the decision boundary. In this question, the samples lying on the margin are called support vectors.</p>
+      <figure>
+<svg style="max-width:420px" viewBox="0 0 420 280" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Seven numbered diamonds: 1 to 4 in a vertical column left of the x2 axis, 5 at the origin, 6 and 7 further right"><defs><marker id="dmsah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="417" height="277" fill="#FFFBEF" stroke="#141414" stroke-width="3"/><line x1="30.0" y1="140.0" x2="400.0" y2="140.0" stroke="#141414" stroke-width="1.5"/><line x1="157.2" y1="260.0" x2="157.2" y2="20.0" stroke="#141414" stroke-width="1.5"/><text x="396.0" y="132.0" font-size="13" text-anchor="end" fill="#141414" font-style="italic">x₁</text><text x="165.2" y="34.0" font-size="13" text-anchor="start" fill="#141414" font-style="italic">x₂</text><polygon points="99.4,49.2 108.4,58.2 99.4,67.2 90.4,58.2" fill="#141414" stroke="#141414" stroke-width="2"/><text x="85.4" y="62.2" font-size="12" text-anchor="middle" fill="#141414">1</text><polygon points="99.4,103.7 108.4,112.7 99.4,121.7 90.4,112.7" fill="#141414" stroke="#141414" stroke-width="2"/><text x="85.4" y="116.7" font-size="12" text-anchor="middle" fill="#141414">2</text><polygon points="99.4,158.3 108.4,167.3 99.4,176.3 90.4,167.3" fill="#141414" stroke="#141414" stroke-width="2"/><text x="85.4" y="171.3" font-size="12" text-anchor="middle" fill="#141414">3</text><polygon points="99.4,212.8 108.4,221.8 99.4,230.8 90.4,221.8" fill="#141414" stroke="#141414" stroke-width="2"/><text x="85.4" y="225.8" font-size="12" text-anchor="middle" fill="#141414">4</text><polygon points="157.2,131.0 166.2,140.0 157.2,149.0 148.2,140.0" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="171.2" y="144.0" font-size="12" text-anchor="middle" fill="#141414">5</text><polygon points="342.2,49.2 351.2,58.2 342.2,67.2 333.2,58.2" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="356.2" y="62.2" font-size="12" text-anchor="middle" fill="#141414">6</text><polygon points="342.2,212.8 351.2,221.8 342.2,230.8 333.2,221.8" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="356.2" y="225.8" font-size="12" text-anchor="middle" fill="#141414">7</text></svg>
+<figcaption>Training data: filled diamonds 1–4 are one class, hollow diamonds 5–7 the other. <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=15">Summary · SVM p.15</a></figcaption>
+</figure>
+      <p>(a) Draw the decision boundary (thick line) and the margins on either side (dashed). Circle the support vectors. (b) The removal of which sample will change the decision boundary?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) margins through 1–4 and through 5, boundary midway; support vectors 1, 2, 3, 4, 5. (b) Only 5</p>
+        <figure>
+<svg style="max-width:420px" viewBox="0 0 420 280" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Seven numbered diamonds: 1 to 4 in a vertical column left of the x2 axis, 5 at the origin, 6 and 7 further right"><defs><marker id="dmaah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="417" height="277" fill="#FFFBEF" stroke="#141414" stroke-width="3"/><line x1="30.0" y1="140.0" x2="400.0" y2="140.0" stroke="#141414" stroke-width="1.5"/><line x1="157.2" y1="260.0" x2="157.2" y2="20.0" stroke="#141414" stroke-width="1.5"/><text x="396.0" y="132.0" font-size="13" text-anchor="end" fill="#141414" font-style="italic">x₁</text><text x="165.2" y="34.0" font-size="13" text-anchor="start" fill="#141414" font-style="italic">x₂</text><line x1="99.4" y1="260.0" x2="99.4" y2="20.0" stroke="#141414" stroke-width="2" stroke-dasharray="7 5"/><line x1="157.2" y1="260.0" x2="157.2" y2="20.0" stroke="#141414" stroke-width="2" stroke-dasharray="7 5"/><line x1="128.3" y1="260.0" x2="128.3" y2="20.0" stroke="#141414" stroke-width="4"/><polygon points="99.4,49.2 108.4,58.2 99.4,67.2 90.4,58.2" fill="#141414" stroke="#141414" stroke-width="2"/><text x="77.4" y="62.2" font-size="12" text-anchor="middle" fill="#141414">1</text><circle cx="99.4" cy="58.2" r="15.0" fill="none" stroke="#141414" stroke-width="2.5"/><polygon points="99.4,103.7 108.4,112.7 99.4,121.7 90.4,112.7" fill="#141414" stroke="#141414" stroke-width="2"/><text x="77.4" y="116.7" font-size="12" text-anchor="middle" fill="#141414">2</text><circle cx="99.4" cy="112.7" r="15.0" fill="none" stroke="#141414" stroke-width="2.5"/><polygon points="99.4,158.3 108.4,167.3 99.4,176.3 90.4,167.3" fill="#141414" stroke="#141414" stroke-width="2"/><text x="77.4" y="171.3" font-size="12" text-anchor="middle" fill="#141414">3</text><circle cx="99.4" cy="167.3" r="15.0" fill="none" stroke="#141414" stroke-width="2.5"/><polygon points="99.4,212.8 108.4,221.8 99.4,230.8 90.4,221.8" fill="#141414" stroke="#141414" stroke-width="2"/><text x="77.4" y="225.8" font-size="12" text-anchor="middle" fill="#141414">4</text><circle cx="99.4" cy="221.8" r="15.0" fill="none" stroke="#141414" stroke-width="2.5"/><polygon points="157.2,131.0 166.2,140.0 157.2,149.0 148.2,140.0" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="179.2" y="128.0" font-size="12" text-anchor="middle" fill="#141414">5</text><circle cx="157.2" cy="140.0" r="15.0" fill="none" stroke="#141414" stroke-width="2.5"/><polygon points="342.2,49.2 351.2,58.2 342.2,67.2 333.2,58.2" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="356.2" y="62.2" font-size="12" text-anchor="middle" fill="#141414">6</text><polygon points="342.2,212.8 351.2,221.8 342.2,230.8 333.2,221.8" fill="#FFFBEF" stroke="#141414" stroke-width="2"/><text x="356.2" y="225.8" font-size="12" text-anchor="middle" fill="#141414">7</text></svg>
+<figcaption>Margins through 1–4 and through 5 (dashed), boundary midway (thick); samples on the margin ringed.</figcaption>
+</figure>
+        <div class="work">
+          <div class="step"><div>Closest points of the two classes: the column 1–4 and sample 5</div><span class="why">6 and 7 are much farther right</span></div>
+          <div class="step"><div>Margins: the vertical line through 1–4 and the vertical line through 5; boundary halfway</div><span class="why">perpendicular bisector of the gap</span></div>
+          <div class="step"><div>Remove any one of 1–4: the other three still lie on the same margin line</div><span class="why">boundary unchanged</span></div>
+          <div class="step"><div>Remove 5: the nearest hollow diamonds are now 6 and 7</div><span class="why">the boundary moves right, halfway between the column and 6–7</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch05.html#sv-rule">which points matter</a>, <a class="xref" href="ch05.html#hull-method">convex hulls</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q15" data-title="Three points on a line: w and b">
+      <div class="meta"><span class="t">MCQ</span><span>Canonical scaling</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/02%20-%20Lecture%201.pdf#page=23">SVM · Lecture 1 p.23</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=16">Summary · SVM p.16</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=117">Combat · LogReg &amp; SVM p.117</a></div>
+      <p>A two-class training set in one dimension: \(x_1 = 3\) with label \(+1\), \(x_2 = 1\) with label \(+1\), \(x_3 = -1\) with label \(-1\). What are \(w\) and \(b\) of the hard-margin SVM (classifier \(\operatorname{sign}(wx + b)\))?</p>
+      <ol class="opts"><li>\(w = 1, b = 1\)</li><li>\(w = 0, b = 1\)</li><li>\(w = 1, b = 0\)</li><li>\(w = \infty, b = 0\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <div class="work">
+          <div class="step"><div>Boundary midway between \(-1\) and \(1\): \(x = 0\), so \(b = 0\)</div><span class="why">widest gap between the closest opposite points</span></div>
+          <div class="step"><div>\(w\cdot1 + 0 = 1 \Rightarrow w = 1\)</div><span class="why">margin point scores exactly \(+1\); maximising \(2/|w|\) wants the smallest \(|w|\)</span></div>
+        </div>
+        <p>A ✗: boundary at \(x = -1\), on a training point. B ✗: \(w = 0\) separates nothing. C ✓ (dual: \(\alpha = 0, \tfrac12, \tfrac12\)). D ✗: that is the logistic-regression behaviour on separable data; the SVM keeps the smallest weight.</p>
+        <p>Uses: <a class="xref" href="ch05.html#ex-1d">three points on a line</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q16" data-title="Constraint ≥ 2: width of the slab">
+      <div class="meta"><span class="t">MCQ</span><span>Canonical scaling</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/02%20-%20Lecture%201.pdf#page=24">SVM · Lecture 1 p.24</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=16">Summary · SVM p.16</a></div>
+      <p>A hard-margin SVM minimises \(\|w\|^2\) subject to \(y_i(x_i\cdot w + \alpha) \ge 2\) (here \(\alpha\) is the intercept). What is the width of the slab (the point-free region bracketing the decision boundary)?</p>
+      <ol class="opts"><li>\(1/\|w\|\)</li><li>\(2/\|w\|\)</li><li>\(4/\|w\|\)</li><li>\(1/(2\|w\|)\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <div class="work">
+          <div class="step"><div>Margin planes \(w^Tx + \alpha = 2\) and \(w^Tx + \alpha = -2\)</div><span class="why">the closest points now score \(\pm2\)</span></div>
+          <div class="step"><div>\[\frac{|2 - (-2)|}{\|w\|} = \frac{4}{\|w\|}\]</div><span class="why">distance between parallel planes</span></div>
+        </div>
+        <p>(Equivalently, divide the constraint by 2: canonical weights \(w/2\), width \(2/\|w/2\| = 4/\|w\|\).) A ✗, B ✗ (that is the \(\pm1\) case), C ✓, D ✗.</p>
+        <p>Uses: <a class="xref" href="ch05.html#margin-planes">why ±1 matters</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q17" data-title="GATE DA 2025: hard-margin w, b, count, margin">
+      <div class="meta"><span class="t">MSQ</span><span>GATE DA 2025</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=109">Combat · LogReg &amp; SVM p.109</a></div>
+      <p>Consider designing a linear binary classifier \(f(x) = \operatorname{sign}(w^Tx + b)\), \(x \in \mathbb R^2\), on the training data</p>
+      \[\text{Class-1: }\left\{\begin{bmatrix}2\\0\end{bmatrix}, \begin{bmatrix}0\\2\end{bmatrix}, \begin{bmatrix}2\\2\end{bmatrix}\right\},\qquad \text{Class-2: }\left\{\begin{bmatrix}0\\0\end{bmatrix}\right\}.\]
+      <p>The hard-margin SVM formulation is solved to obtain \(w\) and \(b\). (Margin = the full width between the two margin planes.) Which options are correct?</p>
+      <ol class="opts"><li>\(w = \begin{bmatrix}4\\4\end{bmatrix}\) and \(b = 1\)</li><li>The number of support vectors is 3</li><li>The margin is \(\sqrt2\)</li><li>Training accuracy is 98%</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, C</p>
+        <div class="work">
+          <div class="step"><div>Closest: \((0,0)\) and the edge \((2,0)\)–\((0,2)\), slope \(-1\)</div><span class="why">convex hulls</span></div>
+          <div class="step"><div>Margins \(x_1 + x_2 = 2\) and \(x_1 + x_2 = 0\); boundary \(x_1 + x_2 = 1\)</div><span class="why">\(x_2 = -x_1 + c\), substitute points, take the middle</span></div>
+          <div class="step"><div>Canonical: \(w = (1, 1)\), \(b = -1\)</div><span class="why">\((2,0) \mapsto 1\), \((0,0) \mapsto -1\)</span></div>
+          <div class="step"><div>Margin \(= \dfrac{2 - 0}{\sqrt2} = \sqrt2\)</div><span class="why">distance between the margin lines</span></div>
+        </div>
+        <p>A ✗: \(4x_1 + 4x_2 + 1 = 0\) is \(x_1 + x_2 = -\tfrac14\), a different line. B ✓: \((2,0), (0,2), (0,0)\) on the margins, with \(\alpha = \tfrac12, \tfrac12, 1\). C ✓. D ✗: a hard-margin SVM gets every training point right, 100%.</p>
+        <p>Uses: <a class="xref" href="ch05.html#ex-gate">GATE DA 2025 example</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q18" data-title="The twist: canonical ‖w‖ and the true margin">
+      <div class="meta"><span class="t">MSQ</span><span>Canonical scaling</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=111">Combat · LogReg &amp; SVM p.111</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=112">Combat · LogReg &amp; SVM p.112</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=113">Combat · LogReg &amp; SVM p.113</a></div>
+      <p>A hard-margin SVM is trained on class A (\(y = +1\)): \(P_1 = (1,3), P_2 = (3,1), P_3 = (4,4)\) and class B (\(y = -1\)): \(Q_1 = (0,0)\). Which statements are true? (Margin width = the full distance between the two margin planes.)</p>
+      <ol class="opts"><li>The decision boundary is \(x_1 + x_2 - 2 = 0\).</li><li>\(P_3 = (4,4)\) is a support vector.</li><li>The margin width \(M\) is \(\sqrt2\).</li><li>In the canonical form \(y_i(w^Tx_i + b) \ge 1\), \(\|w\| = \frac{\sqrt2}{2}\).</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, D</p>
+        <div class="work">
+          <div class="step"><div>Margins \(x_1 + x_2 = 4\) (through \(P_1, P_2\)) and \(x_1 + x_2 = 0\); boundary \(x_1 + x_2 = 2\)</div><span class="why">A ✓</span></div>
+          <div class="step"><div>\(P_3\): \(x_1 + x_2 = 8\), beyond the margin</div><span class="why">B ✗ (its \(\alpha = 0\))</span></div>
+          <div class="step"><div>\(M = \dfrac{4 - 0}{\sqrt2} = 2\sqrt2\)</div><span class="why">C ✗; \(\sqrt2\) is the trap from \(2/\|(1,1)\|\)</span></div>
+          <div class="step"><div>\(x_1 + x_2 - 2 = \pm2\) at the margins \(\Rightarrow\) divide by 2: \(\tfrac12x_1 + \tfrac12x_2 - 1 = \pm1\)</div><span class="why">canonical form</span></div>
+          <div class="step"><div>\(\|w\| = \sqrt{\tfrac14 + \tfrac14} = \tfrac1{\sqrt2} = \tfrac{\sqrt2}{2}\)</div><span class="why">D ✓; check \(2/\|w\| = 2\sqrt2 = M\)</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch05.html#ex-twist">the twist</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q19" data-title="What are support vectors?">
+      <div class="meta"><span class="t">MSQ</span><span>Support vectors</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/02%20-%20Lecture%201.pdf#page=37">SVM · Lecture 1 p.37</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=19">Summary · SVM p.19</a></div>
+      <p>In an SVM with dual weights \(\alpha_k\), what are support vectors?</p>
+      <ol class="opts"><li>The examples farthest from the decision boundary.</li><li>The only examples necessary to compute \(f(x)\) in an SVM.</li><li>The class centroids.</li><li>All the examples that have a non-zero weight \(\alpha_k\) in an SVM.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, D</p>
+        <p>A ✗: distance from the boundary is not what defines them. In the hard margin they are the closest points, on the margin; the soft margin also includes every point inside the margin or misclassified, however far away. B ✓: given the fitted \(b\), \(f(x) = \sum_k\alpha_ky_kK(x_k, x) + b\), and the terms with \(\alpha_k = 0\) vanish. C ✗. D ✓: the definition.</p>
+        <p>Uses: <a class="xref" href="ch05.html#kkt">support vectors</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q20" data-title="α for non-support vectors">
+      <div class="meta"><span class="t">MCQ</span><span>Support vectors</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/02%20-%20Lecture%201.pdf#page=40">SVM · Lecture 1 p.40</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=20">Summary · SVM p.20</a></div>
+      <p>True or false: in SVMs, the values of \(\alpha_i\) for non-support vectors are 0.</p>
+      <ol class="opts"><li>True</li><li>False</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A (True)</p>
+        <p>A ✓: support vectors are exactly the points with \(\alpha_i \gt 0\), so every other point has \(\alpha_i = 0\) and drops out of \(w\) and of every prediction. B ✗.</p>
+        <p>Uses: <a class="xref" href="ch05.html#kkt">complementary slackness</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q21" data-title="Which maps make the arch separable?">
+      <div class="meta"><span class="t">MSQ</span><span>Feature maps</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=19">Summary · SVM p.19</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=20">Summary · SVM p.20</a></div>
+      <p>Class A: \((-2,1), (-1,2), (0,3), (1,2), (2,1)\). Class B: \((-1,1), (0,2), (1,1)\). Select all transformations that make the data linearly separable.</p>
+      <ol class="opts"><li>\((x_1, x_2) \to (x_1^2, x_2)\)</li><li>\((x_1, x_2) \to (x_1, x_2^2)\)</li><li>\((x_1, x_2) \to (x_1^3, x_2^2)\)</li><li>\((x_1, x_2) \to (x_2^2, x_1^2)\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, D</p>
+        <table>
+          <tr><th></th><th>B mapped</th><th>A mapped</th><th>separable?</th></tr>
+          <tr><td>(A)</td><td>\((1,1), (0,2), (1,1)\)</td><td>\((4,1), (1,2), (0,3), (1,2), (4,1)\)</td><td class="ok">\(u + v = 2.5\)</td></tr>
+          <tr><td>(B)</td><td>\((-1,1), (0,4), (1,1)\)</td><td>\((-2,1), (-1,4), (0,9), (1,4), (2,1)\)</td><td class="no">no</td></tr>
+          <tr><td>(C)</td><td>\((-1,1), (0,4), (1,1)\)</td><td>\((-8,1), (-1,4), (0,9), (1,4), (8,1)\)</td><td class="no">no</td></tr>
+          <tr><td>(D)</td><td>\((1,1), (4,0), (1,1)\)</td><td>\((1,4), (4,1), (9,0), (4,1), (1,4)\)</td><td class="ok">\(u + v = 4.5\)</td></tr>
+        </table>
+        <p>A ✓: every B point has \(u + v = 2\), every A point \(u + v \ge 3\). B ✗ and C ✗: the B point \((0,4)\) is the midpoint of the A points \((-1,4)\) and \((1,4)\), so no line can put it on a different side from both. D ✓: B has \(u + v \le 4\), A has \(u + v \ge 5\).</p>
+        <p>Uses: <a class="xref" href="ch05.html#nonlinear">lifting the features</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q22" data-title="XOR with features [1, x₁, x₂, x₁x₂]">
+      <div class="meta"><span class="t">MCQ</span><span>Feature maps</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/05%20-%20Practice%20Questions.pdf#page=6">SVM · Practice p.6</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=33">Summary · SVM p.33</a></div>
+      <p>Positive examples \((1,1), (-1,-1)\); negative examples \((1,-1), (-1,1)\). With \(\phi(x) = [1, x_1, x_2, x_1x_2]\) and prediction \(y(x) = w^T\phi(x)\), which weight vector defines a maximum-margin decision surface separating the positives from the negatives?</p>
+      <ol class="opts"><li>\(w = [1, 0, 0, 0]\)</li><li>\(w = [0, 0, 1, 0]\)</li><li>\(w = [0, 0, 0, 1]\)</li><li>\(w = [0, 1, 0, 0]\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <table>
+          <tr><th>\(w^T\phi\)</th><th>label</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+          <tr><td>\((1,1)\)</td><td>+</td><td>1</td><td>1</td><td>1</td><td>1</td></tr>
+          <tr><td>\((-1,-1)\)</td><td>+</td><td>1</td><td>−1</td><td>1</td><td>−1</td></tr>
+          <tr><td>\((1,-1)\)</td><td>−</td><td>1</td><td>−1</td><td>−1</td><td>1</td></tr>
+          <tr><td>\((-1,1)\)</td><td>−</td><td>1</td><td>1</td><td>−1</td><td>−1</td></tr>
+        </table>
+        <p>A ✗: everything positive. B ✗, D ✗: one point of each class wrong. C ✓: \(x_1x_2 = +1\) for the positives and \(-1\) for the negatives, so every point scores exactly \(\pm1\) (all four on the margin), and this is the maximum-margin weight vector.</p>
+        <p>Uses: <a class="xref" href="ch05.html#nonlinear">product feature</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q23" data-title="XOR clusters: which kernels can separate them?">
+      <div class="meta"><span class="t">MSQ</span><span>Kernels</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/02%20-%20Lecture%201.pdf#page=42">SVM · Lecture 1 p.42</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=20">Summary · SVM p.20</a></div>
+      <figure>
+<svg style="max-width:340px" viewBox="0 0 340 300" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Four clusters in the positive quadrant: squares upper-left and lower-right, triangles upper-right and lower-left"><defs><marker id="q42ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="337" height="297" fill="#FFFBEF" stroke="#141414" stroke-width="3"/><line x1="40.0" y1="270.0" x2="320.0" y2="270.0" stroke="#141414" stroke-width="1.5"/><line x1="40.0" y1="270.0" x2="40.0" y2="30.0" stroke="#141414" stroke-width="1.5"/><text x="316.0" y="262.0" font-size="13" text-anchor="end" fill="#141414" font-style="italic">x₁</text><text x="48.0" y="44.0" font-size="13" text-anchor="start" fill="#141414" font-style="italic">x₂</text><rect x="79.5" y="99.0" width="12.0" height="12.0" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/><rect x="104.0" y="99.0" width="12.0" height="12.0" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/><rect x="128.5" y="99.0" width="12.0" height="12.0" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/><rect x="91.4" y="78.0" width="12.0" height="12.0" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/><rect x="116.6" y="78.0" width="12.0" height="12.0" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/><rect x="104.0" y="61.2" width="12.0" height="12.0" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/><polygon points="225.5,98.0 232.5,110.0 218.5,110.0" fill="#C3F07A" stroke="#141414" stroke-width="1.8"/><polygon points="250.0,98.0 257.0,110.0 243.0,110.0" fill="#C3F07A" stroke="#141414" stroke-width="1.8"/><polygon points="274.5,98.0 281.5,110.0 267.5,110.0" fill="#C3F07A" stroke="#141414" stroke-width="1.8"/><polygon points="237.4,77.0 244.4,89.0 230.4,89.0" fill="#C3F07A" stroke="#141414" stroke-width="1.8"/><polygon points="262.6,77.0 269.6,89.0 255.6,89.0" fill="#C3F07A" stroke="#141414" stroke-width="1.8"/><polygon points="250.0,60.2 257.0,72.2 243.0,72.2" fill="#C3F07A" stroke="#141414" stroke-width="1.8"/><polygon points="85.5,218.0 92.5,230.0 78.5,230.0" fill="#C3F07A" stroke="#141414" stroke-width="1.8"/><polygon points="110.0,218.0 117.0,230.0 103.0,230.0" fill="#C3F07A" stroke="#141414" stroke-width="1.8"/><polygon points="134.5,218.0 141.5,230.0 127.5,230.0" fill="#C3F07A" stroke="#141414" stroke-width="1.8"/><polygon points="97.4,197.0 104.4,209.0 90.4,209.0" fill="#C3F07A" stroke="#141414" stroke-width="1.8"/><polygon points="122.6,197.0 129.6,209.0 115.6,209.0" fill="#C3F07A" stroke="#141414" stroke-width="1.8"/><polygon points="110.0,180.2 117.0,192.2 103.0,192.2" fill="#C3F07A" stroke="#141414" stroke-width="1.8"/><rect x="219.5" y="219.0" width="12.0" height="12.0" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/><rect x="244.0" y="219.0" width="12.0" height="12.0" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/><rect x="268.5" y="219.0" width="12.0" height="12.0" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/><rect x="231.4" y="198.0" width="12.0" height="12.0" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/><rect x="256.6" y="198.0" width="12.0" height="12.0" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/><rect x="244.0" y="181.2" width="12.0" height="12.0" fill="#C9B8FB" stroke="#141414" stroke-width="1.8"/></svg>
+<figcaption>Squares and triangles in an XOR arrangement (unscaled sketch). <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=20">Summary · SVM p.20</a></figcaption>
+</figure>
+      <p>Squares and triangles are the two classes. Which kernels can an SVM use to separate them?</p>
+      <ol class="opts"><li>Linear kernel</li><li>Polynomial kernel</li><li>Gaussian RBF kernel</li><li>None of the above</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, C</p>
+        <p>A ✗: XOR layout (squares top-left and bottom-right, triangles top-right and bottom-left); the two classes' hulls overlap, no line works. B ✓: a degree-2 polynomial kernel \((x^Tz + c)^2\), \(c \gt 0\), contains the features \(1, x_1, x_2, x_1x_2\), so it can build \((x_1 - a)(x_2 - b)\) with \(a, b\) the gaps between the clusters; its sign separates them. (The raw product \(x_1x_2\) alone does not, since all points are in the positive quadrant.) C ✓: with small enough \(\sigma\) the RBF kernel separates any finite set of distinct points. D ✗.</p>
+        <p>Uses: <a class="xref" href="ch05.html#kernel-types">polynomial and RBF</a>, <a class="xref" href="ch05.html#rbf">σ and complexity</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q24" data-title="K(u, v) = 2|u||v|: the circular boundary">
+      <div class="meta"><span class="t">Work</span><span>Kernel → feature map</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/02%20-%20Lecture%201.pdf#page=35">SVM · Lecture 1 p.35</a><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/02%20-%20Lecture%201.pdf#page=36">SVM · Lecture 1 p.36</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=22">Summary · SVM p.22</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=127">Combat · LogReg &amp; SVM p.127</a></div>
+      <p>Kernel \(K(\vec u, \vec v) = 2|\vec u||\vec v|\) (\(|\vec u|\) the length of \(\vec u\)). Positive class: \((-1,-1), (0,0), (1,1), (2,2)\). Negative class: \((4,4), (-3,-3), (-4,-4)\). Find the maximum-margin decision boundary in the original plane.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: \(x_1^2 + x_2^2 = \tfrac{25}{2}\)</p>
+        <div class="work">
+          <div class="step"><div>\(K = [\sqrt2|\vec u|][\sqrt2|\vec v|]\Rightarrow \phi(x) = \sqrt2\sqrt{x_1^2 + x_2^2}\)</div><span class="why">1-D feature space</span></div>
+          <div class="step"><div>positives \(\to 2, 0, 2, 4\); negatives \(\to 8, 6, 8\)</div><span class="why">e.g. \((2,2)\): \(\sqrt2\cdot2\sqrt2 = 4\); \((-3,-3)\): \(\sqrt2\cdot3\sqrt2 = 6\); \((4,4)\): \(\sqrt2\cdot4\sqrt2 = 8\)</span></div>
+          <div class="step"><div>\(\phi = 5\), margins \(\phi = 4, 6\)</div><span class="why">midway between the closest opposite points</span></div>
+          <div class="step"><div>\(\sqrt2\sqrt{x_1^2 + x_2^2} = 5 \Rightarrow x_1^2 + x_2^2 = 12.5\)</div><span class="why">square both sides: circle of radius ≈ 3.54</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch05.html#ex-norm-kernel">worked example</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q25" data-title="(xᵀz)²: how many points on the margin?">
+      <div class="meta"><span class="t">NAT</span><span>Homogeneous kernel</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=124">Combat · LogReg &amp; SVM p.124</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=125">Combat · LogReg &amp; SVM p.125</a></div>
+      <p>Eight training samples in \(\mathbb R^2\). Class Blue (\(y = -1\)): \((1,0), (-1,0), (0,1), (0,0.1)\). Class Red (\(y = +1\)): \((1,1), (-1,-1), (2,2), (-2,-2)\). A hard-margin SVM with kernel \(K(x, z) = (x^Tz)^2\) is trained. In the induced feature space, how many training samples lie on the margin (the possible support vectors)? Count each sample separately, even if two samples map to the same point.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: 5</p>
+        <div class="work">
+          <div class="step"><div>\((x_1z_1 + x_2z_2)^2 = x_1^2z_1^2 + 2x_1x_2z_1z_2 + x_2^2z_2^2 \Rightarrow \phi(x) = (x_1^2, \sqrt2x_1x_2, x_2^2)\)</div><span class="why">homogeneous, so 3 features</span></div>
+          <div class="step"><div>Blue: \((1,0), (-1,0) \to (1,0,0)\) twice; \((0,1) \to (0,0,1)\); \((0,0.1) \to (0,0,0.01)\)</div><span class="why">map each sample</span></div>
+          <div class="step"><div>Red: \((\pm1,\pm1) \to (1,\sqrt2,1)\) twice; \((\pm2,\pm2) \to (4,4\sqrt2,4)\) twice</div><span class="why">\((-1)^2 = 1\), \((-1)(-1) = 1\)</span></div>
+          <div class="step"><div>Closest points of the hulls: the blue triangle \((1,0,0), (0,0,1), (0,0,0.01)\) lies in the plane where the middle coordinate is 0; red \((1,\sqrt2,1)\) drops onto it at \((1,0,1)\), outside the triangle, so the nearest blue point is the middle of the edge \((1,0,0)\)–\((0,0,1)\): \((\tfrac12, 0, \tfrac12)\)</div><span class="why">the convex-hull method in 3-D; the red points \((4,4\sqrt2,4)\) are farther away</span></div>
+          <div class="step"><div>\(v = (1,\sqrt2,1) - (\tfrac12,0,\tfrac12) = (\tfrac12, \sqrt2, \tfrac12)\), \(\|v\|^2 = \tfrac52\), \(w = \dfrac{2v}{\|v\|^2}\)</div><span class="why">\(w\) points along the shortest segment, scaled so its two ends score \(-1\) and \(+1\) (\(w^Tv = 2\))</span></div>
+          <div class="step"><div>Hard margin: \(w = (0.4,\ 0.8\sqrt2,\ 0.4)\), \(b = -1.4\)</div><span class="why">\((1,0,0)\) and \((0,0,1)\) score \(-1\); \((1,\sqrt2,1)\) scores \(0.4 + 1.6 + 0.4 - 1.4 = 1\)</span></div>
+          <div class="step"><div>On the margin: \((1,0), (-1,0), (0,1), (1,1), (-1,-1)\)</div><span class="why">\((0,0.1)\) scores \(-1.396\), \((\pm2,\pm2)\) far beyond</span></div>
+        </div>
+        <p>So 5. (With duplicates the \(\alpha\)'s are not unique: one optimal set gives \(\alpha \gt 0\) to only three of these five, which is why the question asks for points on the margin.)</p>
+        <p>Uses: <a class="xref" href="ch05.html#kernel-types">homogeneous polynomial kernel</a>, <a class="xref" href="ch05.html#sv-rule">possible support vectors</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q26" data-title="PD or PSD kernel matrix?">
+      <div class="meta"><span class="t">Work</span><span>Mercer</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/02%20-%20Lecture%201.pdf#page=41">SVM · Lecture 1 p.41</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=20">Summary · SVM p.20</a></div>
+      <p>True or false: (a) In kernelized SVMs, the kernel matrix \(K\) has to be positive definite. (b) In kernelized SVMs, the kernel matrix \(K\) has to be positive semidefinite.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) False; (b) True</p>
+        <p>(a) ✗: strictly positive definite is too strong. Two identical data points give two equal rows, a singular kernel matrix, yet the kernel is perfectly valid. (b) ✓: Mercer's condition is PSD, all eigenvalues \(\ge 0\).</p>
+        <p>Uses: <a class="xref" href="ch05.html#validity-rule">PSD, not PD</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q27" data-title="RBF: infinite-dimensional mapping?">
+      <div class="meta"><span class="t">MCQ</span><span>RBF</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/02%20-%20Lecture%201.pdf#page=41">SVM · Lecture 1 p.41</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=20">Summary · SVM p.20</a></div>
+      <p>True or false: the RBF kernel \(K(x_i, x_j) = \exp(-\gamma\|x_i - x_j\|^2)\), \(\gamma \gt 0\), corresponds to an infinite-dimensional mapping of the feature vectors.</p>
+      <ol class="opts"><li>True</li><li>False</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A (True)</p>
+        <p>A ✓: the Gaussian kernel maps the input space into an infinite-dimensional feature space, yet costs one distance and one exponential to evaluate. B ✗.</p>
+        <p>Uses: <a class="xref" href="ch05.html#kernel-types">RBF kernel</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q28" data-title="RBF SVM underfits: change γ which way?">
+      <div class="meta"><span class="t">MCQ</span><span>RBF bandwidth</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/02%20-%20Lecture%201.pdf#page=44">SVM · Lecture 1 p.44</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=21">Summary · SVM p.21</a></div>
+      <p>An SVM uses the RBF kernel \(K(x_i, x_j) = \exp(-\gamma\|x_i - x_j\|^2)\). The model is underfitting the training data. Which adjustment might improve it?</p>
+      <ol class="opts"><li>Increase \(\gamma\).</li><li>Decrease \(\gamma\).</li><li>Simplify the model by reducing the training iterations.</li><li>Remove the kernel trick and use a linear kernel.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <div class="work">
+          <div class="step"><div>\[e^{-\gamma\|x_i - x_j\|^2} = e^{-\|x_i - x_j\|^2/(2\sigma^2)} \Rightarrow \gamma = \frac{1}{2\sigma^2}\]</div><span class="why">compare exponents</span></div>
+          <div class="step"><div>underfitting \(\Rightarrow\) need more complexity \(\Rightarrow \sigma\downarrow \Rightarrow \gamma\uparrow\)</div><span class="why">small \(\sigma\): complex boundary</span></div>
+        </div>
+        <p>A ✓. B ✗: smoother still. C ✗: does not add capacity. D ✗: a linear kernel is simpler still.</p>
+        <p>Uses: <a class="xref" href="ch05.html#rbf">σ, γ and complexity</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q29" data-title="Slack from the score (‖w‖ = 1)">
+      <div class="meta"><span class="t">Work</span><span>Slack</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=10">Combat · Trees &amp; Eval p.10</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=11">Combat · Trees &amp; Eval p.11</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=15">Combat · Trees &amp; Eval p.15</a></div>
+      <p>A soft-margin SVM has \(\|w\| = 1\). (a) A point with label \(y = -1\) has score \(w^Tx_i + b = 0.9\). What are \(y_i(w^Tx_i + b)\) and its slack \(\xi_i\)? (b) A point with label \(y = +1\) has score \(0.4\). What is its slack, i.e. its distance from its correct margin plane?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) \(-0.9\), \(\xi = 1.9\); (b) \(\xi = 0.6\)</p>
+        <div class="work">
+          <div class="step"><div>(a) \(y_i(w^Tx_i + b) = (-1)(0.9) = -0.9 = 1 - 1.9\)</div><span class="why">wrong side: 1 to reach the boundary from \(-1\), plus 0.9</span></div>
+          <div class="step"><div>(b) \(y_i(w^Tx_i + b) = 0.4 = 1 - 0.6\)</div><span class="why">correct side but inside the margin</span></div>
+        </div>
+        <p>Both are \(\max(0, 1 - y_i(w^Tx_i + b))\); with \(\|w\| = 1\) they are also the geometric distances.</p>
+        <p>Uses: <a class="xref" href="ch05.html#slack-def">slack</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q30" data-title="Slack with no price: does it work?">
+      <div class="meta"><span class="t">Work</span><span>Soft-margin objective</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/03%20-%20Lecture%202.pdf#page=12">SVM · Lecture 2 p.12</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=24">Summary · SVM p.24</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=12">Combat · Trees &amp; Eval p.12</a></div>
+      <p>Does this formulation make sense: \(\min \tfrac12\|w\|^2\) subject to \(y_i(w^Tx_i + b) \ge 1 - \xi_i\), \(\xi_i \ge 0\) (slack allowed but not penalised)? What must be added?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: No; add \(C\sum_i\xi_i\) with \(C \gt 0\)</p>
+        <div class="work">
+          <div class="step"><div>Take \(w = 0\), any \(b\), and \(\xi_i = 1 - y_ib\) where positive</div><span class="why">every constraint holds</span></div>
+          <div class="step"><div>objective \(= 0\), the smallest possible</div><span class="why">so the optimum is \(w = 0\): no boundary, no margin</span></div>
+        </div>
+        <p>Allowing misclassification while only minimising the weights does not regulate how much misclassification we allow. The slack must be paid for: \(\min \tfrac12\|w\|^2 + C\sum_i\xi_i\).</p>
+        <p>Uses: <a class="xref" href="ch05.html#soft-objective">why slack needs a price</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q31" data-title="w = (−6, 3), b = 5: classify, constraint, hinge loss">
+      <div class="meta"><span class="t">Work</span><span>Hinge loss</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/05%20-%20Practice%20Questions.pdf#page=5">SVM · Practice p.5</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=32">Summary · SVM p.32</a></div>
+      <p>A soft-margin SVM has \(w = (-6, 3)\) and \(b = 5\). Consider the example \(x = (2, 1)\), \(y = -1\). (a) How does the SVM classify \(x\)? (b) Does \((x, y)\) satisfy the SVM constraint \(y(w^Tx + b) \ge 1\) with zero slack (Yes/No)? (c) What is its hinge loss?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) \(-1\); (b) Yes; (c) 0</p>
+        <div class="work">
+          <div class="step"><div>\(w^Tx + b = -12 + 3 + 5 = -4\)</div><span class="why">negative score: class \(-1\), which is correct</span></div>
+          <div class="step"><div>\(y(w^Tx + b) = (-1)(-4) = 4 \ge 1\)</div><span class="why">correct and beyond the margin, \(\xi = 0\)</span></div>
+          <div class="step"><div>\(\max(0, 1 - 4) = 0\)</div><span class="why">hinge loss</span></div>
+        </div>
+        <p>Uses: <a class="xref" href="ch05.html#hinge-box">hinge loss</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q32" data-title="y(wᵀx + b) > 1 and ξ = 0: what is α?">
+      <div class="meta"><span class="t">MCQ</span><span>Soft-margin α</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/05%20-%20Practice%20Questions.pdf#page=4">SVM · Practice p.4</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=32">Summary · SVM p.32</a></div>
+      <p>In a soft-margin SVM, some training points have \(y_i(w^Tx_i + b) \gt 1\) and \(\xi_i = 0\). Which is correct?</p>
+      <ol class="opts"><li>These data points are a subset of the support vectors.</li><li>These data points are not support vectors.</li><li>These data points have \(\alpha_i \gt 0\).</li><li>These data points do not have \(\alpha_i = 0\).</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>Correct and strictly beyond the margin, so complementary slackness forces \(\alpha_i = 0\). A ✗, B ✓, C ✗, D ✗ (they do have \(\alpha_i = 0\)).</p>
+        <p>Uses: <a class="xref" href="ch05.html#soft-alpha">α cases in the soft margin</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q33" data-title="1-D data, C → ∞: number of support vectors">
+      <div class="meta"><span class="t">MCQ</span><span>C → ∞</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/05%20-%20Practice%20Questions.pdf#page=2">SVM · Practice p.2</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=31">Summary · SVM p.31</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=24">Combat · Trees &amp; Eval p.24</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=25">Combat · Trees &amp; Eval p.25</a></div>
+      <p>Positive points \(\{0, 1, 2, 3\}\), negative points \(\{-3, -2, -1\}\). A soft-margin linear SVM solves \(\min \tfrac12w^2 + C\sum_i\xi_i\) s.t. \(y_i(wx_i + b) \ge 1 - \xi_i\), \(\xi_i \ge 0\). As \(C \to \infty\), how many support vectors (\(\alpha_i \gt 0\)) are there?</p>
+      <ol class="opts"><li>2</li><li>3</li><li>5</li><li>7</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A (2)</p>
+        <div class="work">
+          <div class="step"><div>The data is separable, so the limit is the hard margin: boundary midway between \(-1\) and \(0\), \(x = -0.5\)</div><span class="why">closest opposite points</span></div>
+          <div class="step"><div>\(w = 2\), \(b = 1\): \(-1 \mapsto -1\), \(0 \mapsto 1\)</div><span class="why">canonical scaling, width \(2/w = 1\)</span></div>
+          <div class="step"><div>\(\alpha = 2\) for \(-1\) and \(0\); every other point has \(y_i(wx_i + b) \ge 3\)</div><span class="why">so for every \(C \ge 2\) the soft solution is exactly this</span></div>
+        </div>
+        <p>A ✓; B, C, D ✗: the extra points are all beyond the margin.</p>
+        <p>Uses: <a class="xref" href="ch05.html#c-effect">C → ∞</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q34" data-title="Same data, C = 0 and small C: support vectors">
+      <div class="meta"><span class="t">Work</span><span>C → 0</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/05%20-%20Practice%20Questions.pdf#page=2">SVM · Practice p.2</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=31">Summary · SVM p.31</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=12">Combat · Trees &amp; Eval p.12</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=25">Combat · Trees &amp; Eval p.25</a></div>
+      <p>Same data and objective as the previous question (\(\tfrac12w^2 + C\sum\xi_i\), summed slack). (a) If \(C = 0\) exactly, what are \(w\) and the dual variables \(\alpha_i\), and how many support vectors are there? (b) For a small positive \(C\), say \(C = 0.01\) (any \(0 \lt C \lt 2/45\) behaves the same way), how many support vectors are there?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) \(w = 0\), all \(\alpha_i = 0\), no support vectors (no boundary); (b) 6</p>
+        <div class="work">
+          <div class="step"><div>(a) objective \(\tfrac12w^2\), slack free \(\Rightarrow w = 0\)</div><span class="why">no boundary, no margin: the formulation makes no sense</span></div>
+          <div class="step"><div>dual cap \(0 \le \alpha_i \le C = 0 \Rightarrow \alpha_i = 0\) for all \(i\)</div><span class="why">zero support vectors, not "all of them"</span></div>
+          <div class="step"><div>(b) \(w = 9C\), \(\alpha_i = C\) for \(x = -3, -2, -1, 0, 1, 2\), \(\alpha = 0\) for \(x = 3\)</div><span class="why">KKT check below</span></div>
+          <div class="step"><div>\(\sum\alpha_iy_i = 3C - 3C = 0\); \(w = \sum\alpha_iy_ix_i = C(0 + 1 + 2) + C(3 + 2 + 1) = 9C\)</div><span class="why">stationarity holds</span></div>
+          <div class="step"><div>with \(b = 1 - 18C\): \(x = 2\) scores exactly 1 (on the margin, \(\alpha = C\) allowed); \(x = 3\) scores \(1 + 9C \gt 1\) (\(\alpha = 0\)); every other point has \(y_i(wx_i + b) \lt 1\) (\(\alpha = C\))</div><span class="why">complementary slackness holds, so this is optimal</span></div>
+        </div>
+        <p>At \(C = 0.01\): \(w = 0.09\), margin width \(2/0.09 \approx 22.2\), six support vectors. Why can't it be all seven? If every point had \(\alpha_i = C\), then \(\sum\alpha_iy_i = 4C - 3C = C \ne 0\). As \(C \to 0^+\) the margin explodes and \(x = 3\) still never becomes a support vector. (Here \(b\) is not unique: any \(b\) from 0.73 to 0.82 is optimal at \(C = 0.01\); \(w\), the \(\alpha\)'s and the count are the same for all.)</p>
+        <p>Uses: <a class="xref" href="ch05.html#c-zero">C = 0 trap</a>, <a class="xref" href="ch05.html#c-effect">C → 0⁺</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q35" data-title="Decreasing the slack penalty C tends to cause…">
+      <div class="meta"><span class="t">MSQ</span><span>Effect of C</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/05%20-%20Practice%20Questions.pdf#page=3">SVM · Practice p.3</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=31">Summary · SVM p.31</a></div>
+      <p>In a soft-margin SVM (\(\tfrac12\|w\|^2 + C\sum\xi_i\)), decreasing the slack penalty \(C\) tends to cause:</p>
+      <ol class="opts"><li>more overfitting</li><li>less overfitting</li><li>a smaller margin</li><li>less sensitivity to outliers</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, D</p>
+        <div class="work">
+          <div class="step"><div>hinge form: \(\lambda = \frac{1}{2C}\); \(C\downarrow \Rightarrow \lambda\uparrow \Rightarrow \|w\|\downarrow \Rightarrow 2/\|w\|\uparrow\)</div><span class="why">stronger regularisation, simpler model</span></div>
+        </div>
+        <p>A ✗. B ✓ (in general: simpler model). C ✗: the margin never gets smaller when \(C\) decreases. D ✓ (in general): misclassifying an outlier costs less.</p>
+        <p>Uses: <a class="xref" href="ch05.html#c-exact">exact monotonicity</a>, <a class="xref" href="ch05.html#c-effect">tendencies</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q36" data-title="True statements about C">
+      <div class="meta"><span class="t">MSQ</span><span>Effect of C</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/05%20-%20Practice%20Questions.pdf#page=3">SVM · Practice p.3</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=31">Summary · SVM p.31</a></div>
+      <p>Which are true of soft-margin SVMs (\(\tfrac12\|w\|^2 + C\sum\xi_i\))?</p>
+      <ol class="opts"><li>Increasing the hyperparameter \(C\) tends to decrease the training error.</li><li>The hard-margin SVM is a special case of the soft-margin SVM with \(C\) set to zero.</li><li>Increasing \(C\) tends to decrease the margin.</li><li>Increasing \(C\) tends to decrease the sensitivity to outliers.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C</p>
+        <p>A ✓: the total slack never increases with \(C\), and the number of misclassified points is at most the total slack; the error count itself tends to fall. B ✗: hard margin is the limit \(C \to \infty\) (for separable data); \(C = 0\) gives \(w = 0\). C ✓: \(\|w\|\) never decreases as \(C\) grows. D ✗: larger \(C\) makes the boundary chase outliers, more sensitivity.</p>
+        <p>Uses: <a class="xref" href="ch05.html#c-effect">how C moves everything</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q37" data-title="Margin width as C → 0">
+      <div class="meta"><span class="t">MCQ</span><span>C → 0</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/05%20-%20Practice%20Questions.pdf#page=4">SVM · Practice p.4</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=32">Summary · SVM p.32</a></div>
+      <p>The soft-margin SVM solves \(\min \tfrac12w^Tw + C\sum_{i=1}^N\xi_i\) s.t. \(y_i(w^Tx_i + b) \ge 1 - \xi_i\), \(\xi_i \ge 0\). How does the margin width \(2/\|w\|\) behave as \(C \to 0^+\)?</p>
+      <ol class="opts"><li>Behaves like hard margin</li><li>Goes to infinity</li><li>Goes to zero</li><li>None of the above</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <div class="work">
+          <div class="step"><div>\(\tfrac12\|w^*\|^2 \le \tfrac12\|w^*\|^2 + C\sum\xi_i^* \le C\cdot N\)</div><span class="why">compare with the feasible choice \(w = 0, b = 0, \xi_i = 1\)</span></div>
+          <div class="step"><div>\(\|w^*\| \le \sqrt{2CN} \to 0\)</div><span class="why">so \(2/\|w^*\| \to \infty\)</span></div>
+        </div>
+        <p>A ✗: that is \(C \to \infty\). B ✓. C ✗: the inverse grows. D ✗. (At exactly \(C = 0\), \(w = 0\) and there is no margin at all.)</p>
+        <p>Uses: <a class="xref" href="ch05.html#c-effect">C → 0⁺</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q38" data-title="Hard vs soft: misclassification and which points matter">
+      <div class="meta"><span class="t">MSQ</span><span>Hard vs soft</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=22">Combat · Trees &amp; Eval p.22</a></div>
+      <p>Which statements are correct?</p>
+      <ol class="opts"><li>Hard-margin SVM allows misclassification of data points.</li><li>Soft-margin SVM allows misclassification of data points.</li><li>In a soft-margin SVM, only the points that are closest to the decision boundary on both sides are responsible for changes in the orientation and position of the decision boundary.</li><li>In a hard-margin SVM, only the points that are closest to the decision boundary on both sides are responsible for changes in the orientation and position of the decision boundary.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, D</p>
+        <p>A ✗: the constraint \(y_i(w^Tx_i + b) \ge 1\) forbids it. B ✓. C ✗: "only" is wrong; every point inside the margin or misclassified has \(\alpha_i = C\) and pulls on the boundary, however far it is. D ✓: only the margin points (the closest ones) can have \(\alpha_i \gt 0\).</p>
+        <p>Uses: <a class="xref" href="ch05.html#soft-alpha">soft-margin support vectors</a>, <a class="xref" href="ch05.html#sv-rule">hard-margin support vectors</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q39" data-title="Sketch the hard- and soft-margin boundaries">
+      <div class="meta"><span class="t">Work</span><span>Hard vs soft</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/05%20-%20Practice%20Questions.pdf#page=1">SVM · Practice p.1</a></div>
+      <p>Circles (\(y = +1\)): \((1,3), (4,4), (4.5,4), (5,4), (4.5,3.5), (5,3.5)\). Crosses (\(y = -1\)): \((1,2), (1,1.5), (1.5,1.5), (1,1), (1.5,1), (2,1), (5,2)\). Draw and label the decision boundary of a hard-margin SVM and of a soft-margin SVM (objective \(\tfrac12\|w\|^2 + C\sum_i\xi_i\), summed slack; \(C\) not extreme; take \(C = 0.1\) for a concrete answer), each with its two margins.</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: hard: \(x_2 = 2.5\), margins \(x_2 = 2, 3\); soft (\(C = 0.1\)): \(x_1 + 2x_2 = 8\), margins \(x_1 + 2x_2 = 4, 12\)</p>
+        <div class="work">
+          <div class="step"><div>Hard: the circle \((1,3)\) and the cross \((5,2)\) must both be classified correctly</div><span class="why">that forces a nearly flat line squeezed between \(x_2 = 2\) and \(x_2 = 3\)</span></div>
+          <div class="step"><div>\(w = (0, 2)\), \(b = -5\): boundary \(x_2 = 2.5\), width 1</div><span class="why">margin points \((1,3)\), \((1,2)\), \((5,2)\)</span></div>
+          <div class="step"><div>Soft, \(C = 0.1\): \(w = (\tfrac14, \tfrac12)\), \(b = -2\)</div><span class="why">boundary \(x_1 + 2x_2 = 8\), width \(2/\|w\| = 8/\sqrt5 \approx 3.58\)</span></div>
+          <div class="step"><div>\((1,3)\) and \((5,2)\) now on the wrong side, \(\xi = 1.25\) each</div><span class="why">the soft margin lets those two violate it, in return for the natural diagonal boundary and a much wider margin</span></div>
+        </div>
+        <figure>
+<svg style="max-width:460px" viewBox="0 0 460 330" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Hard-margin boundary x2 = 2.5 with margins 2 and 3; soft-margin boundary x1 + 2 x2 = 8 with margins 4 and 12"><defs><marker id="q29ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="457" height="327" fill="#FFFBEF" stroke="#141414" stroke-width="3"/><line x1="50.0" y1="290.0" x2="430.0" y2="290.0" stroke="#141414" stroke-width="1.5"/><line x1="50.0" y1="290.0" x2="50.0" y2="30.0" stroke="#141414" stroke-width="1.5"/><line x1="104.3" y1="286.0" x2="104.3" y2="294.0" stroke="#141414" stroke-width="1.5"/><text x="104.3" y="307.0" font-size="11" text-anchor="middle" fill="#141414">1</text><line x1="158.6" y1="286.0" x2="158.6" y2="294.0" stroke="#141414" stroke-width="1.5"/><text x="158.6" y="307.0" font-size="11" text-anchor="middle" fill="#141414">2</text><line x1="212.9" y1="286.0" x2="212.9" y2="294.0" stroke="#141414" stroke-width="1.5"/><text x="212.9" y="307.0" font-size="11" text-anchor="middle" fill="#141414">3</text><line x1="267.1" y1="286.0" x2="267.1" y2="294.0" stroke="#141414" stroke-width="1.5"/><text x="267.1" y="307.0" font-size="11" text-anchor="middle" fill="#141414">4</text><line x1="321.4" y1="286.0" x2="321.4" y2="294.0" stroke="#141414" stroke-width="1.5"/><text x="321.4" y="307.0" font-size="11" text-anchor="middle" fill="#141414">5</text><line x1="375.7" y1="286.0" x2="375.7" y2="294.0" stroke="#141414" stroke-width="1.5"/><text x="375.7" y="307.0" font-size="11" text-anchor="middle" fill="#141414">6</text><line x1="46.0" y1="238.0" x2="54.0" y2="238.0" stroke="#141414" stroke-width="1.5"/><text x="42.0" y="242.0" font-size="11" text-anchor="end" fill="#141414">1</text><line x1="46.0" y1="186.0" x2="54.0" y2="186.0" stroke="#141414" stroke-width="1.5"/><text x="42.0" y="190.0" font-size="11" text-anchor="end" fill="#141414">2</text><line x1="46.0" y1="134.0" x2="54.0" y2="134.0" stroke="#141414" stroke-width="1.5"/><text x="42.0" y="138.0" font-size="11" text-anchor="end" fill="#141414">3</text><line x1="46.0" y1="82.0" x2="54.0" y2="82.0" stroke="#141414" stroke-width="1.5"/><text x="42.0" y="86.0" font-size="11" text-anchor="end" fill="#141414">4</text><text x="426.0" y="282.0" font-size="13" text-anchor="end" fill="#141414" font-style="italic">x₁</text><text x="58.0" y="44.0" font-size="13" text-anchor="start" fill="#141414" font-style="italic">x₂</text><line x1="50.0" y1="186.0" x2="430.0" y2="186.0" stroke="#141414" stroke-width="1.5" stroke-dasharray="3 4"/><line x1="50.0" y1="134.0" x2="430.0" y2="134.0" stroke="#141414" stroke-width="1.5" stroke-dasharray="3 4"/><line x1="50.0" y1="160.0" x2="430.0" y2="160.0" stroke="#141414" stroke-width="2.5" stroke-dasharray="2 3"/><line x1="50.0" y1="186.0" x2="267.1" y2="290.0" stroke="#141414" stroke-width="2" stroke-dasharray="7 5"/><line x1="430.0" y1="160.0" x2="158.6" y2="30.0" stroke="#141414" stroke-width="2" stroke-dasharray="7 5"/><line x1="50.0" y1="82.0" x2="430.0" y2="264.0" stroke="#141414" stroke-width="3.5"/><circle cx="104.3" cy="134.0" r="8.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><path d="M99.3 134.0 H109.3 M104.3 129.0 V139.0" stroke="#141414" stroke-width="2"/><circle cx="267.1" cy="82.0" r="8.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><path d="M262.1 82.0 H272.1 M267.1 77.0 V87.0" stroke="#141414" stroke-width="2"/><circle cx="294.3" cy="82.0" r="8.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><path d="M289.3 82.0 H299.3 M294.3 77.0 V87.0" stroke="#141414" stroke-width="2"/><circle cx="321.4" cy="82.0" r="8.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><path d="M316.4 82.0 H326.4 M321.4 77.0 V87.0" stroke="#141414" stroke-width="2"/><circle cx="294.3" cy="108.0" r="8.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><path d="M289.3 108.0 H299.3 M294.3 103.0 V113.0" stroke="#141414" stroke-width="2"/><circle cx="321.4" cy="108.0" r="8.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><path d="M316.4 108.0 H326.4 M321.4 103.0 V113.0" stroke="#141414" stroke-width="2"/><circle cx="104.3" cy="186.0" r="8.0" fill="#F6A8D6" stroke="#141414" stroke-width="2"/><path d="M99.3 186.0 H109.3" stroke="#141414" stroke-width="2"/><circle cx="104.3" cy="212.0" r="8.0" fill="#F6A8D6" stroke="#141414" stroke-width="2"/><path d="M99.3 212.0 H109.3" stroke="#141414" stroke-width="2"/><circle cx="131.4" cy="212.0" r="8.0" fill="#F6A8D6" stroke="#141414" stroke-width="2"/><path d="M126.4 212.0 H136.4" stroke="#141414" stroke-width="2"/><circle cx="104.3" cy="238.0" r="8.0" fill="#F6A8D6" stroke="#141414" stroke-width="2"/><path d="M99.3 238.0 H109.3" stroke="#141414" stroke-width="2"/><circle cx="131.4" cy="238.0" r="8.0" fill="#F6A8D6" stroke="#141414" stroke-width="2"/><path d="M126.4 238.0 H136.4" stroke="#141414" stroke-width="2"/><circle cx="158.6" cy="238.0" r="8.0" fill="#F6A8D6" stroke="#141414" stroke-width="2"/><path d="M153.6 238.0 H163.6" stroke="#141414" stroke-width="2"/><circle cx="321.4" cy="186.0" r="8.0" fill="#F6A8D6" stroke="#141414" stroke-width="2"/><path d="M316.4 186.0 H326.4" stroke="#141414" stroke-width="2"/><rect x="370.1" y="139.2" width="38.4" height="17.4" fill="#FBE04B" stroke="#141414" stroke-width="1.5"/><text x="389.3" y="152.0" font-size="11" text-anchor="middle" fill="#141414">hard</text><rect x="334.8" y="218.8" width="38.4" height="17.4" fill="#F6A8D6" stroke="#141414" stroke-width="1.5"/><text x="354.0" y="231.6" font-size="11" text-anchor="middle" fill="#141414">soft</text></svg>
+<figcaption>Thin dotted: hard margin \(x_2 = 2.5\) with margins \(x_2 = 2, 3\) (width 1). Thick: soft margin at \(C = 0.1\), \(x_1 + 2x_2 = 8\), margins \(x_1 + 2x_2 = 4, 12\) (width \(8/\sqrt5 \approx 3.58\)); the circle \((1,3)\) and the cross \((5,2)\) end up on the wrong side.</figcaption>
+</figure>
+        <p>Uses: <a class="xref" href="ch05.html#soft-margin">why allow mistakes</a>, <a class="xref" href="ch05.html#c-effect">effect of C</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q40" data-title="Boundaries A and B: hard SVM? which C is larger?">
+      <div class="meta"><span class="t">Work</span><span>Effect of C</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/05%20-%20Practice%20Questions.pdf#page=1">SVM · Practice p.1</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=30">Summary · SVM p.30</a></div>
+      <figure>
+<svg style="max-width:320px" viewBox="0 0 320 320" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Red squares lower left, blue circles upper right plus one lone blue circle between two parallel descending lines A and B"><defs><marker id="q31ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="317" height="317" fill="#FFFBEF" stroke="#141414" stroke-width="3"/><rect x="30.0" y="30.0" width="260.0" height="260.0" fill="none" stroke="#141414" stroke-width="1.5"/><rect x="41.2" y="192.0" width="14.0" height="14.0" fill="#F6A8D6" stroke="#141414" stroke-width="2"/><rect x="64.6" y="163.4" width="14.0" height="14.0" fill="#F6A8D6" stroke="#141414" stroke-width="2"/><rect x="75.0" y="218.0" width="14.0" height="14.0" fill="#F6A8D6" stroke="#141414" stroke-width="2"/><rect x="98.4" y="186.8" width="14.0" height="14.0" fill="#F6A8D6" stroke="#141414" stroke-width="2"/><rect x="106.2" y="241.4" width="14.0" height="14.0" fill="#F6A8D6" stroke="#141414" stroke-width="2"/><rect x="129.6" y="212.8" width="14.0" height="14.0" fill="#F6A8D6" stroke="#141414" stroke-width="2"/><circle cx="128.8" cy="165.2" r="7.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><circle cx="154.8" cy="71.6" r="7.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><circle cx="178.2" cy="48.2" r="7.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><circle cx="206.8" cy="71.6" r="7.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><circle cx="183.4" cy="95.0" r="7.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><circle cx="232.8" cy="95.0" r="7.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><circle cx="214.6" cy="121.0" r="7.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><line x1="30.0" y1="50.8" x2="290.0" y2="269.2" stroke="#141414" stroke-width="2.5"/><line x1="30.0" y1="108.0" x2="248.4" y2="290.0" stroke="#141414" stroke-width="2.5"/><text x="37.8" y="42.8" font-size="14" text-anchor="start" fill="#141414" font-weight="700">A</text><text x="37.8" y="100.0" font-size="14" text-anchor="start" fill="#141414" font-weight="700">B</text></svg>
+<figcaption>Two candidate boundaries A and B on the same data (unscaled sketch). <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=30">Summary · SVM p.30</a></figcaption>
+</figure>
+      <p>(a) Which (if any) of the boundaries could be returned by the hard-margin SVM on this dataset? (b) A soft-margin SVM is trained twice, with slack penalties \(C_A\) and \(C_B\) (the constant multiplying \(\sum\xi_i\)); the first run returns A, the second B. A's margin (the gap between its two margin planes, not drawn) is wider than B's. What is the relationship between \(C_A\) and \(C_B\)?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: (a) B only; (b) \(C_B \gt C_A\)</p>
+        <p>(a) A puts the lone circle on the square side, and a hard-margin SVM never misclassifies a training point, so A is ruled out. B separates every point, with a gap on both sides: it is the only one that could be the hard-margin boundary. (b) A larger \(C\) never gives a wider margin (\(\|w\|\) never decreases as \(C\) grows). So if \(C_A \ge C_B\), A's margin could not be wider than B's. It is, so \(C_A \lt C_B\). This is the usual picture: A buys a wider gap by accepting a misclassified point (slack \(\gt 1\)), the trade a small \(C\) makes; B classifies everything correctly, which a large \(C\) insists on.</p>
+        <p>Uses: <a class="xref" href="ch05.html#c-exact">monotonicity in C</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q41" data-title="Hinge loss vs log-loss: true statements">
+      <div class="meta"><span class="t">MSQ</span><span>Hinge vs log-loss</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=23">Combat · Trees &amp; Eval p.23</a></div>
+      <p>Which statements about the hinge loss (SVMs) and the log-loss (logistic regression) are correct?</p>
+      <ol class="opts"><li>The hinge loss always gives a small weight to points that are correctly classified and far from the decision boundary, similar to log-loss.</li><li>The hinge loss does not give any weight to correctly classified points that are far from the decision boundary, unlike log-loss.</li><li>Both hinge loss and log-loss apply a penalty to correctly classified points that are distant from the decision boundary.</li><li>The hinge loss only applies a penalty to points that are on the wrong side of the margin or close to the decision boundary, while log-loss applies a penalty regardless of distance.</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B, D</p>
+        <p>With \(z = y(w^Tx + b)\): hinge \(= \max(0, 1 - z)\) is exactly 0 for \(z \ge 1\); log-loss \(= \log(1 + e^{-z}) \gt 0\) for every \(z\) (e.g. 0.127 at \(z = 2\), 0.007 at \(z = 5\)). A ✗, B ✓, C ✗ (only log-loss does), D ✓ (hinge is positive exactly when \(z \lt 1\): inside the margin or misclassified).</p>
+        <p>Uses: <a class="xref" href="ch05.html#loss-diff">hinge vs logistic</a></p>
+      </details>
+    </div>
+
+    <div class="q" id="ch05-q42" data-title="Add a far, correctly classified point: which boundary moves?">
+      <div class="meta"><span class="t">Work</span><span>Hinge vs log-loss</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/04%20-%20Lectures%204%20and%205.pdf#page=7">SVM · Lect. 4-5 p.7</a><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/04%20-%20Lectures%204%20and%205.pdf#page=8">SVM · Lect. 4-5 p.8</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=28">Summary · SVM p.28</a><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=21">Combat · Trees &amp; Eval p.21</a></div>
+      <p>A new training point is added that is correctly classified and far from the decision boundary (beyond the SVM margin). In which classifier does the decision boundary change: logistic regression (trained by minimising cross-entropy) or the SVM (hard margin, or soft margin with summed slack \(C\sum\xi_i\))?</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: logistic regression (in general); the SVM's old boundary stays optimal, so it need not change</p>
+        <div class="work">
+          <div class="step"><div>Logistic: \(\ell_{\text{new}} = \ell_{\text{old}} + \ell'\), \(\ell' = \log(1 + e^{-z}) \gt 0\) with non-zero gradient</div><span class="why">the old weights are generally no longer the minimiser; the boundary adjusts slightly</span></div>
+          <div class="step"><div>SVM: the point has \(y(w^Tx + b) \ge 1\) at the current solution, so its hinge loss is 0 there and \(\ge 0\) everywhere</div><span class="why">new objective \(\ge\) old objective \(\ge\) old minimum = new objective at the old solution</span></div>
+          <div class="step"><div>\(\ell_{\text{new}} = \ell_{\text{old}}\) at the old solution: it stays optimal</div><span class="why">no reason to move the boundary</span></div>
+        </div>
+        <p>Strictly, this shows the old \((w, b)\) is still optimal. The hard-margin optimum is unique, so its boundary is unchanged; a soft margin with several optimal \(b\) (as at \(C = 0.01\) in the six-\(C\) example) could return another of them.</p>
+        <p>Uses: <a class="xref" href="ch05.html#new-point">adding a new point</a></p>
+      </details>
+    </div>
+
+    <!-- ======================= EXTRA ======================= -->
+    <h2 id="extra">Extra practice</h2>
+
+    <div class="q extra" id="ch05-q43" data-title="(x·z + c)² on ℝ²: feature-space dimension">
+      <div class="meta"><span class="t">MCQ</span><span>Feature dimension</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=92">Combat · LogReg &amp; SVM p.92</a></div>
+      <p>For the polynomial kernel \(K(x, z) = (x\cdot z + c)^2\) with \(x, z \in \mathbb R^2\) and \(c \gt 0\), what is the dimension of the feature space it implicitly maps to?</p>
+      <ol class="opts"><li>2</li><li>4</li><li>6</li><li>9</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: C</p>
+        <p>\(\binom{m+d}{d} = \binom{4}{2} = 6\): the features \(c,\ x_1^2,\ x_2^2,\ \sqrt{2c}\,x_1,\ \sqrt{2c}\,x_2,\ \sqrt2x_1x_2\) (up to scaling). A ✗ (raw dimension), B ✗, C ✓, D ✗.</p>
+        <p>Uses: <a class="xref" href="ch05.html#kernel-types">polynomial kernel</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch05-q44" data-title="‖Σαᵢφ(xᵢ)‖² in kernels">
+      <div class="meta"><span class="t">MCQ</span><span>Kernel algebra</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=93">Combat · LogReg &amp; SVM p.93</a></div>
+      <p>A vector in the feature space is a combination of mapped points, \(w = \sum_{i=1}^n\alpha_i\phi(x_i)\). Its squared norm \(\|w\|^2\) is:</p>
+      <ol class="opts"><li>\(\sum_i\alpha_i^2K(x_i, x_i)\)</li><li>\(\sum_i\sum_j\alpha_i\alpha_jK(x_i, x_j)\)</li><li>\(\left(\sum_i\alpha_iK(x_i, x_i)\right)^2\)</li><li>\(\sum_i\alpha_iK(x_i, x_i)\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B</p>
+        <p>\(w^Tw = \big(\sum_i\alpha_i\phi(x_i)\big)^T\big(\sum_j\alpha_j\phi(x_j)\big) = \sum_i\sum_j\alpha_i\alpha_j\,\phi(x_i)^T\phi(x_j)\). A ✗: drops the cross terms. B ✓. C ✗, D ✗. (This is the double sum in the SVM dual, with \(\alpha_iy_i\) in place of \(\alpha_i\).)</p>
+        <p>Uses: <a class="xref" href="ch05.html#dual">the dual</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch05-q45" data-title="Distance from the feature-space mean">
+      <div class="meta"><span class="t">MCQ</span><span>Kernel algebra</span><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Logistic%20Regression%20%26%20SVM_ONE-SHOT%20anno.pdf#page=91">Combat · LogReg &amp; SVM p.91</a></div>
+      <p>In kernel PCA the data is centred in the feature space. If \(\mu = \frac1n\sum_{i=1}^n\phi(x_i)\) is the mean of the mapped points, the squared distance \(\|\phi(x) - \mu\|^2\) in terms of the kernel \(K\) is:</p>
+      <ol class="opts"><li>\(K(x,x) - \frac2n\sum_iK(x, x_i) + \frac{1}{n^2}\sum_{i,j}K(x_i, x_j)\)</li><li>\(K(x,x) - \frac1n\sum_iK(x, x_i)\)</li><li>\(\sqrt{K(x,x) - K(\mu, \mu)}\)</li><li>\(K(x,x) + K(\mu, \mu)\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A</p>
+        <p>\(\|\phi(x) - \mu\|^2 = \phi(x)^T\phi(x) - 2\phi(x)^T\mu + \mu^T\mu\), with \(\phi(x)^T\mu = \frac1n\sum_iK(x, x_i)\) and \(\mu^T\mu = \frac1{n^2}\sum_{i,j}K(x_i, x_j)\). A ✓. B ✗: wrong factor and missing \(\mu^T\mu\). C ✗: square root, and \(\mu\) is a point of the feature space, not an input to \(K\). D ✗: no cross term.</p>
+        <p>Uses: <a class="xref" href="ch05.html#kernel-def">\(K = \phi^T\phi\)</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch05-q46" data-title="Arch data: the (x₁², x₂²) variant">
+      <div class="meta"><span class="t">MSQ</span><span>Feature maps</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/02%20-%20Lecture%201.pdf#page=38">SVM · Lecture 1 p.38</a></div>
+      <p>Same data as the arch question: class A \((-2,1), (-1,2), (0,3), (1,2), (2,1)\); class B \((-1,1), (0,2), (1,1)\). Select all maps that make the data linearly separable.</p>
+      <ol class="opts"><li>\((x_1, x_2) \to (x_1^2, x_2)\)</li><li>\((x_1, x_2) \to (x_1, x_2^2)\)</li><li>\((x_1, x_2) \to (x_1^2, x_2^2)\)</li><li>\((x_1, x_2) \to (x_2^2, x_1^2)\)</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A, C, D</p>
+        <p>A ✓: \(u + v = 2\) for B, \(\ge 3\) for A. B ✗: B's \((0,4)\) is the midpoint of A's \((-1,4)\) and \((1,4)\). C ✓: B maps to \((1,1), (0,4), (1,1)\), \(u + v \le 4\); A to \((4,1), (1,4), (0,9), (1,4), (4,1)\), \(u + v \ge 5\). D ✓: (c) with the coordinates swapped.</p>
+        <p>Uses: <a class="xref" href="ch05.html#nonlinear">lifting the features</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch05-q47" data-title="XOR in the original space">
+      <div class="meta"><span class="t">MCQ</span><span>Separability</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/05%20-%20Practice%20Questions.pdf#page=5">SVM · Practice p.5</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=33">Summary · SVM p.33</a></div>
+      <p>Positive examples \((1,1), (-1,-1)\); negative examples \((1,-1), (-1,1)\). Are the positives linearly separable from the negatives in the original 2-D space?</p>
+      <ol class="opts"><li>Yes</li><li>No</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B (No)</p>
+        <p>The positives sit on one diagonal, the negatives on the other: the XOR pattern. Both diagonals pass through the origin, so the two classes' convex hulls overlap and no line separates them. A ✗, B ✓.</p>
+        <p>Uses: <a class="xref" href="ch05.html#nonlinear">non-separable data</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch05-q48" data-title="Checkerboard data and RBF">
+      <div class="meta"><span class="t">MCQ</span><span>RBF</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/02%20-%20Lecture%201.pdf#page=43">SVM · Lecture 1 p.43</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=21">Summary · SVM p.21</a></div>
+      <figure>
+<svg style="max-width:320px" viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Four quadrants, each holding a small 2-by-2 checkerboard of crosses and circles"><defs><marker id="q43ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#141414"/></marker></defs><rect x="1.5" y="1.5" width="317" height="297" fill="#FFFBEF" stroke="#141414" stroke-width="3"/><line x1="20.0" y1="150.0" x2="300.0" y2="150.0" stroke="#141414" stroke-width="1.5" stroke-dasharray="6 4"/><line x1="160.0" y1="290.0" x2="160.0" y2="10.0" stroke="#141414" stroke-width="1.5" stroke-dasharray="6 4"/><text x="296.0" y="142.0" font-size="13" text-anchor="end" fill="#141414" font-style="italic">x₁</text><text x="168.0" y="26.0" font-size="13" text-anchor="start" fill="#141414" font-style="italic">x₂</text><path d="M60.7 190.7 L72.7 202.7 M60.7 202.7 L72.7 190.7" stroke="#141414" stroke-width="2.5"/><path d="M107.3 237.3 L119.3 249.3 M107.3 249.3 L119.3 237.3" stroke="#141414" stroke-width="2.5"/><circle cx="113.3" cy="196.7" r="6.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><circle cx="66.7" cy="243.3" r="6.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><path d="M60.7 50.7 L72.7 62.7 M60.7 62.7 L72.7 50.7" stroke="#141414" stroke-width="2.5"/><path d="M107.3 97.3 L119.3 109.3 M107.3 109.3 L119.3 97.3" stroke="#141414" stroke-width="2.5"/><circle cx="113.3" cy="56.7" r="6.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><circle cx="66.7" cy="103.3" r="6.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><path d="M200.7 190.7 L212.7 202.7 M200.7 202.7 L212.7 190.7" stroke="#141414" stroke-width="2.5"/><path d="M247.3 237.3 L259.3 249.3 M247.3 249.3 L259.3 237.3" stroke="#141414" stroke-width="2.5"/><circle cx="253.3" cy="196.7" r="6.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><circle cx="206.7" cy="243.3" r="6.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><path d="M200.7 50.7 L212.7 62.7 M200.7 62.7 L212.7 50.7" stroke="#141414" stroke-width="2.5"/><path d="M247.3 97.3 L259.3 109.3 M247.3 109.3 L259.3 97.3" stroke="#141414" stroke-width="2.5"/><circle cx="253.3" cy="56.7" r="6.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/><circle cx="206.7" cy="103.3" r="6.0" fill="#86D3FA" stroke="#141414" stroke-width="2"/></svg>
+<figcaption>Each quadrant holds a small XOR pattern of crosses and circles (unscaled sketch). <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=21">Summary · SVM p.21</a></figcaption>
+</figure>
+      <p>True or false: radial basis functions can be used to make this dataset linearly separable.</p>
+      <ol class="opts"><li>True</li><li>False</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: A (True)</p>
+        <p>Each quadrant holds a small XOR of crosses and circles; no line or low-degree boundary separates it. The RBF kernel puts a local bump around each group (narrow for small \(\sigma\)), and for distinct points its Gram matrix is positive definite at every \(\sigma\), so in the (infinite-dimensional) feature space the points are linearly separable. A ✓, B ✗.</p>
+        <p>Uses: <a class="xref" href="ch05.html#rbf">RBF and σ</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch05-q49" data-title="Hard vs soft sketch: second set of coordinates">
+      <div class="meta"><span class="t">Work</span><span>Hard vs soft</span><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=29">Summary · SVM p.29</a></div>
+      <p>Circles (\(y = +1\)): \((1,3), (4,4), (5,4), (6,4), (5,3.5), (6,3.5)\). Crosses (\(y = -1\)): \((1,2), (1,1.5), (1.5,1.5), (1,1), (1.5,1), (2,1), (6,2)\). Describe the hard-margin boundary and its margins, and how a soft-margin SVM (objective \(\tfrac12\|w\|^2 + C\sum_i\xi_i\), summed slack; \(C\) not extreme) differs; for a concrete case use \(C = 0.1\).</p>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: hard \(x_2 = 2.5\), margins \(x_2 = 2, 3\) (width 1); soft: a tilted boundary with a much wider margin; at \(C = 0.1\) it is \(56x_1 + 150x_2 = 571\), margins \(56x_1 + 150x_2 = 281\) and \(861\), width \(290/\sqrt{6409} \approx 3.62\)</p>
+        <p>The hard margin must classify the circle \((1,3)\) and the cross \((6,2)\) correctly, which squeezes it into the strip \(2 \lt x_2 \lt 3\): boundary \(x_2 = 2.5\), \(w = (0, 2)\), \(b = -5\). The soft margin lets those two points violate the margin (both end up misclassified at \(C = 0.1\)) and returns a diagonal boundary with a far wider margin. The exact tilt depends on \(C\).</p>
+        <p>At \(C = 0.1\): \(w = (\tfrac{28}{145}, \tfrac{15}{29}) \approx (0.193, 0.517)\), \(b = -\tfrac{571}{290} \approx -1.969\); multiply \(w^Tx + b = 0, \pm1\) by 290 to get the lines above. Its KKT conditions certify it: \(\alpha_i = C\) for the circles \((1,3), (4,4), (5,3.5)\) and the crosses \((1,2), (1.5,1.5), (6,2)\), all inside the margin or misclassified; \(\alpha_i = \tfrac{1}{116}\) for \((6,3.5)\) and \((1,1.5)\), which lie exactly on the margins; \(\alpha_i = 0\) for the rest. Then \(\sum\alpha_iy_i = 0\) and \(\sum\alpha_iy_ix_i = w\). The circle \((1,3)\) and the cross \((6,2)\) both have \(y(w^Tx + b) = -\tfrac{13}{58}\), so both are misclassified; the total slack is \(\tfrac{453}{145}\).</p>
+        <p>Uses: <a class="xref" href="ch05.html#soft-margin">soft margin</a></p>
+      </details>
+    </div>
+
+    <div class="q extra" id="ch05-q50" data-title="Does hinge loss weight far, correct points?">
+      <div class="meta"><span class="t">MCQ</span><span>Hinge vs log-loss</span><a class="src" href="../../TAAI%20Notes/04%20-%20SVM/05%20-%20Practice%20Questions.pdf#page=6">SVM · Practice p.6</a><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/04%20-%20SVM.pdf#page=34">Summary · SVM p.34</a></div>
+      <p>True or false: the hinge loss used by SVMs always gives a little bit of weight to points that are correctly classified and distant from the decision boundary, similar to the log-loss used by logistic regression.</p>
+      <ol class="opts"><li>True</li><li>False</li></ol>
+      <details><summary>Worked answer</summary>
+        <p class="ans">Answer: B (False)</p>
+        <p>Once \(y(w^Tx + b) \ge 1\) the hinge loss is exactly 0; at \(y(w^Tx + b) = 2\) the log-loss is still \(\log(1 + e^{-2}) \approx 0.127\). A ✗, B ✓.</p>
+        <p>Uses: <a class="xref" href="ch05.html#loss-diff">hinge vs logistic</a></p>
+      </details>
+    </div>
+
+    <p>Leave-one-out cross-validation with SVMs (a 1-D SVM, a picture with three points on each margin, the seven diamonds) is practised in <a class="xref" href="ch07-q.html#ch07-q15">chapter 07 practice</a>; the rule it uses is here: <a class="xref" href="ch05.html#sv-rule">only support vectors matter</a>.</p>
+
+    <div class="pager">
+      <a href="ch05.html"><small>← Chapter</small>Support vector machines</a>
+      <a href="ch06.html"><small>Next chapter →</small>Decision trees</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script defer src="../assets/site.js?v=1"></script>
+</body>
+</html>

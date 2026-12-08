@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision trees · Machine Learning</title>
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/style.css?v=1">
+<script src="../assets/chapters.js?v=1"></script>
+<script defer src="../assets/katex/katex.min.js"></script>
+<script defer src="../assets/katex/contrib/auto-render.min.js"></script>
+</head>
+<body data-ch="ch06" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="dot"></span>Machine Learning</a>
+  <nav class="crumbs"><a href="../index.html">Map</a> / <span>06 · Decision trees</span></nav>
+  <span class="spacer"></span>
+  <a class="pill" href="ch06-q.html">Practice →</a>
+  <a class="pill" href="../revisit.html">Revisit list</a>
+</header>
+<div class="layout">
+  <aside class="side"></aside>
+  <main>
+    <span class="kicker">Chapter 06 · Decision Tree 1–3 · Practice · Summary · Combat</span>
+    <h1>Decision trees: <span class="hl">split where the uncertainty drops most.</span></h1>
+    <p class="lede">First we put a number on uncertainty: entropy. From it come conditional entropy and information gain, the rule a tree uses to pick each split. Then the Play Tennis tree built step by step, the Gini index and misclassification rate, cut points for continuous features, rectangular boundaries, depth and overfitting, regression trees, and pruning.</p>
+
+    <!-- ================================================================ -->
+    <h2 id="uncertainty" data-short="Two coins: which is more certain?">Two coins: which one is more certain?</h2>
+    <p>Each coin is a binary random variable with outcomes 1 or 0. Flip both many times:</p>
+    <div class="work">
+      <div class="step"><div>Sequence 1: <code>0 0 0 1 0 0 0 0 0 0 0 0 0 1 0 0 …</code></div><span class="why">coin 1: almost always 0</span></div>
+      <div class="step"><div>Sequence 2: <code>0 1 0 1 0 1 1 1 0 1 0 0 1 1 0 1 0 …</code></div><span class="why">coin 2: looks like a fair coin</span></div>
+    </div>
+    <p>Say coin 1 gave 16 zeros and 2 ones in 18 tosses, and coin 2 gave 8 zeros and 10 ones. In the outcome of which coin is there more certainty?</p>
+    <div class="beside">
+      <div class="work">
+        <div class="step"><div>Coin 1: \(P(0) = \tfrac{16}{18} = \tfrac89 \approx 88.9\%\), \(P(1) = \tfrac19\)</div><span class="why">biased: if you toss it again, you can bet on 0</span></div>
+        <div class="step"><div>Coin 2: \(P(0) = \tfrac{8}{18} = \tfrac49\), \(P(1) = \tfrac{10}{18} = \tfrac59\)</div><span class="why">fair-ish: roughly a 50% chance either way</span></div>
+        <div class="step"><div>Coin 1 is highly predictable: <strong>low uncertainty</strong>. Coin 2: <strong>high uncertainty</strong>.</div><span class="why">the next section puts a number on this</span></div>
+      </div>
+      <figure>
+<svg style="max-width:460px" viewBox="0 0 480 250" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Bar charts: coin 1 has 16 zeros and 2 ones; coin 2 has 8 zeros and 10 ones">
+<rect x="1.5" y="1.5" width="477" height="247" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="30" y1="190" x2="220" y2="190" stroke="#141414" stroke-width="2"/>
+<line x1="260" y1="190" x2="450" y2="190" stroke="#141414" stroke-width="2"/>
+<rect x="55" y="40" width="55" height="150" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<rect x="140" y="171" width="55" height="19" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<rect x="285" y="115" width="55" height="75" fill="#F6A8D6" stroke="#141414" stroke-width="2"/>
+<rect x="370" y="96" width="55" height="94" fill="#F6A8D6" stroke="#141414" stroke-width="2"/>
+<g font-size="13" text-anchor="middle">
+<text x="82" y="34">16</text><text x="167" y="165">2</text><text x="312" y="109">8</text><text x="397" y="90">10</text>
+<text x="82" y="207">0</text><text x="167" y="207">1</text><text x="312" y="207">0</text><text x="397" y="207">1</text>
+</g>
+<g font-size="12" text-anchor="middle">
+<text x="125" y="228">Coin 1: 8/9 vs 1/9 → H = 0.503</text>
+<text x="355" y="228">Coin 2: 4/9 vs 5/9 → H = 0.991</text>
+</g>
+</svg>
+        <figcaption>Coin 1's counts are concentrated on 0; coin 2's are nearly flat. Entropy in bits (log base 2).</figcaption>
+      </figure>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=7">Dec. Tree · Class 1 p.7</a> <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=8">Dec. Tree · Class 1 p.8</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=27">Combat · Trees &amp; Eval p.27</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="entropy" data-short="Entropy">Entropy: a number for uncertainty</h2>
+    <p>Entropy quantifies the amount of uncertainty associated with a specific probability distribution. The higher the entropy, the less confident we are, on average, in the outcome.</p>
+    <div class="box green" id="entropy-def">
+      <span class="tag">Definition</span>
+      \[H(X) = \sum_x p(X = x)\log_2\frac{1}{p(X = x)} = -\sum_x p(X = x)\log_2 p(X = x)\]
+      <p>The sum runs over all possible values \(x\). A value with probability 0 contributes nothing: \(0\log_2 0 = 0\). With base 2 the unit is the <strong>bit</strong>.</p>
+    </div>
+    <div class="box pink">
+      <span class="tag">Trap: the base</span>
+      <p>It is log to the base <strong>2</strong>. Under exam pressure it is easy to press \(\ln\) (base \(e\)) and lose even an easy question. Unless a question defines another base, use \(\log_2\).</p>
+    </div>
+    <p>Now the two coins:</p>
+    <div class="work">
+      <div class="step"><div>\[H_1 = -\tfrac19\log_2\tfrac19 - \tfrac89\log_2\tfrac89 = 0.503\]</div><span class="why">coin 1: less entropy, more certain</span></div>
+      <div class="step"><div>\[H_2 = -\tfrac59\log_2\tfrac59 - \tfrac49\log_2\tfrac49 = 0.991\]</div><span class="why">coin 2: more entropy, more uncertain</span></div>
+    </div>
+    <div class="box yellow">
+      <span class="tag">Rule</span>
+      <p>Experiment more certain → lower entropy.</p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=9">Dec. Tree · Class 1 p.9</a> <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=10">Dec. Tree · Class 1 p.10</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=1">Summary · Dec. Trees p.1</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=28">Combat · Trees &amp; Eval p.28</a></p>
+
+    <h3 id="high-low" data-short="High vs low entropy">High entropy, low entropy</h3>
+    <div class="grid2">
+      <div class="box orange"><span class="tag">High entropy</span>
+        <ul><li>The variable has a uniform-like distribution over many outcomes.</li><li>Flat histogram.</li><li>Values sampled from it are, on average, less predictable.</li></ul></div>
+      <div class="box blue"><span class="tag">Low entropy</span>
+        <ul><li>The distribution is concentrated on only a few outcomes.</li><li>The histogram is concentrated in a few areas.</li><li>Values sampled from it are, on average, more predictable.</li></ul></div>
+    </div>
+    <p>Entropy measures the average surprise of the outcome. For two outcomes, higher entropy also means your best single guess is right less often.</p>
+    <p>A coin that lands 0 and 1 half the time each has entropy 1; one that lands 0 90% of the time has \(-0.9\log_2 0.9 - 0.1\log_2 0.1 = 0.469\). With four possible outcomes:</p>
+    <figure>
+<svg style="max-width:600px" viewBox="0 0 600 210" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Three distributions over outcomes 1 to 4: uniform with entropy 2, 0.75 and 0.25 with entropy 0.811, all mass on one outcome with entropy 0">
+<rect x="1.5" y="1.5" width="597" height="207" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<g stroke="#141414" stroke-width="2">
+<line x1="25" y1="160" x2="185" y2="160"/><line x1="25" y1="160" x2="25" y2="30"/>
+<line x1="220" y1="160" x2="380" y2="160"/><line x1="220" y1="160" x2="220" y2="30"/>
+<line x1="415" y1="160" x2="575" y2="160"/><line x1="415" y1="160" x2="415" y2="30"/>
+</g>
+<g fill="#F6A8D6" stroke="#141414" stroke-width="2">
+<rect x="35" y="130" width="28" height="30"/><rect x="73" y="130" width="28" height="30"/><rect x="111" y="130" width="28" height="30"/><rect x="149" y="130" width="28" height="30"/>
+</g>
+<g fill="#FBE04B" stroke="#141414" stroke-width="2"><rect x="230" y="70" width="28" height="90"/><rect x="268" y="130" width="28" height="30"/></g>
+<rect x="425" y="40" width="28" height="120" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<g font-size="11" text-anchor="middle">
+<text x="49" y="174">1</text><text x="87" y="174">2</text><text x="125" y="174">3</text><text x="163" y="174">4</text>
+<text x="244" y="174">1</text><text x="282" y="174">2</text><text x="320" y="174">3</text><text x="358" y="174">4</text>
+<text x="439" y="174">1</text><text x="477" y="174">2</text><text x="515" y="174">3</text><text x="553" y="174">4</text>
+<text x="105" y="124">0.25 each</text><text x="244" y="64">0.75</text><text x="282" y="124">0.25</text><text x="439" y="34">1</text>
+</g>
+<g font-size="12" text-anchor="middle">
+<text x="105" y="195">max entropy: log₂4 = 2</text><text x="300" y="195">H = 0.811</text><text x="495" y="195">min entropy: 0</text>
+</g>
+</svg>
+      <figcaption>Flat histogram: entropy is largest. All the mass on one outcome: entropy 0, nothing is uncertain.</figcaption>
+    </figure>
+    <div class="box green">
+      <span class="tag">Result</span>
+      <p>With \(K\) possible outcomes (classes), entropy is largest, \(\log_2 K\), when all \(K\) are equally likely, and it is 0 when one outcome has probability 1.</p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=11">Dec. Tree · Class 1 p.11</a> <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=12">Dec. Tree · Class 1 p.12</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=2">Summary · Dec. Trees p.2</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="binary-entropy" data-short="Binary entropy: maximum at p = 1/2">Binary entropy: 0 at the ends, 1 bit in the middle</h2>
+    <p>Take two classes. If one has probability \(p\), the other has \(1 - p\), and the formula becomes</p>
+    \[H(p) = -p\log_2 p - (1-p)\log_2(1-p)\]
+    <p>If \(p = 0\%\), the other class happens every time (100%): you are certain, and the entropy is 0. If \(p = 100\%\), certain again: entropy 0. At 50–50 the uncertainty is greatest. Where exactly is the maximum? Differentiate:</p>
+    <div class="beside">
+      <div class="work">
+        <div class="step"><div>\[\frac{dH}{dp} = -\log_2 p - \frac{1}{\ln 2} + \log_2(1-p) + \frac{1}{\ln 2}\]</div><span class="why">product rule; \(\frac{d}{dp}\log_2 p = \frac{1}{p\ln 2}\), the two \(\frac{1}{\ln 2}\) terms cancel</span></div>
+        <div class="step"><div>\[= \log_2\frac{1-p}{p} = 0\]</div><span class="why">set the derivative to zero</span></div>
+        <div class="step"><div>\[\frac{1-p}{p} = 2^0 = 1 \;\Rightarrow\; p = \tfrac12\]</div><span class="why">for \(p \lt \tfrac12\) the derivative is positive, for \(p \gt \tfrac12\) negative: a maximum</span></div>
+        <div class="step"><div>\[H\!\left(\tfrac12\right) = \tfrac12\log_2 2 + \tfrac12\log_2 2 = 1\]</div><span class="why">the maximum is 1 bit</span></div>
+      </div>
+      <figure>
+<svg style="max-width:440px" viewBox="0 0 460 270" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Binary entropy curve: zero at p = 0 and p = 1, maximum 1 at p = 1/2">
+<rect x="1.5" y="1.5" width="457" height="267" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="60" y1="220" x2="420" y2="220" stroke="#141414" stroke-width="2"/>
+<line x1="60" y1="220" x2="60" y2="25" stroke="#141414" stroke-width="2"/>
+<line x1="230" y1="40" x2="230" y2="220" stroke="#6b6457" stroke-width="1.5" stroke-dasharray="5 4"/>
+<line x1="60" y1="40" x2="230" y2="40" stroke="#6b6457" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M60.0,220.0 L65.7,198.0 L71.3,182.0 L77.0,168.4 L82.7,156.4 L88.3,145.5 L94.0,135.6 L99.7,126.5 L105.3,118.0 L111.0,110.2 L116.7,103.0 L122.3,96.3 L128.0,90.1 L133.7,84.3 L139.3,78.9 L145.0,74.0 L150.7,69.4 L156.3,65.2 L162.0,61.4 L167.7,57.9 L173.3,54.7 L179.0,51.9 L184.7,49.3 L190.3,47.1 L196.0,45.2 L201.7,43.6 L207.3,42.3 L213.0,41.3 L218.7,40.6 L224.3,40.1 L230.0,40.0 L235.7,40.1 L241.3,40.6 L247.0,41.3 L252.7,42.3 L258.3,43.6 L264.0,45.2 L269.7,47.1 L275.3,49.3 L281.0,51.9 L286.7,54.7 L292.3,57.9 L298.0,61.4 L303.7,65.2 L309.3,69.4 L315.0,74.0 L320.7,78.9 L326.3,84.3 L332.0,90.1 L337.7,96.3 L343.3,103.0 L349.0,110.2 L354.7,118.0 L360.3,126.5 L366.0,135.6 L371.7,145.5 L377.3,156.4 L383.0,168.4 L388.7,182.0 L394.3,198.0 L400.0,220.0" fill="none" stroke="#141414" stroke-width="3"/>
+<circle cx="60" cy="220" r="5" fill="#86D3FA" stroke="#141414" stroke-width="2"/><circle cx="400" cy="220" r="5" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<circle cx="230" cy="40" r="5" fill="#F6A8D6" stroke="#141414" stroke-width="2"/>
+<g font-size="12" text-anchor="middle">
+<text x="60" y="238">0</text><text x="230" y="238">1/2</text><text x="400" y="238">1</text>
+<text x="415" y="212" font-style="italic">p</text>
+<text x="60" y="256">pure (all 0)</text><text x="400" y="256">pure (all 1)</text><text x="230" y="256">most impure</text>
+<text x="300" y="34">H = 1 bit</text>
+</g>
+<text x="50" y="44" font-size="12" text-anchor="end">1</text><text x="50" y="224" font-size="12" text-anchor="end">0</text>
+<text x="70" y="22" font-size="12" font-style="italic">H(p)</text>
+</svg>
+        <figcaption>Binary entropy against the proportion \(p\) of one class: 0 at both ends (pure), 1 at \(p = \tfrac12\).</figcaption>
+      </figure>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=13">Dec. Tree · Class 1 p.13</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=2">Summary · Dec. Trees p.2</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=30">Combat · Trees &amp; Eval p.30</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="joint" data-short="Joint entropy">Entropy of a joint distribution</h2>
+    <p>Now two variables: \(X\) = weather \(\{\text{Raining}, \text{Not raining}\}\), \(Y\) = cloudiness \(\{\text{Cloudy}, \text{Not cloudy}\}\), counted over 100 days.</p>
+    <table class="rel" id="rain-table">
+      <caption>Joint table, 100 days</caption>
+      <tr><th></th><th>Cloudy</th><th>Not cloudy</th><th>row total</th></tr>
+      <tr><th>Raining</th><td>24/100</td><td>1/100</td><td>25/100</td></tr>
+      <tr><th>Not raining</th><td>25/100</td><td>50/100</td><td>75/100</td></tr>
+      <tr><th>column total</th><td>49/100</td><td>51/100</td><td>1</td></tr>
+    </table>
+    <p>For the joint entropy, take all the probabilities in the joint table and apply exactly the same formula, with a minus sign on every term:</p>
+    \[H(X, Y) = -\sum_{x,y}P(x,y)\log_2 P(x,y)\]
+    \[H = -\tfrac{24}{100}\log_2\tfrac{24}{100} - \tfrac{1}{100}\log_2\tfrac{1}{100} - \tfrac{25}{100}\log_2\tfrac{25}{100} - \tfrac{50}{100}\log_2\tfrac{50}{100} = 1.561\]
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=16">Dec. Tree · Class 1 p.16</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=2">Summary · Dec. Trees p.2</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=31">Combat · Trees &amp; Eval p.31</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="conditional" data-short="Conditional entropy">Conditional entropy: how much uncertainty is left</h2>
+    <p>Conditional entropy measures how much uncertainty remains in \(Y\) once we know \(X\). There are two different questions here, and the difference matters.</p>
+
+    <h3 id="cond-event" data-short="Given that it is raining">Given that it is raining</h3>
+    <p>What is the entropy of cloudiness \(Y\), given that it is raining? We are told it is raining, so the sample space changes: it is only the 25 raining days. Within them, 24 are cloudy and 1 is not.</p>
+    \[H(Y \mid X = \text{Raining}) = -\tfrac{24}{25}\log_2\tfrac{24}{25} - \tfrac{1}{25}\log_2\tfrac{1}{25} = 0.242\]
+    <p>We are still just calculating an entropy, the entropy of \(Y\), on the restricted sample space. <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=17">Dec. Tree · Class 1 p.17</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=2">Summary · Dec. Trees p.2</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=32">Combat · Trees &amp; Eval p.32</a></p>
+
+    <h3 id="cond-average" data-short="Given whether or not it rains">Given whether or not it is raining</h3>
+    <p>What is the entropy of cloudiness, given the <em>knowledge of whether or not</em> it is raining? Now we don't know in advance which way \(X\) will turn out. So we compute \(Y\)'s entropy in each case and weight each case by how often it happens.</p>
+    <div class="work">
+      <div class="step"><div>\[H(Y \mid X = \text{Not raining}) = -\tfrac{25}{75}\log_2\tfrac{25}{75} - \tfrac{50}{75}\log_2\tfrac{50}{75} = 0.918\]</div><span class="why">the 75 dry days: 25 cloudy, 50 not</span></div>
+      <div class="step"><div>\[H(Y \mid X) = \tfrac{25}{100}\,H(Y \mid \text{Raining}) + \tfrac{75}{100}\,H(Y \mid \text{Not raining})\]</div><span class="why">weights \(P(X = \text{Raining}) = \tfrac{25}{100}\), \(P(X = \text{Not raining}) = \tfrac{75}{100}\)</span></div>
+      <div class="step"><div>\[= 0.25 \times 0.242 + 0.75 \times 0.918 = 0.749\]</div><span class="why">the uncertainty left in \(Y\), on average, once \(X\) is known</span></div>
+    </div>
+    <div class="box yellow" id="cond-rule">
+      <span class="tag">Rule</span>
+      \[H(Y \mid X) = \sum_i P(X = x_i)\, H(Y \mid X = x_i)\]
+      <p>A weighted average of the entropies of \(Y\) in each branch, weighted by the probability (the fraction of data) of that branch.</p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=18">Dec. Tree · Class 1 p.18</a> <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=19">Dec. Tree · Class 1 p.19</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=3">Summary · Dec. Trees p.3</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=32">Combat · Trees &amp; Eval p.32</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="info-gain" data-short="Information gain">Information gain</h2>
+    <p>Before we knew anything about \(X\), the variable \(Y\) had some uncertainty, \(H(Y)\). Then we learned \(X\), and the uncertainty in \(Y\) dropped to \(H(Y \mid X)\). The drop is the information gained.</p>
+    <div class="box green" id="ig-def">
+      <span class="tag">Definition</span>
+      \[IG(Y \mid X) = H(Y) - H(Y \mid X)\]
+      <p>\(H(Y)\): uncertainty before knowing \(X\). \(H(Y \mid X)\): uncertainty remaining after knowing \(X\). Also called the <strong>mutual information</strong> of \(Y\) and \(X\). It answers: how much more certain am I about \(Y\) if I am told \(X\)?</p>
+    </div>
+    <p>For the weather table, \(Y\) has 49 cloudy and 51 not cloudy days:</p>
+    <div class="work">
+      <div class="step"><div>\[H(Y) = -\tfrac{49}{100}\log_2\tfrac{49}{100} - \tfrac{51}{100}\log_2\tfrac{51}{100} = 1.000\]</div><span class="why">almost 50–50: almost 1 bit</span></div>
+      <div class="step"><div>\[IG = H(Y) - H(Y \mid X) = 0.9997 - 0.7493 = 0.250\]</div><span class="why">how much more certain I am about cloudiness once told whether it rains</span></div>
+    </div>
+    <p>Read the number like this. If \(H(Y) - H(Y \mid X) = 0.2\), then \(H(Y \mid X) = H(Y) - 0.2\): we became 0.2 more certain on learning \(X\). If it were 0.6, we became 0.6 more certain.</p>
+    <div class="grid2">
+      <div class="box green"><span class="tag">High information gain</span><p>Knowing \(X\) removes a lot of the uncertainty in \(Y\).</p></div>
+      <div class="box blue"><span class="tag">Low information gain</span><p>Knowing \(X\) tells us almost nothing new about \(Y\).</p></div>
+    </div>
+    <div class="box pink" id="ig-trap">
+      <span class="tag">Trap</span>
+      <p>Subtract the <strong>weighted</strong> \(H(Y \mid X)\), averaged over every value of \(X\), not the entropy of one branch. Here \(H(Y) - H(Y \mid X = \text{Raining}) = 0.9997 - 0.2423 = 0.757\), which is not the information gain.</p>
+      <p>And in this calculation it is always the entropy of \(Y\), the output we want to predict. \(X\) only sits in the conditioning part: each branch's entropy is computed from the <strong>labels</strong> in that branch, never from the values of the input feature.</p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=19">Dec. Tree · Class 1 p.19</a> <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=20">Dec. Tree · Class 1 p.20</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=3">Summary · Dec. Trees p.3</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=33">Combat · Trees &amp; Eval p.33</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=34">Combat · Trees &amp; Eval p.34</a></p>
+
+    <h3 id="ex-subject" data-short="Worked example: Math / History / CS">Worked example: one categorical feature</h3>
+    <div class="beside">
+      <table class="rel">
+        <tr><th>\(X_1\)</th><th>\(Y\)</th></tr>
+        <tr><td>Math</td><td>Yes</td></tr><tr><td>History</td><td>No</td></tr><tr><td>CS</td><td>Yes</td></tr><tr><td>Math</td><td>No</td></tr>
+        <tr><td>Math</td><td>No</td></tr><tr><td>CS</td><td>Yes</td></tr><tr><td>Math</td><td>Yes</td></tr><tr><td>History</td><td>No</td></tr>
+      </table>
+      <div class="work">
+        <div class="step"><div>\(Y\): 4 Yes, 4 No \(\Rightarrow H(Y) = -\tfrac12\log_2\tfrac12 - \tfrac12\log_2\tfrac12 = 1\)</div><span class="why">entropy of the output first</span></div>
+        <div class="step"><div>Math (4 rows): 2 Yes, 2 No \(\Rightarrow H = 1\)</div><span class="why">50–50</span></div>
+        <div class="step"><div>History (2): 0 Yes, 2 No \(\Rightarrow H = 0\); CS (2): 2 Yes, 0 No \(\Rightarrow H = 0\)</div><span class="why">pure groups</span></div>
+        <div class="step"><div>\[H(Y \mid X_1) = \tfrac48(1) + \tfrac28(0) + \tfrac28(0) = 0.5\]</div><span class="why">weights = fraction of rows in each value</span></div>
+        <div class="step"><div>\[IG(Y \mid X_1) = 1 - 0.5 = 0.5\]</div><span class="why">knowing the subject removes half a bit</span></div>
+      </div>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=21">Dec. Tree · Class 1 p.21</a> <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=22">Dec. Tree · Class 1 p.22</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=3">Summary · Dec. Trees p.3</a></p>
+
+    <h3 id="mushroom" data-short="Mushrooms: an event vs a feature">Worked example: conditioning on an event vs on a feature</h3>
+    <p>Mushroom data: Odor takes the values 1, 2, 3; the label is Edible.</p>
+    <table class="rel">
+      <tr><th>Shape</th><th>Color</th><th>Odor</th><th>Edible</th></tr>
+      <tr><td>C</td><td>B</td><td>1</td><td>Yes</td></tr><tr><td>D</td><td>B</td><td>1</td><td>Yes</td></tr><tr><td>D</td><td>W</td><td>1</td><td>Yes</td></tr>
+      <tr><td>D</td><td>W</td><td>2</td><td>Yes</td></tr><tr><td>C</td><td>B</td><td>2</td><td>Yes</td></tr><tr><td>D</td><td>B</td><td>2</td><td>No</td></tr>
+      <tr><td>D</td><td>G</td><td>2</td><td>No</td></tr><tr><td>C</td><td>U</td><td>2</td><td>No</td></tr><tr><td>C</td><td>B</td><td>3</td><td>No</td></tr><tr><td>D</td><td>W</td><td>3</td><td>No</td></tr>
+    </table>
+    <div class="work">
+      <div class="step"><div>\(H(\text{Edible} \mid \text{Odor} = 1) = 0\)</div><span class="why">all 3 rows with Odor = 1 are Yes: a pure group</span></div>
+      <div class="step"><div>\[H(\text{Edible} \mid \text{Odor} = 1 \text{ or } 3) = -\tfrac35\log_2\tfrac35 - \tfrac25\log_2\tfrac25 = 0.971\]</div><span class="why">the event selects 5 rows, 3 Yes (Odor 1) and 2 No (Odor 3), taken as <strong>one</strong> group</span></div>
+      <div class="step"><div>\[H(\text{Edible} \mid \text{Odor}) = \tfrac{3}{10}(0) + \tfrac{5}{10}\left(-\tfrac25\log_2\tfrac25 - \tfrac35\log_2\tfrac35\right) + \tfrac{2}{10}(0) = 0.4855\]</div><span class="why">conditioning on the <strong>feature</strong>: average over each value 1, 2, 3; Odor 2 has 2 Yes, 3 No</span></div>
+      <div class="step"><div>\[IG = H(\text{Edible}) - H(\text{Edible} \mid \text{Odor}) = 1 - 0.4855 = 0.5145\]</div><span class="why">the whole table has 5 Yes, 5 No, so \(H(\text{Edible}) = 1\)</span></div>
+    </div>
+    <div class="box pink">
+      <span class="tag">Trap</span>
+      <p>"Given Odor = 1 or 3" is one event: lump its rows together and take one entropy (0.971). If you split those same 5 rows by the exact odor value, each part is pure and the weighted entropy is \(\tfrac35(0) + \tfrac25(0) = 0\). That is the entropy given the odor <em>value</em>, a different question.</p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=23">Dec. Tree · Class 1 p.23</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=4">Summary · Dec. Trees p.4</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="tree" data-short="What a decision tree is">What a decision tree is</h2>
+    <p>A decision tree represents decisions and their possible consequences in a tree-like structure. Think of it as a flowchart:</p>
+    <div class="grid3">
+      <div class="box yellow"><span class="tag">Internal node</span><p>A decision point based on one feature.</p></div>
+      <div class="box blue"><span class="tag">Branch</span><p>One outcome of that decision.</p></div>
+      <div class="box green"><span class="tag">Leaf node</span><p>The final class label that is predicted.</p></div>
+    </div>
+    <p>Should a bank approve a loan? It looks at three things: does the applicant have a job, what is their income, and what is their credit score.</p>
+    <figure>
+<svg style="max-width:580px" viewBox="0 0 580 250" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Loan tree: job? No leads to credit score (low reject, medium reject, high approve); Yes leads to income (below 5 lakh reject, 5 lakh or more approve)">
+<rect x="1.5" y="1.5" width="577" height="247" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<g stroke="#141414" stroke-width="2">
+<line x1="290" y1="48" x2="150" y2="108"/><line x1="290" y1="48" x2="430" y2="108"/>
+<line x1="150" y1="138" x2="65" y2="196"/><line x1="150" y1="138" x2="150" y2="196"/><line x1="150" y1="138" x2="235" y2="196"/>
+<line x1="430" y1="138" x2="370" y2="196"/><line x1="430" y1="138" x2="500" y2="196"/>
+</g>
+<g stroke="#141414" stroke-width="2">
+<rect x="235" y="18" width="110" height="30" fill="#FBE04B"/>
+<rect x="95" y="108" width="110" height="30" fill="#FBE04B"/><rect x="375" y="108" width="110" height="30" fill="#FBE04B"/>
+<rect x="30" y="196" width="70" height="28" fill="#F6A8D6"/><rect x="115" y="196" width="70" height="28" fill="#F6A8D6"/><rect x="200" y="196" width="70" height="28" fill="#C3F07A"/>
+<rect x="335" y="196" width="70" height="28" fill="#F6A8D6"/><rect x="465" y="196" width="70" height="28" fill="#C3F07A"/>
+</g>
+<g font-size="13" text-anchor="middle">
+<text x="290" y="38">Has a job?</text><text x="150" y="128">Credit score</text><text x="430" y="128">Income</text>
+<text x="65" y="215">Reject</text><text x="150" y="215">Reject</text><text x="235" y="215">Approve</text><text x="370" y="215">Reject</text><text x="500" y="215">Approve</text>
+</g>
+<g font-size="11" text-anchor="middle">
+<text x="205" y="72">No</text><text x="375" y="72">Yes</text>
+<text x="92" y="166">Low</text><text x="126" y="184" font-size="10">Medium</text><text x="210" y="166">High</text>
+<text x="350" y="168">below 5 lakh</text><text x="517" y="168">5 lakh or more</text>
+</g>
+</svg>
+      <figcaption>Internal nodes (yellow) ask about one feature; branches are its outcomes; leaves give the decision.</figcaption>
+    </figure>
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=24">Dec. Tree · Class 1 p.24</a> <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=30">Dec. Tree · Class 1 p.30</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=5">Summary · Dec. Trees p.5</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=36">Combat · Trees &amp; Eval p.36</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="purity" data-short="Purity and impurity">Purity, and a measure of impurity</h2>
+    <div class="beside">
+      <div>
+        <div class="box green"><span class="tag">Pure split / set</span><p>Every resulting subset contains only one type of outcome or class.</p></div>
+        <div class="box orange"><span class="tag">Impure split / set</span><p>The resulting subsets contain a mix of different outcomes or classes.</p></div>
+      </div>
+      <figure>
+<svg style="max-width:420px" viewBox="0 0 450 150" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Three pies: all Yes (pure), two thirds Yes and one third No (impure), all No (pure)">
+<rect x="1.5" y="1.5" width="447" height="147" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<circle cx="75" cy="65" r="45" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<path d="M225,65 L225,20 A45,45 0 1,1 186.03,87.5 Z" fill="#86D3FA" stroke="#141414" stroke-width="2"/>
+<path d="M225,65 L186.03,87.5 A45,45 0 0,1 225,20 Z" fill="#F6A8D6" stroke="#141414" stroke-width="2"/>
+<circle cx="375" cy="65" r="45" fill="#F6A8D6" stroke="#141414" stroke-width="2"/>
+<g font-size="12" text-anchor="middle">
+<text x="75" y="70">Yes</text><text x="243" y="80">Yes 2/3</text><text x="203" y="52">No</text><text x="375" y="70">No</text>
+<text x="75" y="135">pure</text><text x="225" y="135">impure</text><text x="375" y="135">pure</text>
+</g>
+</svg>
+      </figure>
+    </div>
+    <p>We need a function that measures the impurity of a set: 0 for a pure set (all "No" or all "Yes"), and largest when the classes are mixed half and half. Entropy has exactly this shape: it is the <a class="xref" href="#binary-entropy">binary entropy curve</a> against the proportion of positive instances, 0 (pure) at both ends and highest at 0.5. <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=31">Dec. Tree · Class 1 p.31</a> <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=32">Dec. Tree · Class 1 p.32</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=5">Summary · Dec. Trees p.5</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=6">Summary · Dec. Trees p.6</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="ig-split" data-short="Information gain as the split rule">Information gain as the split rule</h2>
+    <p>In a decision tree, information gain measures how much a split reduces the entropy (disorder) of the data: how much the uncertainty decreases after the split. It is how we choose the best feature to split on.</p>
+    <div class="box yellow" id="ig-split-rule">
+      <span class="tag">Rule</span>
+      \[IG = E_D - E(A, B, C)\]
+      <p>\(E_D\): entropy of the data before the split. \(E(A, B, C)\): the weighted entropy of the groups after it. Split on the feature with the <strong>maximum</strong> IG.</p>
+    </div>
+    <p>Example: a split sends 10,000 points into three groups of 5000, 2000 and 3000, with entropies \(E_A, E_B, E_C\) (each \(E = -\sum_i p_i\log_2 p_i\) within its group):</p>
+    \[IG = E_D - \left[\tfrac{5000}{10000}E_A + \tfrac{2000}{10000}E_B + \tfrac{3000}{10000}E_C\right]\]
+    <p>Each group's entropy is weighted by its share of the points. <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=33">Dec. Tree · Class 1 p.33</a> <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=34">Dec. Tree · Class 1 p.34</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=6">Summary · Dec. Trees p.6</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="play-tennis" data-short="Building a tree: Play Tennis">Building a tree: Play Tennis</h2>
+    <p>This is the same dataset we used for <a class="xref" href="ch03.html#tennis-four">Naive Bayes</a>. There, given Outlook = Sunny, Temperature = Cool, Humidity = High, Wind = Strong, we predicted whether tennis is played. Now the story is a little different: we build a flowchart from the data. The features are \(X_1\) Outlook, \(X_2\) Temperature, \(X_3\) Humidity, \(X_4\) Wind; the output is \(Y\) = Play Tennis.</p>
+    <table id="tennis-table">
+      <tr><th>#</th><th>Outlook</th><th>Temperature</th><th>Humidity</th><th>Wind</th><th>Play Tennis</th></tr>
+      <tr><td>1</td><td>Sunny</td><td>Hot</td><td>High</td><td>Weak</td><td>No</td></tr>
+      <tr><td>2</td><td>Sunny</td><td>Hot</td><td>High</td><td>Strong</td><td>No</td></tr>
+      <tr><td>3</td><td>Overcast</td><td>Hot</td><td>High</td><td>Weak</td><td>Yes</td></tr>
+      <tr><td>4</td><td>Rain</td><td>Mild</td><td>High</td><td>Weak</td><td>Yes</td></tr>
+      <tr><td>5</td><td>Rain</td><td>Cool</td><td>Normal</td><td>Weak</td><td>Yes</td></tr>
+      <tr><td>6</td><td>Rain</td><td>Cool</td><td>Normal</td><td>Strong</td><td>No</td></tr>
+      <tr><td>7</td><td>Overcast</td><td>Cool</td><td>Normal</td><td>Strong</td><td>Yes</td></tr>
+      <tr><td>8</td><td>Sunny</td><td>Mild</td><td>High</td><td>Weak</td><td>No</td></tr>
+      <tr><td>9</td><td>Sunny</td><td>Cool</td><td>Normal</td><td>Weak</td><td>Yes</td></tr>
+      <tr><td>10</td><td>Rain</td><td>Mild</td><td>Normal</td><td>Weak</td><td>Yes</td></tr>
+      <tr><td>11</td><td>Sunny</td><td>Mild</td><td>Normal</td><td>Strong</td><td>Yes</td></tr>
+      <tr><td>12</td><td>Overcast</td><td>Mild</td><td>High</td><td>Strong</td><td>Yes</td></tr>
+      <tr><td>13</td><td>Overcast</td><td>Hot</td><td>Normal</td><td>Weak</td><td>Yes</td></tr>
+      <tr><td>14</td><td>Rain</td><td>Mild</td><td>High</td><td>Strong</td><td>No</td></tr>
+    </table>
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/02%20-%20Class%202.pdf#page=22">Dec. Tree · Class 2 p.22</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=7">Summary · Dec. Trees p.7</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=35">Combat · Trees &amp; Eval p.35</a></p>
+
+    <h3 id="root" data-short="Choosing the root">Choosing the root: information gain of every feature</h3>
+    <p>For each feature, compute the information gain, and split on the largest. First the entropy of the output: 14 days, 9 Yes and 5 No.</p>
+    \[H(S) = -\tfrac{9}{14}\log_2\tfrac{9}{14} - \tfrac{5}{14}\log_2\tfrac{5}{14} = 0.940\]
+    <p>Now suppose we learn Outlook. It has three categories. Within each, look at the distribution of \(Y\): we are still computing the entropy of the output, not of Outlook. We don't know in advance which category a day will fall in, so we add the entropies weighted by group size: 5, 4 and 5 days out of 14.</p>
+    <div class="beside">
+      <div class="work">
+        <div class="step"><div>Sunny (5): 2 Yes, 3 No \(\Rightarrow H = 0.971\)</div><span class="why">\(-\tfrac25\log_2\tfrac25 - \tfrac35\log_2\tfrac35\)</span></div>
+        <div class="step"><div>Overcast (4): 4 Yes, 0 No \(\Rightarrow H = 0\)</div><span class="why">a pure split: one class has probability 100%</span></div>
+        <div class="step"><div>Rain (5): 3 Yes, 2 No \(\Rightarrow H = 0.971\)</div><span class="why">same counts as Sunny, swapped</span></div>
+        <div class="step"><div>\[H(S \mid \text{Outlook}) = \tfrac{5}{14}(0.971) + \tfrac{4}{14}(0) + \tfrac{5}{14}(0.971) = 0.694\]</div><span class="why">weighted entropy</span></div>
+        <div class="step"><div>\[IG(\text{Outlook}) = 0.9403 - 0.6935 = 0.247\]</div><span class="why">entropy before minus entropy after learning Outlook (unrounded values carried)</span></div>
+      </div>
+      <figure>
+<svg style="max-width:460px" viewBox="0 0 480 210" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Outlook split: Sunny 2 yes 3 no, Overcast 4 yes 0 no, Rain 3 yes 2 no, weights 5/14, 4/14, 5/14">
+<rect x="1.5" y="1.5" width="477" height="207" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<g stroke="#141414" stroke-width="2"><line x1="240" y1="52" x2="85" y2="112"/><line x1="240" y1="52" x2="240" y2="112"/><line x1="240" y1="52" x2="395" y2="112"/></g>
+<rect x="170" y="16" width="140" height="36" fill="#FBE04B" stroke="#141414" stroke-width="2"/>
+<rect x="30" y="112" width="110" height="56" fill="#fff" stroke="#141414" stroke-width="2"/>
+<rect x="185" y="112" width="110" height="56" fill="#C3F07A" stroke="#141414" stroke-width="2"/>
+<rect x="340" y="112" width="110" height="56" fill="#fff" stroke="#141414" stroke-width="2"/>
+<g font-size="13" text-anchor="middle">
+<text x="240" y="39">Outlook · 9Y 5N</text>
+<text x="85" y="134">2Y 3N</text><text x="240" y="134">4Y 0N</text><text x="395" y="134">3Y 2N</text>
+</g>
+<g font-size="11" text-anchor="middle">
+<text x="85" y="156">H = 0.971</text><text x="240" y="156">H = 0 (pure)</text><text x="395" y="156">H = 0.971</text>
+<text x="135" y="78">Sunny</text><text x="248" y="88" text-anchor="start">Overcast</text><text x="345" y="78">Rain</text>
+<text x="85" y="192">× 5/14</text><text x="240" y="192">× 4/14</text><text x="395" y="192">× 5/14</text>
+</g>
+</svg>
+        <figcaption>Each child's entropy of \(Y\), weighted by its share of the 14 days.</figcaption>
+      </figure>
+    </div>
+    <p>Repeat exactly the same procedure for Temperature, Humidity and Wind:</p>
+    <div class="work">
+      <div class="step"><div>Humidity: High (7) 3Y 4N, \(H = 0.9852\); Normal (7) 6Y 1N, \(H = 0.5917\)</div><span class="why">\(H(S \mid \text{Hum}) = \tfrac{7}{14}(0.9852) + \tfrac{7}{14}(0.5917) = 0.788\); \(IG = 0.9403 - 0.7885 = 0.152\)</span></div>
+      <div class="step"><div>Wind: Weak (8) 6Y 2N, \(H = 0.811\); Strong (6) 3Y 3N, \(H = 1\)</div><span class="why">\(H(S \mid \text{Wind}) = \tfrac{8}{14}(0.811) + \tfrac{6}{14}(1) = 0.892\); \(IG = 0.048\)</span></div>
+      <div class="step"><div>Temperature: Hot (4) 2Y 2N, \(H = 1\); Mild (6) 4Y 2N, \(H = 0.918\); Cool (4) 3Y 1N, \(H = 0.811\)</div><span class="why">\(H(S \mid \text{Temp}) = 0.911\); \(IG = 0.029\)</span></div>
+    </div>
+    <table class="rel">
+      <caption>Root candidates (IG from unrounded entropies)</caption>
+      <tr><th>Feature</th><th>\(H(S \mid X)\)</th><th>IG</th><th>Rank</th></tr>
+      <tr><td class="ok">Outlook</td><td class="ok">0.694</td><td class="ok">0.247</td><td class="ok">1</td></tr>
+      <tr><td>Humidity</td><td>0.788</td><td>0.152</td><td>2</td></tr>
+      <tr><td>Wind</td><td>0.892</td><td>0.048</td><td>3</td></tr>
+      <tr><td>Temperature</td><td>0.911</td><td>0.029</td><td>4</td></tr>
+    </table>
+    <p>Outlook has the maximum information gain, so the root splits on Outlook into Sunny, Overcast and Rain. This is a <strong>greedy</strong> approach: at each node, take the best split available right now.</p>
+    <div class="box yellow">
+      <span class="tag">Shortcut</span>
+      <p>Every feature is compared against the same \(H(Y)\). So the feature with the <strong>lowest</strong> \(H(Y \mid X)\) has the <strong>highest</strong> \(H(Y) - H(Y \mid X)\). You can pick the split by the lowest weighted entropy without taking the difference.</p>
+    </div>
+    <div class="box blue">
+      <span class="tag">Exam tip</span>
+      <p>This calculation is exactly what GATE has asked: compute an information gain, as a two-mark question. Expect a smaller table than this one, but you must not skip this topic.</p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=26">Dec. Tree · Class 1 p.26</a> <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/01%20-%20Class%201.pdf#page=27">Dec. Tree · Class 1 p.27</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=7">Summary · Dec. Trees p.7</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=8">Summary · Dec. Trees p.8</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=37">Combat · Trees &amp; Eval p.37</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=38">Combat · Trees &amp; Eval p.38</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=39">Combat · Trees &amp; Eval p.39</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=40">Combat · Trees &amp; Eval p.40</a></p>
+
+    <h3 id="recurse" data-short="Growing the branches">Growing the branches: the same procedure, recursively</h3>
+    <p>Overcast gave 4 Yes and 0 No: a pure node, so stop there and predict Yes. For Sunny, fix Outlook = Sunny: any test point that reaches this branch already has Sunny. Keep only the 5 Sunny rows, remove the rest, and repeat the whole procedure with the three remaining features.</p>
+    <div class="beside">
+<table class="rel">
+          <caption>Outlook = Sunny (2Y 3N, \(H = 0.971\))</caption>
+          <tr><th>Temp</th><th>Hum</th><th>Wind</th><th>Play</th></tr>
+          <tr><td>Hot</td><td>High</td><td>Weak</td><td>No</td></tr><tr><td>Hot</td><td>High</td><td>Strong</td><td>No</td></tr>
+          <tr><td>Mild</td><td>High</td><td>Weak</td><td>No</td></tr><tr><td>Cool</td><td>Normal</td><td>Weak</td><td>Yes</td></tr>
+          <tr><td>Mild</td><td>Normal</td><td>Strong</td><td>Yes</td></tr>
+        </table>
+      <div class="work">
+          <div class="step"><div>Humidity: High 0Y 3N, Normal 2Y 0N</div><span class="why">both pure: \(H = 0\), \(IG = 0.971\)</span></div>
+          <div class="step"><div>Temp: Hot 0Y 2N, Mild 1Y 1N, Cool 1Y 0N</div><span class="why">\(\tfrac25(0) + \tfrac25(1) + \tfrac15(0) = 0.4\), \(IG = 0.571\)</span></div>
+          <div class="step"><div>Wind: Weak 1Y 2N, Strong 1Y 1N</div><span class="why">\(\tfrac35(0.918) + \tfrac25(1) = 0.951\), \(IG = 0.020\)</span></div>
+        </div>
+    </div>
+    <p>Split Sunny on <strong>Humidity</strong>.</p>
+    <div class="beside">
+<table class="rel">
+          <caption>Outlook = Rain (3Y 2N, \(H = 0.971\))</caption>
+          <tr><th>Temp</th><th>Hum</th><th>Wind</th><th>Play</th></tr>
+          <tr><td>Mild</td><td>High</td><td>Weak</td><td>Yes</td></tr><tr><td>Cool</td><td>Normal</td><td>Weak</td><td>Yes</td></tr>
+          <tr><td>Cool</td><td>Normal</td><td>Strong</td><td>No</td></tr><tr><td>Mild</td><td>Normal</td><td>Weak</td><td>Yes</td></tr>
+          <tr><td>Mild</td><td>High</td><td>Strong</td><td>No</td></tr>
+        </table>
+      <div class="work">
+          <div class="step"><div>Wind: Weak 3Y 0N, Strong 0Y 2N</div><span class="why">both pure: \(H = 0\), \(IG = 0.971\)</span></div>
+          <div class="step"><div>Temp: Mild 2Y 1N, Cool 1Y 1N</div><span class="why">\(\tfrac35(0.918) + \tfrac25(1) = 0.951\), \(IG = 0.020\)</span></div>
+          <div class="step"><div>Humidity: High 1Y 1N, Normal 2Y 1N</div><span class="why">\(\tfrac25(1) + \tfrac35(0.918) = 0.951\), \(IG = 0.020\)</span></div>
+        </div>
+    </div>
+    <p>Split Rain on <strong>Wind</strong>.</p>
+    <p><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=8">Summary · Dec. Trees p.8</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=9">Summary · Dec. Trees p.9</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=40">Combat · Trees &amp; Eval p.40</a></p>
+
+    <h3 id="final-tree" data-short="The final tree; predicting">The final tree, and predicting a new day</h3>
+    <div class="beside">
+      <div>
+        <p>To classify a new day, start at the root and follow the branches.</p>
+        <div class="work">
+          <div class="step"><div>Sunny, Cool, High, Strong</div><span class="why">Sunny → Humidity = High → <strong>No</strong></span></div>
+          <div class="step"><div>Rain, Cool, High, Strong</div><span class="why">Rain → Wind = Strong → <strong>No</strong></span></div>
+        </div>
+        <p>A path need not use every feature: Temperature never appears in this tree. The tree classifies all 14 training days correctly.</p>
+      </div>
+      <figure>
+<svg style="max-width:470px" viewBox="0 0 480 250" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Final Play Tennis tree: Outlook; Sunny to Humidity (High No, Normal Yes); Overcast Yes; Rain to Wind (Weak Yes, Strong No)">
+<rect x="1.5" y="1.5" width="477" height="247" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<g stroke="#141414" stroke-width="2">
+<line x1="240" y1="46" x2="95" y2="108"/><line x1="240" y1="46" x2="240" y2="108"/><line x1="240" y1="46" x2="385" y2="108"/>
+<line x1="95" y1="136" x2="50" y2="188"/><line x1="95" y1="136" x2="140" y2="188"/>
+<line x1="385" y1="136" x2="340" y2="188"/><line x1="385" y1="136" x2="430" y2="188"/>
+</g>
+<g stroke="#141414" stroke-width="2">
+<rect x="190" y="18" width="100" height="28" fill="#FBE04B"/>
+<rect x="45" y="108" width="100" height="28" fill="#FBE04B"/><rect x="335" y="108" width="100" height="28" fill="#FBE04B"/>
+<rect x="205" y="108" width="70" height="28" fill="#C3F07A"/>
+<rect x="18" y="188" width="64" height="28" fill="#F6A8D6"/><rect x="108" y="188" width="64" height="28" fill="#C3F07A"/>
+<rect x="308" y="188" width="64" height="28" fill="#C3F07A"/><rect x="398" y="188" width="64" height="28" fill="#F6A8D6"/>
+</g>
+<g font-size="13" text-anchor="middle">
+<text x="240" y="37">Outlook</text><text x="95" y="127">Humidity</text><text x="240" y="127">Yes</text><text x="385" y="127">Wind</text>
+<text x="50" y="207">No</text><text x="140" y="207">Yes</text><text x="340" y="207">Yes</text><text x="430" y="207">No</text>
+</g>
+<g font-size="11" text-anchor="middle">
+<text x="148" y="72">Sunny</text><text x="262" y="82">Overcast</text><text x="333" y="72">Rain</text>
+<text x="56" y="166">High</text><text x="140" y="166">Normal</text><text x="345" y="166">Weak</text><text x="428" y="166">Strong</text>
+<text x="50" y="234">0Y 3N</text><text x="140" y="234">2Y 0N</text><text x="282" y="150">4Y 0N</text><text x="340" y="234">3Y 0N</text><text x="430" y="234">0Y 2N</text>
+</g>
+</svg>
+        <figcaption>The greedy tree for Play Tennis. Every leaf is pure.</figcaption>
+      </figure>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/02%20-%20Class%202.pdf#page=31">Dec. Tree · Class 2 p.31</a> <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/02%20-%20Class%202.pdf#page=34">Dec. Tree · Class 2 p.34</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=9">Summary · Dec. Trees p.9</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=41">Combat · Trees &amp; Eval p.41</a></p>
+
+    <h3 id="stop" data-short="When to stop splitting">When to stop: pure, or nearly pure</h3>
+    <p>We stop where the split is pure, or approximately pure. Overcast gave 4 Yes and 0 No: a pure node, so a test day with Overcast gets Yes. (With only four observations you could not claim this with full confidence in real life; the small data is just to make the ideas easy.)</p>
+    <p>Often we do not go all the way to a completely pure node. Suppose further down we reach a node with 3 Yes and 1 No and decide that is enough. We stop there and predict the <strong>majority</strong> class, Yes, even though the leaf is impure; one of its 4 training points is misclassified.</p>
+    <div class="box pink">
+      <span class="tag">Trap: insisting on purity</span>
+      <p>If every node must be pure, the depth can keep increasing until the decision boundary forms around single stray points. On noisy data that leads to <a class="xref" href="#depth">overfitting</a> (and if two identical inputs carry different labels, full purity is impossible anyway).</p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=41">Combat · Trees &amp; Eval p.41</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=15">Summary · Dec. Trees p.15</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="gini" data-short="Gini index">The Gini index</h2>
+    <p>Instead of information gain, a tree may use a different criterion: the Gini index. It is a measure of impurity, used to judge how well a feature separates the training data into distinct classes.</p>
+    <div class="box green" id="gini-def">
+      <span class="tag">Definition</span>
+      \[\text{Gini} = \sum_k p_k(1 - p_k) = 1 - \sum_k p_k^2\]
+      <p>\(p_k\) is the fraction of the node's points that belong to class \(k\); the sum runs over the <strong>classes</strong> of the output (not over the categories of a feature).</p>
+    </div>
+    <div class="work">
+      <div class="step"><div>\[\sum_k p_k(1 - p_k) = \sum_k p_k - \sum_k p_k^2\]</div><span class="why">expand \(p_k - p_k^2\)</span></div>
+      <div class="step"><div>\[= 1 - \sum_k p_k^2\]</div><span class="why">the class fractions add up to 1, so both forms give the same value</span></div>
+    </div>
+    <div class="box yellow">
+      <span class="tag">Rule</span>
+      <p>Lower Gini = purer node. Weight each child's Gini by its share of the points, add, and split on the feature with the <strong>minimum</strong> weighted Gini. No subtraction from the root is needed: compare the weighted Gini directly.</p>
+      \[\text{Gini}_{\text{split}} = \sum_v \frac{n_v}{n_{\text{total}}}\,\text{Gini}_v\]
+    </div>
+    <p>If a question gives some other definition of impurity, use that one; by default, use this.</p>
+
+    <h3 id="gini-tennis" data-short="Gini for Play Tennis">Worked example: Gini for Outlook</h3>
+    <div class="work">
+      <div class="step"><div>Sunny (2Y 3N): \(\tfrac25\left(1 - \tfrac25\right) + \tfrac35\left(1 - \tfrac35\right) = 0.48\)</div><span class="why">\(P(\text{Yes}) = \tfrac25\), \(P(\text{No}) = \tfrac35\)</span></div>
+      <div class="step"><div>Overcast (4Y 0N): \(1(1 - 1) + 0(1 - 0) = 0\)</div><span class="why">a pure node's Gini is automatically 0</span></div>
+      <div class="step"><div>Rain (3Y 2N): \(\tfrac35\left(1 - \tfrac35\right) + \tfrac25\left(1 - \tfrac25\right) = 0.48\)</div><span class="why">same counts swapped</span></div>
+      <div class="step"><div>\[\text{Gini}_{\text{Outlook}} = \tfrac{5}{14}(0.48) + \tfrac{4}{14}(0) + \tfrac{5}{14}(0.48) = \tfrac{12}{35} \approx 0.343\]</div><span class="why">don't add the raw numbers: weight them, as with entropy</span></div>
+    </div>
+    <p>Do the same for every other feature and take the minimum: Temperature \(\tfrac{37}{84} \approx 0.440\), Humidity \(\tfrac{18}{49} \approx 0.367\), Wind \(\tfrac37 \approx 0.429\). Outlook has the minimum, so Gini picks the same root as information gain here. <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=26">Summary · Dec. Trees p.26</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=45">Combat · Trees &amp; Eval p.45</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=46">Combat · Trees &amp; Eval p.46</a></p>
+
+    <h3 id="gini-vs-entropy" data-short="Gini vs entropy, two classes">Gini and entropy for two classes</h3>
+    <div class="beside">
+      <div class="work">
+        <div class="step"><div>\[p(1 - p) + (1-p)\big(1 - (1-p)\big)\]</div><span class="why">two classes, probabilities \(p\) and \(1 - p\)</span></div>
+        <div class="step"><div>\[= 2p(1 - p) = 2(p - p^2)\]</div><span class="why">the last factor \(1 - (1-p)\) is just \(p\)</span></div>
+        <div class="step"><div>\[\frac{d}{dp}\,2(p - p^2) = 2(1 - 2p) = 0 \;\Rightarrow\; p^* = 0.5\]</div><span class="why">maximum</span></div>
+        <div class="step"><div>\[2 \times 0.5 \times 0.5 = 0.5\]</div><span class="why">the largest two-class Gini</span></div>
+      </div>
+      <figure>
+<svg style="max-width:440px" viewBox="0 0 460 270" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Entropy peaks at 1 and Gini at 0.5, both at p = 0.5 and both zero at p = 0 and 1">
+<rect x="1.5" y="1.5" width="457" height="267" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="60" y1="220" x2="420" y2="220" stroke="#141414" stroke-width="2"/>
+<line x1="60" y1="220" x2="60" y2="25" stroke="#141414" stroke-width="2"/>
+<line x1="230" y1="40" x2="230" y2="220" stroke="#6b6457" stroke-width="1.5" stroke-dasharray="5 4"/>
+<line x1="60" y1="130" x2="230" y2="130" stroke="#6b6457" stroke-width="1.5" stroke-dasharray="5 4"/>
+<line x1="60" y1="40" x2="230" y2="40" stroke="#6b6457" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M60.0,220.0 L65.7,198.0 L71.3,182.0 L77.0,168.4 L82.7,156.4 L88.3,145.5 L94.0,135.6 L99.7,126.5 L105.3,118.0 L111.0,110.2 L116.7,103.0 L122.3,96.3 L128.0,90.1 L133.7,84.3 L139.3,78.9 L145.0,74.0 L150.7,69.4 L156.3,65.2 L162.0,61.4 L167.7,57.9 L173.3,54.7 L179.0,51.9 L184.7,49.3 L190.3,47.1 L196.0,45.2 L201.7,43.6 L207.3,42.3 L213.0,41.3 L218.7,40.6 L224.3,40.1 L230.0,40.0 L235.7,40.1 L241.3,40.6 L247.0,41.3 L252.7,42.3 L258.3,43.6 L264.0,45.2 L269.7,47.1 L275.3,49.3 L281.0,51.9 L286.7,54.7 L292.3,57.9 L298.0,61.4 L303.7,65.2 L309.3,69.4 L315.0,74.0 L320.7,78.9 L326.3,84.3 L332.0,90.1 L337.7,96.3 L343.3,103.0 L349.0,110.2 L354.7,118.0 L360.3,126.5 L366.0,135.6 L371.7,145.5 L377.3,156.4 L383.0,168.4 L388.7,182.0 L394.3,198.0 L400.0,220.0" fill="none" stroke="#2b78c2" stroke-width="3"/>
+<path d="M60.0,220.0 L65.7,214.1 L71.3,208.4 L77.0,202.9 L82.7,197.6 L88.3,192.5 L94.0,187.6 L99.7,182.9 L105.3,178.4 L111.0,174.1 L116.7,170.0 L122.3,166.1 L128.0,162.4 L133.7,158.9 L139.3,155.6 L145.0,152.5 L150.7,149.6 L156.3,146.9 L162.0,144.4 L167.7,142.1 L173.3,140.0 L179.0,138.1 L184.7,136.4 L190.3,134.9 L196.0,133.6 L201.7,132.5 L207.3,131.6 L213.0,130.9 L218.7,130.4 L224.3,130.1 L230.0,130.0 L235.7,130.1 L241.3,130.4 L247.0,130.9 L252.7,131.6 L258.3,132.5 L264.0,133.6 L269.7,134.9 L275.3,136.4 L281.0,138.1 L286.7,140.0 L292.3,142.1 L298.0,144.4 L303.7,146.9 L309.3,149.6 L315.0,152.5 L320.7,155.6 L326.3,158.9 L332.0,162.4 L337.7,166.1 L343.3,170.0 L349.0,174.1 L354.7,178.4 L360.3,182.9 L366.0,187.6 L371.7,192.5 L377.3,197.6 L383.0,202.9 L388.7,208.4 L394.3,214.1 L400.0,220.0" fill="none" stroke="#c2185b" stroke-width="3"/>
+<g font-size="12" text-anchor="middle">
+<text x="60" y="238">0</text><text x="230" y="238">0.5</text><text x="400" y="238">1</text><text x="415" y="212" font-style="italic">p</text>
+<text x="330" y="60" fill="#2b78c2">entropy</text><text x="330" y="148" fill="#c2185b">Gini</text>
+</g>
+<text x="50" y="44" font-size="12" text-anchor="end">1</text><text x="50" y="134" font-size="12" text-anchor="end">0.5</text><text x="50" y="224" font-size="12" text-anchor="end">0</text>
+<text x="70" y="22" font-size="12">impurity</text>
+</svg>
+        <figcaption>Both are 0 for a pure node and largest at \(p = 0.5\): entropy reaches 1, Gini reaches 0.5.</figcaption>
+      </figure>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=26">Summary · Dec. Trees p.26</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=47">Combat · Trees &amp; Eval p.47</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="misclass" data-short="Misclassification rate">Misclassification rate</h2>
+    <p>The misclassification rate can also be used as a split criterion. Each node predicts its majority class, so</p>
+    \[\text{misclassification rate} = \frac{\text{total} - \text{majority count}}{\text{total}} = \frac{\#\,\text{misclassified}}{\text{total}}\]
+    <p>Which attribute gives the decision stump (a tree with a single split) with the lowest training error?</p>
+    <div class="beside">
+      <table class="rel">
+        <tr><th>Y</th><th>A</th><th>B</th><th>C</th></tr>
+        <tr><td>−</td><td>1</td><td>0</td><td>0</td></tr><tr><td>−</td><td>1</td><td>0</td><td>1</td></tr><tr><td>−</td><td>1</td><td>0</td><td>0</td></tr>
+        <tr><td>+</td><td>0</td><td>0</td><td>1</td></tr><tr><td>+</td><td>1</td><td>1</td><td>0</td></tr><tr><td>+</td><td>1</td><td>1</td><td>1</td></tr>
+        <tr><td>+</td><td>1</td><td>1</td><td>0</td></tr><tr><td>+</td><td>1</td><td>1</td><td>0</td></tr>
+      </table>
+      <div class="work">
+        <div class="step"><div>A: A = 0 → 1+ (predict +, 0 errors); A = 1 → 4+, 3− (predict +, 3 errors)</div><span class="why">error \(\tfrac38\)</span></div>
+        <div class="step"><div>B: B = 0 → 3−, 1+ (predict −, 1 error); B = 1 → 4+, 0− (0 errors)</div><span class="why">error \(\tfrac18\)</span></div>
+        <div class="step"><div>C: C = 0 → 3+, 2− (2 errors); C = 1 → 2+, 1− (1 error)</div><span class="why">error \(\tfrac38\)</span></div>
+        <div class="step"><div>Choose <strong>B</strong></div><span class="why">lowest misclassification rate</span></div>
+      </div>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=27">Summary · Dec. Trees p.27</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="continuous" data-short="Continuous features: cut points">Continuous features: cut points</h2>
+    <p>So far the input features were categories (Sunny, Overcast, Rain; Hot, Mild, Cool; …). The output is categorical because this is classification. But an input feature can be continuous, say \(x_1, x_2 \in [0, 100]\), and it is still a classification problem. How do we build the tree then?</p>
+    <p>We find <strong>cut points</strong> (thresholds). A node asks "is \(x_1 \le t_1\)?", Yes or No. Further down another node may ask "is \(x_2 \le t_2\)?", and so on. A new point \((x_1, x_2)\) is classified by following these questions down to a leaf.</p>
+    <div class="box yellow" id="cut-algorithm">
+      <span class="tag">Method</span>
+      <ol>
+        <li><strong>Local maximum.</strong> For feature \(x_1\), compute the information gain of every candidate cut point \(P_1, P_2, P_3, \ldots\) and keep the best one. Do the same for \(x_2\), and so on up to \(x_d\).</li>
+        <li><strong>Global maximum.</strong> Compare the features' best gains and split on the feature, with its cut point, that has the largest:
+        \[X_k^* = \arg\max_k\big(\text{max information gain of feature } X_k\big)\]</li>
+        <li>Recurse on each child, as before.</li>
+      </ol>
+    </div>
+    <div class="box blue">
+      <span class="tag">Exam tip</span>
+      <p>Don't expect GATE to make you check every possible cut of four features; that is the general algorithm, for code. A question typically gives you a few candidate splits (like \(f_1 \gt 2\), \(f_1 \gt 4\), …) and you find which has the highest information gain. See the <a href="ch06-q.html#ch06-q12">four-point question</a>.</p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/02%20-%20Class%202.pdf#page=34">Dec. Tree · Class 2 p.34</a> <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/02%20-%20Class%202.pdf#page=35">Dec. Tree · Class 2 p.35</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=12">Summary · Dec. Trees p.12</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=53">Combat · Trees &amp; Eval p.53</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=54">Combat · Trees &amp; Eval p.54</a></p>
+
+    <h3 id="cut-points" data-short="Where to cut: midpoints">Where to cut: midpoints of sorted values</h3>
+    <p>Sort the column. Every threshold that puts the same points on each side gives the same split, so it is enough to try one cut <strong>between</strong> each pair of adjacent distinct values; the usual choice is the midpoint. (With \(x \le t\), the cut \(t = 5\) gives the same split as 8.5, while \(t = 20\) puts every point on one side and separates nothing.) E-commerce data, Time Spent (minutes) against Purchase:</p>
+    <table class="rel">
+        <tr><th>Time</th><td>5</td><td>5</td><td>12</td><td>12</td><td>12</td><td>12</td><td>20</td><td>20</td><td>20</td></tr>
+        <tr><th>Purchase</th><td>No</td><td>Yes</td><td>No</td><td>No</td><td>No</td><td>Yes</td><td>Yes</td><td>No</td><td>Yes</td></tr>
+      </table>
+      <div class="work">
+        <div class="step"><div>\(\tfrac{5 + 12}{2} = 8.5\), \(\tfrac{12 + 20}{2} = 16\)</div><span class="why">the two candidate cut points</span></div>
+        <div class="step"><div>Root: 4 Yes, 5 No, \(H = 0.991\)</div><span class="why">entropy before the split</span></div>
+        <div class="step"><div>Cut 8.5: \(\tfrac29(1) + \tfrac79 H(3, 4) = 0.989\), IG \(0.9911 - 0.9885 = 0.003\)</div><span class="why">≤ 8.5: 1Y 1N; &gt; 8.5: 3Y 4N</span></div>
+        <div class="step"><div>Cut 16: \(\tfrac69 H(2, 4) + \tfrac39 H(2, 1) = 0.918\), IG 0.073</div><span class="why">≤ 16: 2Y 4N; &gt; 16: 2Y 1N</span></div>
+        <div class="step"><div>Best cut for Time Spent: <strong>16</strong></div><span class="why">its gain is then compared with the other features' best gains</span></div>
+      </div>
+    <p>Here \(H(a, b)\) is the entropy of a group with \(a\) of one class and \(b\) of the other. <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=22">Summary · Dec. Trees p.22</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=27">Summary · Dec. Trees p.27</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="rectilinear" data-short="Rectangular decision boundaries">Rectangles: the decision boundary of a tree</h2>
+    <p>With continuous features we can draw the data in the input space and watch the splits. Every split is a test on one feature, so each piece of the boundary is a straight line parallel to an axis: \(x_1 = t_1\) is parallel to the \(x_2\) axis, \(x_2 = t_2\) is parallel to the \(x_1\) axis. With these one-feature threshold splits, a tree carves the input space into axis-aligned rectangles (boxes, in more than two dimensions): a <strong>rectilinear partition</strong>.</p>
+    <figure id="fig-partition">
+<svg viewBox="0 0 690 300" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Input space cut by x1 = t1, x1 = t3, x2 = t2 on the left and x2 = t4 on the right into five rectangles, and the tree with five leaves that makes them">
+<rect x="1.5" y="1.5" width="687" height="297" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<rect x="30" y="176" width="90" height="104" fill="#C3F07A"/>
+<rect x="30" y="20" width="90" height="156" fill="#F6A8D6"/>
+<rect x="120" y="20" width="90" height="260" fill="#C3F07A"/>
+<rect x="210" y="111" width="90" height="169" fill="#C3F07A"/>
+<rect x="210" y="20" width="90" height="91" fill="#F6A8D6"/>
+<g stroke="#141414" stroke-width="2.5"><line x1="120" y1="20" x2="120" y2="280"/><line x1="210" y1="20" x2="210" y2="280"/><line x1="30" y1="176" x2="120" y2="176"/><line x1="210" y1="111" x2="300" y2="111"/></g>
+<rect x="30" y="20" width="270" height="260" fill="none" stroke="#141414" stroke-width="2"/>
+<g font-size="16" text-anchor="middle">
+<text x="55" y="225">+</text><text x="92" y="255">+</text><text x="70" y="205">+</text>
+<text x="55" y="70">−</text><text x="95" y="120">−</text><text x="70" y="150">−</text>
+<text x="150" y="60">+</text><text x="185" y="140">+</text><text x="150" y="230">+</text>
+<text x="240" y="170">+</text><text x="275" y="240">+</text>
+<text x="240" y="50">−</text><text x="275" y="85">−</text>
+</g>
+<g font-size="12" text-anchor="middle">
+<text x="75" y="270">①</text><text x="75" y="35">②</text><text x="165" y="270">③</text><text x="255" y="270">④</text><text x="255" y="35">⑤</text>
+<text x="120" y="296">t₁</text><text x="210" y="296">t₃</text><text x="20" y="180">t₂</text><text x="312" y="115">t₄</text>
+<text x="290" y="296" font-style="italic">x₁</text><text x="18" y="30" font-style="italic">x₂</text>
+</g>
+<g stroke="#141414" stroke-width="2">
+<line x1="480" y1="44" x2="400" y2="92"/><line x1="480" y1="44" x2="560" y2="92"/>
+<line x1="400" y1="118" x2="365" y2="164"/><line x1="400" y1="118" x2="440" y2="164"/>
+<line x1="560" y1="118" x2="520" y2="164"/><line x1="560" y1="118" x2="610" y2="164"/>
+<line x1="610" y1="190" x2="570" y2="236"/><line x1="610" y1="190" x2="650" y2="236"/>
+</g>
+<g stroke="#141414" stroke-width="2">
+<rect x="435" y="18" width="90" height="26" fill="#FBE04B"/><rect x="355" y="92" width="90" height="26" fill="#FBE04B"/><rect x="515" y="92" width="90" height="26" fill="#FBE04B"/><rect x="565" y="164" width="90" height="26" fill="#FBE04B"/>
+<rect x="340" y="164" width="50" height="26" fill="#C3F07A"/><rect x="415" y="164" width="50" height="26" fill="#F6A8D6"/><rect x="495" y="164" width="50" height="26" fill="#C3F07A"/>
+<rect x="545" y="236" width="50" height="26" fill="#C3F07A"/><rect x="625" y="236" width="50" height="26" fill="#F6A8D6"/>
+</g>
+<g font-size="12" text-anchor="middle">
+<text x="480" y="36">x₁ ≤ t₁</text><text x="400" y="110">x₂ ≤ t₂</text><text x="560" y="110">x₁ ≤ t₃</text><text x="610" y="182">x₂ ≤ t₄</text>
+<text x="365" y="182">+ ①</text><text x="440" y="182">− ②</text><text x="520" y="182">+ ③</text><text x="570" y="254">+ ④</text><text x="650" y="254">− ⑤</text>
+</g>
+<g font-size="10" text-anchor="middle"><text x="430" y="64">Yes</text><text x="530" y="64">No</text><text x="370" y="144">Yes</text><text x="432" y="144">No</text><text x="528" y="144">Yes</text><text x="597" y="144">No</text><text x="578" y="216">Yes</text><text x="642" y="216">No</text></g>
+</svg>
+      <figcaption>Five leaves, five rectangles. Left branches are Yes, right branches No.</figcaption>
+    </figure>
+    <div class="box green" id="leaves-regions">
+      <span class="tag">Result</span>
+      <p>Number of leaf (terminal) nodes = number of regions (neighbouring regions may predict the same class). Each time we split a leaf, the number of leaves, and so of regions, increases. A leaf is never split further: it predicts the majority class of its training points. (A tree with only the root node predicts the overall majority class.)</p>
+    </div>
+    <p>Even when a single slanted line separates the two classes, a tree cannot draw that line: it splits on one feature at a time, so it approximates the slanted line by an axis-aligned staircase. <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/02%20-%20Class%202.pdf#page=35">Dec. Tree · Class 2 p.35</a> <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/02%20-%20Class%202.pdf#page=36">Dec. Tree · Class 2 p.36</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=12">Summary · Dec. Trees p.12</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=15">Summary · Dec. Trees p.15</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=18">Summary · Dec. Trees p.18</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=55">Combat · Trees &amp; Eval p.55</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=56">Combat · Trees &amp; Eval p.56</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="depth" data-short="Depth and overfitting">Depth, overfitting and 100% training accuracy</h2>
+    <p>Suppose a region full of positive points has, by chance, one or two negative points in the middle. To classify the data perfectly, we add more cuts (\(t_5, t_6, \ldots\)) that box those negatives into small rectangles of their own. The number of regions grows, so the number of leaves grows, so the depth grows.</p>
+    <p>As depth increases we move towards a more complex decision boundary. We become sensitive to the data, trying to classify every individual point correctly. But why increase the depth for one stray negative point? We shouldn't. There should be an <strong>optimal depth</strong>.</p>
+    <div class="chain">
+      <span>depth ↑</span><span class="op">→</span><span>decision-boundary complexity ↑</span><span class="op">→</span><span>bias ↓, variance ↑</span><span class="op">→</span><span>overfit</span>
+    </div>
+    <div class="beside">
+      <div>
+        <p>The typical picture on noisy data: up to the optimal depth, both training and test error decrease. After it, overfitting starts: test error rises while training error still goes down (or stays flat). This is the <a class="xref" href="ch02.html#bv-curve">bias–variance trade-off</a> for trees. It is a tendency, not a law: if one split already fits clean data perfectly, extra depth may change nothing.</p>
+        <div class="box green">
+          <span class="tag">Result</span>
+          <p>Growing a tree deeper by splitting its leaves (each leaf predicting its majority class) <strong>never increases</strong> the training error: a split can keep it the same or lower it.</p>
+        </div>
+      </div>
+      <figure>
+<svg style="max-width:440px" viewBox="0 0 460 260" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Error against depth: training error falls and flattens; test error falls to a minimum at the optimal depth, then rises">
+<rect x="1.5" y="1.5" width="457" height="257" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<line x1="50" y1="220" x2="430" y2="220" stroke="#141414" stroke-width="2"/>
+<line x1="50" y1="220" x2="50" y2="20" stroke="#141414" stroke-width="2"/>
+<line x1="205" y1="163" x2="205" y2="220" stroke="#6b6457" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M60,80 C120,165 200,200 410,208" fill="none" stroke="#2b78c2" stroke-width="3"/>
+<path d="M60,65 C130,150 170,165 205,163 C260,160 330,115 410,45" fill="none" stroke="#c2185b" stroke-width="3"/>
+<circle cx="205" cy="163" r="5" fill="#FBE04B" stroke="#141414" stroke-width="2"/>
+<g font-size="12" text-anchor="middle">
+<text x="205" y="238">optimal depth</text><text x="415" y="238">depth</text>
+<text x="345" y="200" fill="#2b78c2">training error</text><text x="350" y="68" fill="#c2185b">test error</text>
+<text x="105" y="40">underfit</text><text x="300" y="40">overfit</text>
+</g>
+<text x="40" y="30" font-size="12" text-anchor="end">error</text>
+</svg>
+        <figcaption>Schematic: training error never rises as the tree is grown deeper (it falls, then flattens); test error is typically U-shaped.</figcaption>
+      </figure>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/02%20-%20Class%202.pdf#page=36">Dec. Tree · Class 2 p.36</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=14">Summary · Dec. Trees p.14</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=57">Combat · Trees &amp; Eval p.57</a></p>
+
+    <h3 id="overlap" data-short="When 100% is impossible">When 100% training accuracy is impossible</h3>
+    <p>If the depth is large enough, each data point can end up in its own rectangle. So a tree that is allowed to keep splitting any impure leaf can reach 100% training accuracy, <strong>unless</strong> two training points sit at the same position (the same value on every feature) with different labels. A + and a − at the same input can never be separated: even with infinite depth, one of them is misclassified.</p>
+    <div class="box yellow">
+      <span class="tag">Rule</span>
+      <p>No two identical inputs with different labels, and growth not stopped early → a tree can reach 100% training accuracy. ("Not stopped early" includes splitting even when the best split gains nothing right now: on XOR data every first split has information gain 0.) Two identical inputs with different labels → no tree can, at any depth. So "a tree always has 100% training accuracy" is false.</p>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/03%20-%20Class%203.pdf#page=36">Dec. Tree · Class 3 p.36</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=14">Summary · Dec. Trees p.14</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="regression-tree" data-short="Regression trees">Regression trees</h2>
+    <p>Decision trees are used for regression too. When the output \(Y\) is continuous, the same structure is used, but a leaf holds a number instead of a class. The input space is split into rectangles \(R_1, R_2, \ldots\) exactly as before, and each region outputs the <strong>average</strong> of its training \(y\) values.</p>
+    <div class="beside">
+      <div class="work">
+        <div class="step"><div>Test point \((x_1, x_2)\)</div><span class="why">follow the conditions down the tree</span></div>
+        <div class="step"><div>It lands in region \(R_m\)</div><span class="why">e.g. \(x_1 \le t_1\) Yes, \(x_2 \le t_2\) No: region \(R_2\)</span></div>
+        <div class="step"><div>\[\hat y = \bar y_m = \frac{y_1 + y_2 + \cdots + y_n}{n}\]</div><span class="why">the mean of the \(n\) training points in that region</span></div>
+      </div>
+      <figure>
+<svg style="max-width:470px" viewBox="0 0 610 250" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="Regions R1 to R4 made by x1 = t1, x2 = t2 on the left and x2 = t3 on the right, and the regression tree with leaves y-bar 1 to 4">
+<rect x="1.5" y="1.5" width="607" height="247" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<rect x="30" y="150" width="100" height="80" fill="#86D3FA"/><rect x="30" y="20" width="100" height="130" fill="#C9B8FB"/>
+<rect x="130" y="90" width="150" height="140" fill="#FFB86B"/><rect x="130" y="20" width="150" height="70" fill="#C3F07A"/>
+<g stroke="#141414" stroke-width="2.5"><line x1="130" y1="20" x2="130" y2="230"/><line x1="30" y1="150" x2="130" y2="150"/><line x1="130" y1="90" x2="280" y2="90"/></g>
+<rect x="30" y="20" width="250" height="210" fill="none" stroke="#141414" stroke-width="2"/>
+<g fill="#141414"><circle cx="55" cy="180" r="3"/><circle cx="90" cy="200" r="3"/><circle cx="110" cy="170" r="3"/><circle cx="60" cy="60" r="3"/><circle cx="100" cy="100" r="3"/><circle cx="75" cy="125" r="3"/><circle cx="170" cy="130" r="3"/><circle cx="230" cy="190" r="3"/><circle cx="260" cy="150" r="3"/><circle cx="160" cy="50" r="3"/><circle cx="240" cy="60" r="3"/></g>
+<g font-size="12" text-anchor="middle">
+<text x="80" y="220">R₁ → ȳ₁</text><text x="80" y="40">R₂ → ȳ₂</text><text x="205" y="220">R₃ → ȳ₃</text><text x="205" y="40">R₄ → ȳ₄</text>
+<text x="130" y="245">t₁</text><text x="20" y="154">t₂</text><text x="292" y="94">t₃</text>
+</g>
+<g stroke="#141414" stroke-width="2"><line x1="450" y1="44" x2="385" y2="100"/><line x1="450" y1="44" x2="525" y2="100"/><line x1="385" y1="126" x2="355" y2="180"/><line x1="385" y1="126" x2="420" y2="180"/><line x1="525" y1="126" x2="495" y2="180"/><line x1="525" y1="126" x2="560" y2="180"/></g>
+<g stroke="#141414" stroke-width="2"><rect x="405" y="18" width="90" height="26" fill="#FBE04B"/><rect x="340" y="100" width="90" height="26" fill="#FBE04B"/><rect x="480" y="100" width="90" height="26" fill="#FBE04B"/>
+<rect x="335" y="180" width="40" height="26" fill="#86D3FA"/><rect x="400" y="180" width="40" height="26" fill="#C9B8FB"/><rect x="475" y="180" width="40" height="26" fill="#FFB86B"/><rect x="540" y="180" width="40" height="26" fill="#C3F07A"/></g>
+<g font-size="12" text-anchor="middle"><text x="450" y="36">x₁ ≤ t₁</text><text x="385" y="118">x₂ ≤ t₂</text><text x="525" y="118">x₂ ≤ t₃</text><text x="355" y="198">ȳ₁</text><text x="420" y="198">ȳ₂</text><text x="495" y="198">ȳ₃</text><text x="560" y="198">ȳ₄</text></g>
+<g font-size="10" text-anchor="middle"><text x="408" y="68">Yes</text><text x="498" y="68">No</text><text x="360" y="150">Yes</text><text x="414" y="150">No</text><text x="500" y="150">Yes</text><text x="554" y="150">No</text></g>
+</svg>
+        <figcaption>Each leaf stores its region's mean \(\bar y_m\).</figcaption>
+      </figure>
+    </div>
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/03%20-%20Class%203.pdf#page=38">Dec. Tree · Class 3 p.38</a> <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/03%20-%20Class%203.pdf#page=39">Dec. Tree · Class 3 p.39</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=15">Summary · Dec. Trees p.15</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=60">Combat · Trees &amp; Eval p.60</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=61">Combat · Trees &amp; Eval p.61</a></p>
+
+    <h3 id="regression-split" data-short="Regression splits: minimum SSE">Choosing a split in regression: minimum squared error</h3>
+    <p>In regression we don't use information gain. For a feature \(x_j\) and a cut point \(s\), the split makes two regions \(R_1, R_2\); we want the values inside each region to be close to that region's mean (small variance within the nodes). Total SSE = SSE of the left node + SSE of the right node:</p>
+    \[\min_{j,\,s}\left[\sum_{x_i \in R_1(j,s)}(y_i - \bar y_{R_1})^2 + \sum_{x_i \in R_2(j,s)}(y_i - \bar y_{R_2})^2\right]\]
+    <div class="work">
+      <div class="step"><div>\(\min_1\): best value of this sum over the cut points of \(x_1\)</div><span class="why">cut points at the midpoints of adjacent sorted values</span></div>
+      <div class="step"><div>\(\min_2\): best value over the cut points of \(x_2\)</div><span class="why">same for every feature</span></div>
+      <div class="step"><div>Split on whichever gives \(\min(\min_1, \min_2, \ldots)\)</div><span class="why">the regression analogue of maximum information gain</span></div>
+    </div>
+    <p>With more regions, the training error of the tree is the sum over all its leaves, and each split is chosen to make it as small as possible:</p>
+    \[\text{training error} = \sum_{m=1}^{|T|}\;\sum_{i \in R_m}(y_i - \bar y_m)^2\]
+    <p>where \(|T|\) is the number of leaves and \(\bar y_m\) the mean of region \(R_m\). <a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/03%20-%20Class%203.pdf#page=40">Dec. Tree · Class 3 p.40</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=16">Summary · Dec. Trees p.16</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=62">Combat · Trees &amp; Eval p.62</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=63">Combat · Trees &amp; Eval p.63</a> <a class="src" href="../../TAAI%20Combat%20Series/Concept%20to%20Combat%20-%20Decision%20Trees%2CResampling%20%26%20Evaluation%20Metrics%20%20anno.pdf#page=65">Combat · Trees &amp; Eval p.65</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="pruning" data-short="Stopping criteria and pruning">Controlling depth: stopping criteria and pruning</h2>
+    <p>Overfitting comes with depth. There are two ways to control it.</p>
+    <div class="grid2">
+      <div class="box yellow">
+        <span class="tag">1. Stopping criteria</span>
+        <p>Stop growing a branch early, for example:</p>
+        <ul>
+          <li>when a node has too few observations (e.g. a minimum of 5 per leaf);</li>
+          <li>when the squared error in the node is already small, e.g. stop if \(\sum_{R_i}(y_i - \bar y)^2 \le 50\).</li>
+        </ul>
+      </div>
+      <div class="box yellow">
+        <span class="tag">2. Pruning</span>
+        <ul>
+          <li>Grow the full-depth tree.</li>
+          <li>A full tree has very many possible subtrees.</li>
+          <li>For each candidate subtree, compute its error on held-out (validation) data.</li>
+          <li>Choose the subtree with the lowest such error: our best estimate of a good fit.</li>
+        </ul>
+      </div>
+    </div>
+    <figure>
+<svg style="max-width:440px" viewBox="0 0 460 200" xmlns="http://www.w3.org/2000/svg" font-family="Poppins, sans-serif" role="img" aria-label="A full tree of depth three; four middle leaves are crossed out to show pruning">
+<rect x="1.5" y="1.5" width="457" height="197" fill="#FFFBEF" stroke="#141414" stroke-width="3"/>
+<g stroke="#141414" stroke-width="2">
+<line x1="230" y1="30" x2="120" y2="80"/><line x1="230" y1="30" x2="340" y2="80"/>
+<line x1="120" y1="80" x2="65" y2="130"/><line x1="120" y1="80" x2="175" y2="130"/><line x1="340" y1="80" x2="285" y2="130"/><line x1="340" y1="80" x2="395" y2="130"/>
+<line x1="65" y1="130" x2="40" y2="172"/><line x1="65" y1="130" x2="90" y2="172"/><line x1="175" y1="130" x2="150" y2="172"/><line x1="175" y1="130" x2="200" y2="172"/>
+<line x1="285" y1="130" x2="260" y2="172"/><line x1="285" y1="130" x2="310" y2="172"/><line x1="395" y1="130" x2="370" y2="172"/><line x1="395" y1="130" x2="420" y2="172"/>
+</g>
+<g stroke="#141414" stroke-width="2" fill="#FBE04B"><circle cx="230" cy="30" r="11"/><circle cx="120" cy="80" r="11"/><circle cx="340" cy="80" r="11"/><circle cx="65" cy="130" r="11"/><circle cx="175" cy="130" r="11"/><circle cx="285" cy="130" r="11"/><circle cx="395" cy="130" r="11"/></g>
+<g stroke="#141414" stroke-width="2" fill="#C3F07A"><circle cx="40" cy="172" r="10"/><circle cx="90" cy="172" r="10"/><circle cx="370" cy="172" r="10"/><circle cx="420" cy="172" r="10"/></g>
+<g stroke="#141414" stroke-width="2" fill="#F6A8D6"><circle cx="150" cy="172" r="10"/><circle cx="200" cy="172" r="10"/><circle cx="260" cy="172" r="10"/><circle cx="310" cy="172" r="10"/></g>
+<g stroke="#c2185b" stroke-width="3"><line x1="141" y1="163" x2="159" y2="181"/><line x1="159" y1="163" x2="141" y2="181"/><line x1="191" y1="163" x2="209" y2="181"/><line x1="209" y1="163" x2="191" y2="181"/><line x1="251" y1="163" x2="269" y2="181"/><line x1="269" y1="163" x2="251" y2="181"/><line x1="301" y1="163" x2="319" y2="181"/><line x1="319" y1="163" x2="301" y2="181"/></g>
+</svg>
+      <figcaption>Pruning removes the crossed leaves (and the splits that made them); those two nodes become leaves.</figcaption>
+    </figure>
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/03%20-%20Class%203.pdf#page=41">Dec. Tree · Class 3 p.41</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=16">Summary · Dec. Trees p.16</a></p>
+
+    <h3 id="cost-complexity" data-short="Cost-complexity pruning">Weakest-link (cost-complexity) pruning</h3>
+    <p>A full tree has too many subtrees to check one by one. Cost-complexity pruning, a kind of regularization, puts both goals in one objective:</p>
+    \[\min\left(\sum_{m=1}^{|T|}\;\sum_{i \in R_m}(y_i - \bar y_m)^2 + \alpha|T|\right)\]
+    <div class="work">
+      <div class="step"><div>\(|T|\): number of terminal nodes (regions)</div><span class="why">the size of the subtree</span></div>
+      <div class="step"><div>First term, the training error</div><span class="why">wants \(|T|\) ↑: more leaves fit the training data better</span></div>
+      <div class="step"><div>Penalty \(\alpha|T|\)</div><span class="why">wants \(|T|\) ↓</span></div>
+      <div class="step"><div>\(\alpha\): a hyperparameter</div><span class="why">\(\alpha\) ↑ ⇒ terminal nodes ↓, training error ↑ (or unchanged: the chosen subtree changes only at certain values of \(\alpha\))</span></div>
+    </div>
+    <div class="chain">
+      <span>\(\alpha\) ↑</span><span class="op">→</span><span>pruning ↑</span><span class="op">→</span><span>complexity ↓</span><span class="op">→</span><span>bias ↑, variance ↓</span><span class="op">→</span><span>overfit tree moves towards a good fit</span>
+    </div>
+    <p>Too large an \(\alpha\) prunes too much and the tree underfits (in the limit, only the root is left). Like any hyperparameter, \(\alpha\) is chosen by error on held-out data.</p>
+    <p><a class="src" href="../../TAAI%20Notes/05%20-%20Decision%20Tree/03%20-%20Class%203.pdf#page=42">Dec. Tree · Class 3 p.42</a> <a class="src" href="../../TAAI%20Notes/00%20-%20Summarized%20Course%20Notes/05%20-%20Decision%20Trees.pdf#page=17">Summary · Dec. Trees p.17</a></p>
+
+    <!-- ================================================================ -->
+    <h2 id="traps">Traps</h2>
+    <div class="box pink">
+      <span class="tag">Trap list</span>
+      <ul>
+        <li>Entropy uses \(\log_2\) unless the question says otherwise; \(0\log_2 0 = 0\). <a class="xref" href="#entropy-def">definition</a></li>
+        <li>Information gain subtracts the <strong>weighted</strong> \(H(Y \mid X)\) over all values of \(X\), not one branch's entropy. And every entropy in it is of the output \(Y\), computed from the labels in each branch. <a class="xref" href="#ig-trap">why</a></li>
+        <li>"Given Odor = 1 or 3" is one event, one group; "given Odor" averages over each value. <a class="xref" href="#mushroom">mushrooms</a></li>
+        <li>A feature with the same value in every row tells you nothing: its information gain is 0.</li>
+        <li>Gini: take the <strong>minimum</strong> weighted Gini; there is no subtraction from the root. Entropy, Gini and misclassification all weight each child by its share of the points.</li>
+        <li>One pure child does not guarantee the best split; the other child's weighted impurity counts too.</li>
+        <li>Cut points for a continuous feature: one per gap between adjacent distinct sorted values (the midpoint is the usual choice); a threshold beyond every value splits nothing. <a class="xref" href="#cut-points">midpoints</a></li>
+        <li>A tree's boundary (one-feature threshold splits) is axis-aligned rectangles: on linearly separable data with a slanted separator it gives a staircase, not a line. <a class="xref" href="#rectilinear">rectangles</a></li>
+        <li>100% training accuracy needs no identical inputs with different labels <em>and</em> unrestricted growth. <a class="xref" href="#overlap">overlap</a></li>
+        <li>Growing deeper → training error never goes up; test error typically goes up once the tree overfits. Low bias and high variance with depth are tendencies of the error curves, not guarantees for every dataset. <a class="xref" href="#depth">depth</a></li>
+        <li>Pruning cannot raise training accuracy; it aims at better validation (unseen-data) accuracy, which usually but not always improves.</li>
+        <li>Trees do regression too: leaf = region mean, split by minimum SSE. <a class="xref" href="#regression-tree">regression trees</a></li>
+      </ul>
+    </div>
+
+    <div class="pager">
+      <a href="ch05.html"><small>← Previous</small>Support vector machines</a>
+      <a href="ch06-q.html"><small>Practice →</small>Questions for this chapter</a>
+    </div>
+  </main>
+  <aside class="margin"></aside>
+</div>
+<script defer src="../assets/site.js?v=1"></script>
+</body>
+</html>
